@@ -121,9 +121,9 @@ MVP2:
 2. Staging keeps the real ORCID app for realism; whether a CI-only configuration of the dev worker may point `ORCID_API_BASE` at this server is a separate decision.
 3. Whether the legacy password-plus-typed-ORCID sign-up route in nemar-cli (still live, no command-line caller) is worth supporting or should be removed first.
 4. Hosting: Cloudflare Worker with Durable Objects versus a container on nemar infrastructure; the portable HTTP layer keeps both open.
-   The production plan proposes Cloudflare Workers with SQLite-backed Durable Objects (decision D7, owner question Q4), to be recorded as ADR 0011.
+   The owner chose Cloudflare Workers with SQLite-backed Durable Objects on 2026-11-28 (production plan, decision D7, question Q4), to be recorded as ADR 0011, with a revisit at the plan's checkpoint CP2: a container on nemar infrastructure for the hosted mode if CPU time or cost per request turns out high.
 5. npm publishing after January 2027: npm ends publishing with tokens that bypass two-factor authentication (2FA) then, and its trusted publishing needs the npm command-line tool, which the Bun-only rule excludes (`bun publish` has no OpenID Connect support yet); ADR 0005 records the constraint, and the choice is the owner's before that date.
-   The production plan proposes the npm command line in the Release workflow's `npm` job only, with trusted publishing (decision D4, owner question Q3), to be recorded as ADR 0010.
+   The owner chose the npm command line in the Release workflow's `npm` job only, with trusted publishing, on 2026-11-28 (production plan, decision D4, question Q3), as nemar-cli already does; ADR 0010 records it.
 
 ## Not doing
 
