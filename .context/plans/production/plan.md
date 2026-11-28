@@ -56,7 +56,7 @@ Nothing is dispatched before the owner approves this plan (question Q0) and the 
 
 ### 0.4 Merge authority
 
-| Pull request (PR) | Who merges | How |
+| PR | Who merges | How |
 |---|---|---|
 | P0, the pack PR from `docs/production-plan` (it also changes `AGENTS.md` and `.context/plan.md`) | the owner, after its one-reviewer review | regular merge |
 | A later checkpoint docs PR from `docs/production-plan` that touches only `.context/plans/production/**` | the manager, after a one-reviewer review | regular merge |
@@ -174,7 +174,7 @@ The owner approved the exception on 2026-11-28 (question Q3).
 Precedent in the same organization: nemarOrg/nemar-cli already publishes its `nemar-cli` package with the npm command line through trusted publishing (`.github/workflows/npm-publish.yml`: `npm publish` with `id-token: write` in an `npm` environment; its published versions carry provenance attestations, checked 2026-11-28).
 
 **D5. npm publishing is OpenID Connect from the first release where npm allows it; no npm token is stored.**
-The owner answered Q2 on 2026-11-28: they configure npm trusted publishing (OIDC) themselves, as they already do for nemar-cli.
+The owner answered Q2 on 2026-11-28: they configure npm trusted publishing through OIDC themselves, as they already do for nemar-cli.
 A trusted publisher is configured from a package's settings page on npmjs.com, which implies the package must exist (not stated outright), and a saved configuration expires unless its first publish succeeds within two days (stated, read 2026-11-28).
 So the owner checks in A2.1, without saving anything, whether npm offers a trusted publisher for a package name that does not exist yet, and A3.2 follows the answer:
 - **OIDC from rc.1** (npm allows it): on the day of the rc.1 tag the owner adds the trusted publishers for both names, and the tag's Release run publishes rc.1 through OIDC.
@@ -191,7 +191,7 @@ If the sandbox client is still not registered on 2026-12-08 (A2.2's first Accept
 **D7. Hosting for paths 3 and 4 is a Cloudflare Worker with SQLite-backed Durable Objects, one object per tenant (ADR 0011, written in B1).**
 It closes open question 4 of `.context/plan.md`: it scales to zero, an alarm gives the time-to-live (TTL), and ADR 0002 already assumes one Durable Object per tenant.
 Rejected: a container on NEMAR infrastructure (always on, its own persistence and eviction, and an in-process tenant map that ADR 0002 rejected).
-The owner confirmed Cloudflare on 2026-11-28 (question Q4) and added: "we can also use NEMAR infra if that would cost a lot of CPU time; if it is small response times we can use CF."
+The owner confirmed Cloudflare on 2026-11-28 (question Q4) and added: "we can also use NEMAR infra if that would cost a lot of CPU time; if it is small response times we can use CF [Cloudflare]."
 Revisit trigger, recorded in ADR 0011 (B1): at CP2 the lead compares the CPU time per request measured on the scratch deploy (B5) and the cost projected from Q7's audience with Cloudflare's pricing that day; if the median CPU time per request exceeds 10 ms (the Free plan's per-request limit) or the projected monthly cost exceeds the Workers Paid budget of Q9, Epic C is re-planned on a container on NEMAR infrastructure, which the portable layer keeps open (path 3 stays on Cloudflare either way).
 
 **D8. The Durable Object store implements the frozen `Store` interface on the object's SQL storage, and its storage is versioned from the first release (ADR 0012, written in B1, built in B3).**
@@ -288,9 +288,9 @@ Goal: the remaining Dependabot proposals (Biome, Playwright, testcontainers, jos
 Gate: `SERVER_GATES`; `NODE_GATES`; `PYTHON_GATES`; after merge, none of the 19 listed Dependabot PRs is open (runbook section 8, "After A1.3 merges").
 Owns: the manifests, lockfiles, and Biome configurations of the root and `clients/node`, `clients/python/pyproject.toml` and `uv.lock`, and source files only where a new lint or type diagnostic needs a mechanical fix.
 
-**A2.1 Owner: npm scope, OIDC check, PyPI pending publisher, public packages** · host `owner` · depends none · [card](cards/A2.1.md)
+**A2.1 Owner: npm scope, OIDC check, Python Package Index (PyPI) pending publisher, public packages** · host `owner` · depends none · [card](cards/A2.1.md)
 Goal: everything rc.1 needs from the owner's accounts exists (the npm account behind nemar-cli owns the `@nemarorg` scope), the owner reports whether npm allows a trusted publisher before a package exists, and no npm token is stored anywhere.
-Gate: `gh api repos/nemarOrg/orcid-mock/environments/release/secrets --jq .total_count` prints `0`; the owner's report confirms the `@nemarorg` organization, the Python Package Index (PyPI) pending publisher's four values, and the organization setting that allows public packages.
+Gate: `gh api repos/nemarOrg/orcid-mock/environments/release/secrets --jq .total_count` prints `0`; the owner's report confirms the `@nemarorg` organization, the PyPI pending publisher's four values, and the organization setting that allows public packages.
 
 **A2.2 Owner: sandbox client and a green sandbox run** · host `owner` · depends none · [card](cards/A2.2.md)
 Goal: the weekly sandbox conformance job runs for real and passes, with all twelve reads checked.
@@ -350,7 +350,7 @@ Gate: `ls .context/decisions/001[1-4]-*.md | wc -l` prints `4`; `grep -cE 'ADR 0
 Owns: those four ADRs, the ADR index, the status lines of ADRs 0005, 0008, and 0009, and open question 4 and the MVP2 hosted bullet of `.context/plan.md`.
 
 **B2.1 Admin token, baseline upload, body cap, cookie path** · host `claude` · tier worker-hard · depends B1 · [card](cards/B2.1.md)
-Goal: the server implements ADR 0014 and the cookie part of ADR 0013, with the token and guard enforced in a `fetch` wrapper before Hono, proven over HTTP against a real server.
+Goal: the server implements ADR 0014 and the cookie part of ADR 0013, with the token and guard enforced in a `fetch` wrapper before Hono, proven over HyperText Transfer Protocol (HTTP) against a real server.
 Gate: `SERVER_GATES` with the new test files; `bun test tests/admin-token.test.ts tests/admin-baseline.test.ts tests/body-cap.test.ts tests/cookie-path.test.ts` passes.
 Owns: `src/routes/admin.ts`, `src/config.ts`, `src/main.ts`, `src/app.ts`, `src/bootstrap.ts`, `src/oauth/session.ts`, new `src/admin-gate.ts` and `src/body-cap.ts`, those four test files, `tests/harness.ts` (environment only), the admin API section and configuration table of `README.md`, and the threat model in `SECURITY.md`.
 

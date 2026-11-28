@@ -1,7 +1,7 @@
 # Runbook: the manager's tick for the production track
 
 For the manager of the production track of orcid-mock, the mock of the Open Researcher and Contributor ID (ORCID) service ([`plan.md`](plan.md)), run with the `project:manager-loop` skill.
-Terms used throughout: pull request (PR), continuous integration (CI), Architecture Decision Record (ADR).
+Terms used throughout: pull request (PR), continuous integration (CI), Architecture Decision Record (ADR), OpenID Connect (OIDC), Python Package Index (PyPI).
 Follow it literally; when it does not cover what you see, record that on the board, ask the owner, and stop that thread of work.
 
 Names used below:
