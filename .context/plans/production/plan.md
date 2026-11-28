@@ -506,7 +506,7 @@ The owner's answers of 2026-11-28 later refined D1's outcome: OIDC from rc.1 whe
 | E17 | Suggestion | `--jq '.[0].conclusion'` is empty while running | Fixed: release-cut cards take the run id from the dispatch and use `gh run watch RUN --exit-status` |
 | E18 | Suggestion | Branch names derived from the slug did not match cards | Fixed: runbook section 3 uses each card's Branch and Worktree fields verbatim, N substituted |
 | E19 | Suggestion | `[skip ci]` on the docs branch would block its PR | Fixed: no `[skip ci]` anywhere; board on `production-board`, where no workflow runs (D14) |
-| E20 | Suggestion | First tick did not check the owner's approval | Fixed: runbook section 5, step 0 (Q0 closed "approve", else ask and stop) |
+| E20 | Suggestion | First tick did not check the owner's approval | Fixed: runbook section 5, step 2 (Q0 closed "approve", else ask and stop) |
 | E21 | Suggestion | Unclear whether review panels take worker slots | Fixed: runbook section 6; reviewers spend Agents today and take no slot; the board's slot note says so |
 | E22 | Suggestion | A scratch `uv init` under `tmp/` could be committed | Fixed: A5.1 uses `$(mktemp -d)` |
 | E23 | Suggestion | Only B1 had an em-dash gate | Fixed: worker preamble rule for every card that edits Markdown, and the gate line in A4.1, A5.1, B2.1, B2.2, B4; the check greps the em-dash's bytes with plain `grep` and requires exit status 1, because the system `grep` has no `-P` (checked on this machine), which had also made B1's original gate pass vacuously; the preamble's form counts added lines in the diff, so it needs no word splitting and works in zsh |
