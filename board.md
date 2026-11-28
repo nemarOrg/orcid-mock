@@ -47,7 +47,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 
 | Item | Limit | Used | Resets | Notes |
 |---|---|---|---|---|
-| Agents today | 30 | 2 | daily | proposed for owner approval (template 40); about 4 steps x 6 agents + a lead call, seam, or advisor; below the agent-fanout hard cap of 40 |
+| Agents today | 30 | 3 | daily | proposed for owner approval (template 40); about 4 steps x 6 agents + a lead call, seam, or advisor; below the agent-fanout hard cap of 40 |
 | Agents this wave | 15 | 0 | wave | template default; no named waves in this plan (D13); applies only if a checkpoint names one |
 | Advisor consults | 10 | 0 | never | whole plan; lead tier, or Fable on the plan's frontier triggers (section 0.6); each also spends Agents today |
 
@@ -117,3 +117,4 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | Agent | Role | Slot | Model | Step | Started | State |
 |---|---|---|---|---|---|---|
 | rev-P0 | reviewer | claude-worker | opus medium | P0 | 14:46 | done |
+| rev-P0-r2 | reviewer |  | opus medium | P0 | 15:10 | running |

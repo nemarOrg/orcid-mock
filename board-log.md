@@ -16,6 +16,7 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-28T14:42-08:00 | Q3: yes, the npm CLI with trusted publishing in the Release workflow's npm job (ADR 0010, written in A4.1, with nemar-cli's npm-publish.yml as precedent) | owner |  |
 | 2026-11-28T14:42-08:00 | Q4: Cloudflare; Epic B starts now; nothing from it on main before v1.0.0; revisit at CP2: NEMAR container for the hosted mode if CPU time per request or cost is high (D7, R20) | owner |  |
 | 2026-11-28T14:42-08:00 | Q5: minor for fixes: README Versioning names the public surface; additive changes and fidelity fixes are minors in release notes; the latest minor gets security fixes | owner |  |
+| 2026-11-28T14:56-08:00 | lead p0-fix: F1 push production-board once now and at every checkpoint; F2 ADR 0010 future tense; F3 Q6 asked 2026-12-08 when secrets absent, failed run goes to CP-S; F4 abbreviations defined pack-wide; F5 stale lines settled; F6 E20 step 2 (commit fd27fa0) | lead |  |
 
 ## Log
 
@@ -26,3 +27,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-28T14:42-08:00 | owner answered Q0 to Q5 (decisions recorded); A3.1, A4.1, A5.1, B1 unblocked; pack amended in PR #69 |
 | 2026-11-28T14:44-08:00 | first tick: board moved to production-board; pack branch pushed (9bae90d) without board files; P0 reviewer rev-P0 dispatched; A2.1 and A2.2 set owner and notified |
 | 2026-11-28T14:48-08:00 | P0 r1 returned: 4 moderate, 3 suggestions (pack text); lead called (p0-fix) |
+| 2026-11-28T14:56-08:00 | lead p0-fix merged and pushed (8f5d757); production-board pushed; PR body extended; r2 delta reviewer dispatched |
