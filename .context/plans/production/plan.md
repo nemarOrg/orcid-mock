@@ -17,7 +17,7 @@ Files in this pack (`PACK` is `/Users/yahya/Documents/git/nemar/orcid-mock-plan/
 [`checkpoints.md`](checkpoints.md),
 and [`risks.md`](risks.md).
 The state lives outside the pack (decision D14): `BOARD` is `/Users/yahya/Documents/git/nemar/orcid-mock-board/board.md`, with its history in `board-log.md` beside it, on the long-lived branch `production-board`.
-Until the manager's first tick moves them there (runbook section 5, step 1), they sit in `PACK`.
+The manager's first tick moved them there on 2026-11-28 (runbook section 5, step 1); the branch is pushed to `origin` once, then at every checkpoint (decision D14).
 
 ## 0. How the manager uses this plan
 
@@ -241,7 +241,7 @@ The board's Waves table stays empty; a checkpoint may name a wave for a later ba
 **D14. The pack lives on `docs/production-plan`; the board lives on its own branch.**
 The pack (`PACK`) stays on `docs/production-plan` in `/Users/yahya/Documents/git/nemar/orcid-mock-plan`, merged into `main` once by the owner (P0) and afterwards at checkpoints by the manager, always with a regular merge.
 Only the manager commits there, and only to merge a lead branch or a checkpoint; the lead works in its own worktree.
-The board and its log live on the orphan branch `production-board` in `/Users/yahya/Documents/git/nemar/orcid-mock-board`, committed every tick, pushed at checkpoints as a backup, and never merged: no workflow runs on pushes to it (CI runs on pull requests and pushes to `main` only), so board commits can never hold a required check hostage, and no commit anywhere uses `[skip ci]`.
+The board and its log live on the orphan branch `production-board` in `/Users/yahya/Documents/git/nemar/orcid-mock-board`, committed every tick, pushed to `origin` once when it is created and then at every checkpoint (a backup, and so the pointer in `AGENTS.md` resolves for anyone who clones the repository), and never merged: no workflow runs on pushes to it (CI runs on pull requests and pushes to `main` only), so board commits can never hold a required check hostage, and no commit anywhere uses `[skip ci]`.
 The closeout docs PR (CP6) copies the final board into the pack.
 
 **D15. Releases are cut from `main` as `RELEASING.md` describes, and `1.0.0` names its public surface.**

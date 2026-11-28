@@ -2,7 +2,8 @@
 
 Scheduled lead reviews for the production track of orcid-mock, the mock of the Open Researcher and Contributor ID (ORCID) service ([`plan.md`](plan.md)).
 At each one, the manager calls the lead (Opus at `xhigh`) as runbook section 2 ("Reach the lead") says, with the row's inputs; the lead reads only what the row lists, completes the outline cards that are due, updates [`risks.md`](risks.md), writes a note of at most one page, and returns a commit that the manager merges into `docs/production-plan`.
-The manager then opens one checkpoint pull request (PR) from `docs/production-plan` into `main` (runbook section 3) and merges it with a regular merge after a one-reviewer review, outside any release freeze; it pushes the board branch `production-board` as a backup.
+The manager then opens one checkpoint pull request (PR) from `docs/production-plan` into `main` (runbook section 3) and merges it with a regular merge after a one-reviewer review, outside any release freeze.
+At every checkpoint, CP-W included and whether or not a checkpoint PR opens, the manager pushes the board branch `production-board` to `origin` (runbook section 6), which keeps a backup and the copy that `AGENTS.md` points readers to.
 The manager runs the anticipation pass (how will the owner, reviewers, and users react to the current state, and what will they ask next), a budget and capacity projection, and the batched owner questions; the parity question waits for a mismatch.
 
 ## 0. Frontier use at checkpoints
