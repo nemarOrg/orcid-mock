@@ -10,6 +10,12 @@ The manager reads the newest rows through `status`, never the whole file.
 
 | Time | Decision | By | Reason |
 |---|---|---|---|
+| 2026-11-28T14:42-08:00 | Q0: plan approved as written, with its budgets, parity, and merge authority; the owner merges PR #69 as step P0 | owner |  |
+| 2026-11-28T14:42-08:00 | Q1: the npm account or org behind nemar-cli (OIDC publisher of nemar-cli) owns the orcid-mock packages; the @nemarorg scope is confirmed in A2.1, rename stays a stop condition there | owner |  |
+| 2026-11-28T14:42-08:00 | Q2: owner configures npm trusted publishing (OIDC); rc.1 via OIDC if npm allows a publisher before the package exists (A2.1 checks), else minimal hand creation; bypass token last resort | owner |  |
+| 2026-11-28T14:42-08:00 | Q3: yes, the npm CLI with trusted publishing in the Release workflow's npm job (ADR 0010, written in A4.1, with nemar-cli's npm-publish.yml as precedent) | owner |  |
+| 2026-11-28T14:42-08:00 | Q4: Cloudflare; Epic B starts now; nothing from it on main before v1.0.0; revisit at CP2: NEMAR container for the hosted mode if CPU time per request or cost is high (D7, R20) | owner |  |
+| 2026-11-28T14:42-08:00 | Q5: minor for fixes: README Versioning names the public surface; additive changes and fidelity fixes are minors in release notes; the latest minor gets security fixes | owner |  |
 
 ## Log
 
@@ -17,3 +23,4 @@ The manager reads the newest rows through `status`, never the whole file.
 |---|---|
 | 2026-11-28T13:23-08:00 | board created by the plan lead with 34 steps and questions Q1 to Q11; awaiting the pack review (CP0) and the owner's approval |
 | 2026-11-28T14:33-08:00 | pack revised after the pack review (41 findings dispositioned in plan Appendix A); board rebuilt with 35 steps and questions Q0 to Q5; Q6 to Q10 are asked later (plan section 6) |
+| 2026-11-28T14:42-08:00 | owner answered Q0 to Q5 (decisions recorded); A3.1, A4.1, A5.1, B1 unblocked; pack amended in PR #69 |
