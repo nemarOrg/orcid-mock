@@ -1,6 +1,6 @@
 # Production plan: every distribution path usable
 
-**Status:** proposed; pack review dispositioned (Appendix A); awaiting the owner's approval (question Q0)
+**Status:** approved by the owner on 2026-11-28 (question Q0); pack review dispositioned (Appendix A); the owner's answers to Q0 to Q5 are in section 6
 **Date:** 2026-11-28, revised the same day after the pack review
 **Lead:** plan lead, Opus at `xhigh`
 **Seeded by:** [`advisor-2026-11-28.md`](advisor-2026-11-28.md), a long-horizon advisor consult (strong input, not binding; where this plan differs, section 3 says why)
@@ -170,15 +170,17 @@ Dependabot PRs that open during the loop wait for the weekly checkpoint, where t
 npm targets about January 2027 to stop direct publishing with tokens that bypass two-factor authentication (2FA), leaving trusted publishing (OpenID Connect (OIDC)) and staged publishing with a human approval (GitHub changelogs of 2026-07-08 and 2026-09-18, read 2026-11-28).
 `bun publish` has no OIDC and no staged publishing, so every automated route needs the npm command line;
 ADR 0010 records that single, scoped exception to the Bun-only rule: `npm publish` of tarballs that `bun pm pack` built in jobs without credentials, with automatic provenance; the `npm` job needs npm 11.21.0 or later so it may also move the `next` dist-tag (npm's documentation, read 2026-11-28).
-The owner approves the exception (question Q3) before A4.1 is dispatched.
+The owner approved the exception on 2026-11-28 (question Q3).
+Precedent in the same organization: nemarOrg/nemar-cli already publishes its `nemar-cli` package with the npm command line through trusted publishing (`.github/workflows/npm-publish.yml`: `npm publish` with `id-token: write` in an `npm` environment; its published versions carry provenance attestations, checked 2026-11-28).
 
-**D5. No npm token is ever stored: the owner publishes rc.1's two tarballs by hand with 2FA, and rc.2 proves trusted publishing.**
-A trusted publisher is configured from a package's settings page on npmjs.com, which needs the package to exist (implied by npm's documentation), and a new configuration expires unless its first publish succeeds within two days (stated, read 2026-11-28).
-Since August 2026 a token that bypasses 2FA can no longer perform "sensitive account, package, and organization management actions"; whether creating a new package name counts is not stated, so a bypass token might fail exactly at rc.1.
-So A4.1 lands first; the owner publishes rc.1's two npm tarballs, built by a dry run of the release-cut commit, by hand with interactive 2FA (`bun publish`); the tag's Release run then skips npm because the versions exist;
-on the day rc.2 is tagged the owner adds the trusted publishers, and rc.2's run is their first publish.
-Fallbacks if the interactive publish fails: the same by hand with a seven-day bypass token deleted right after, or with the npm command line; the owner picks (question Q2).
-This also removes the seven-day token clock from rc.1 and corrects the advisor's sequence, which would have let the trusted-publisher configuration expire unused.
+**D5. npm publishing is OpenID Connect from the first release where npm allows it; no npm token is stored.**
+The owner answered Q2 on 2026-11-28: they configure npm trusted publishing (OIDC) themselves, as they already do for nemar-cli.
+A trusted publisher is configured from a package's settings page on npmjs.com, which implies the package must exist (not stated outright), and a saved configuration expires unless its first publish succeeds within two days (stated, read 2026-11-28).
+So the owner checks in A2.1, without saving anything, whether npm offers a trusted publisher for a package name that does not exist yet, and A3.2 follows the answer:
+- **OIDC from rc.1** (npm allows it): on the day of the rc.1 tag the owner adds the trusted publishers for both names, and the tag's Release run publishes rc.1 through OIDC.
+- **Minimal hand creation first** (npm does not allow it): the owner publishes rc.1's two tarballs, built by a dry run of the release-cut commit, by hand with interactive 2FA (`bun publish`, or the npm command line); the tag's Release run skips npm because the versions exist; the trusted publishers are added on the day rc.2 is tagged, and rc.2's run is their first publish.
+Either way A4.1 lands before rc.1, so the workflow holds no token and the dry run uploads both tarballs.
+A short-lived bypass token, used by hand and deleted the same day, is the last resort only if both fail (risk R3); npm's changelog does not settle whether such a token may create a new package.
 
 **D6. The sandbox gate is real before `1.0.0`.**
 The weekly sandbox job has never run (it skips with a warning: no client is registered).
@@ -189,7 +191,8 @@ If the sandbox client cannot be registered by 2026-12-10, question Q6 is asked.
 **D7. Hosting for paths 3 and 4 is a Cloudflare Worker with SQLite-backed Durable Objects, one object per tenant (ADR 0011, written in B1).**
 It closes open question 4 of `.context/plan.md`: it scales to zero, an alarm gives the time-to-live (TTL), and ADR 0002 already assumes one Durable Object per tenant.
 Rejected: a container on NEMAR infrastructure (always on, its own persistence and eviction, and an in-process tenant map that ADR 0002 rejected).
-The owner confirms (question Q4) before B1 is dispatched.
+The owner confirmed Cloudflare on 2026-11-28 (question Q4) and added: "we can also use NEMAR infra if that would cost a lot of CPU time; if it is small response times we can use CF."
+Revisit trigger, recorded in ADR 0011 (B1): at CP2 the lead compares the CPU time per request measured on the scratch deploy (B5) and the cost projected from Q7's audience with Cloudflare's pricing that day; if the median CPU time per request exceeds 10 ms (the Free plan's per-request limit) or the projected monthly cost exceeds the Workers Paid budget of Q9, Epic C is re-planned on a container on NEMAR infrastructure, which the portable layer keeps open (path 3 stays on Cloudflare either way).
 
 **D8. The Durable Object store implements the frozen `Store` interface on the object's SQL storage, and its storage is versioned from the first release (ADR 0012, written in B1, built in B3).**
 Tables `users`, `clients`, `codes`, `tokens` (indexed on the refresh token and the iD), `sessions`, and `meta` (baseline, counters, clock offset, signing key, `schema_version`);
@@ -259,7 +262,7 @@ Gates use the repository's own commands; four are named once here and used throu
 
 Every PR also needs `gh pr checks N` green on its final head (the merge gate), which runs the helpers' Docker tests that no local machine here can.
 Every card that edits Markdown also runs the em-dash check of the worker preamble.
-Some steps also wait on owner answers or a checkpoint and start `blocked` (runbook section 6, "Gates on answers"): A3.1 on Q1 and Q2, A4.1 on Q3, A5.1 on Q5, B1 on Q4, A4.2 on CP1.
+The owner answered Q0 to Q5 on 2026-11-28, so the answer gates of A3.1, A4.1, A5.1, and B1 are met; A4.2 still waits on the lead's CP1 decision (runbook section 6, "Gates on answers").
 
 ### Step P0: the pack reaches `main`
 
@@ -285,8 +288,8 @@ Goal: the remaining Dependabot proposals (Biome, Playwright, testcontainers, jos
 Gate: `SERVER_GATES`; `NODE_GATES`; `PYTHON_GATES`; after merge, none of the 19 listed Dependabot PRs is open (runbook section 8, "After A1.3 merges").
 Owns: the manifests, lockfiles, and Biome configurations of the root and `clients/node`, `clients/python/pyproject.toml` and `uv.lock`, and source files only where a new lint or type diagnostic needs a mechanical fix.
 
-**A2.1 Owner: npm organization, PyPI pending publisher, public packages** · host `owner` · depends none · [card](cards/A2.1.md)
-Goal: everything rc.1 needs from the owner's accounts exists, and no npm token is stored anywhere.
+**A2.1 Owner: npm scope, OIDC check, PyPI pending publisher, public packages** · host `owner` · depends none · [card](cards/A2.1.md)
+Goal: everything rc.1 needs from the owner's accounts exists (the npm account behind nemar-cli owns the `@nemarorg` scope), the owner reports whether npm allows a trusted publisher before a package exists, and no npm token is stored anywhere.
 Gate: `gh api repos/nemarOrg/orcid-mock/environments/release/secrets --jq .total_count` prints `0`; the owner's report confirms the `@nemarorg` organization, the Python Package Index (PyPI) pending publisher's four values, and the organization setting that allows public packages.
 
 **A2.2 Owner: sandbox client and a green sandbox run** · host `owner` · depends none · [card](cards/A2.2.md)
@@ -307,15 +310,15 @@ Goal: a PR that sets all three versions to `1.0.0-rc.1` and passes a release dry
 Gate: the three-version check in the card; `SERVER_GATES`; a dry run of `release.yml` on the PR branch exits 0 under `gh run watch --exit-status`.
 Owns: `package.json`, `clients/node/package.json`, `clients/python/pyproject.toml` (the `version` lines), `clients/python/uv.lock`.
 
-**A3.2 Owner: merge, publish npm by hand, tag `v1.0.0-rc.1`, make the image public** · host `owner` · depends A3.1, A2.1 · [card](cards/A3.2.md)
-Goal: rc.1 is public on every channel, the npm packages created by the owner's own interactive publish.
+**A3.2 Owner: merge, trusted publishers or a minimal hand creation, tag `v1.0.0-rc.1`, make the image public** · host `owner` · depends A3.1, A2.1 · [card](cards/A3.2.md)
+Goal: rc.1 is public on every channel, its npm packages published through OIDC if npm allowed it in A2.1, or created by the owner's minimal hand publish otherwise (decision D5).
 Gate (the manager runs these after the owner reports): the registry checks of runbook section 8 for `1.0.0-rc.1` (npm `next` on both packages, PyPI `1.0.0rc1`, an anonymous image manifest), `gh release view v1.0.0-rc.1 --repo nemarOrg/orcid-mock --json isPrerelease --jq .isPrerelease` prints `true`, and the services smoke run on `ghcr.io/nemarorg/orcid-mock:1.0.0-rc.1` exits 0 under `gh run watch --exit-status`.
 
 **A4.2 Release cut `1.0.0-rc.2`** · host `claude` · tier worker-light · depends A3.2 · [card](cards/A4.2.md)
 Goal and gate as A3.1, for `1.0.0-rc.2`; it waits for the CP1 decision row (runbook section 6).
 
 **A4.3 Owner: trusted publishers, tag `v1.0.0-rc.2`, lock publishing** · host `owner` · depends A4.2 · [card](cards/A4.3.md)
-Goal: rc.2 is on npm with provenance through trusted publishing, both packages refuse tokens, and no npm token exists anywhere.
+Goal: rc.2 is on npm with provenance through trusted publishing (added today unless rc.1 already used them), both packages refuse tokens, and no npm token exists anywhere.
 Gate: `curl -s https://registry.npmjs.org/@nemarorg%2forcid-mock/1.0.0-rc.2 | jq -e '.dist.attestations'` and the same for `@nemarorg%2forcid-mock-testing` succeed; `gh api repos/nemarOrg/orcid-mock/environments/release/secrets --jq .total_count` prints `0`.
 
 **A5.1 README: which way to run it, versioning; supported versions** · host `claude` · tier worker · depends A3.2 · [card](cards/A5.1.md)
@@ -367,8 +370,8 @@ Gate: `SERVER_GATES`; `bun test tests/worker.test.ts tests/worker-persistence.te
 Owns: `src/worker.ts`, `src/bootstrap.ts` (only to accept a caller-built store), `wrangler.toml`, `tests/worker.test.ts`, `tests/worker-persistence.test.ts` (new), `tests/fixtures/do-storage-v1/` (new), the Worker section, path 3's row, and the Versioning section's upgrade note in `README.md`, and a self-hosted section of `SECURITY.md`.
 
 **B5 Owner: deploy the epic branch to a scratch Cloudflare account** · host `owner` · depends B4 · [card](cards/B5.md)
-Goal: path 3's definition of done (section 1) holds on a real Cloudflare account, deployed with the current Wrangler 4 rather than the test harness's pin.
-Gate: the owner's report quotes the five checks of the card, each as expected.
+Goal: path 3's definition of done (section 1) holds on a real Cloudflare account, deployed with the current Wrangler 4 rather than the test harness's pin, and the Worker's CPU time per request is measured for decision D7's revisit trigger.
+Gate: the owner's report quotes the five checks of the card, each as expected, and the median and 99th-percentile CPU time per request.
 
 **B6 Epic B final PR: seam review, then the owner merges** · host `claude` · tier reviewer · depends B5, A5.4 · [card](cards/B6.md)
 Goal: the epic branch merges into `main` after a seam review finds every Epic B goal met.
@@ -452,6 +455,19 @@ Six are asked now, in one batch; five are asked later at the named moment.
 | Q4 | Where do paths 3 and 4 run, and does Epic B start now? | **Cloudflare Workers with Durable Objects, and Epic B starts now on its own branch, with Track A first and nothing on `main` before `v1.0.0`**; Cloudflare, but hold Epic B until `1.0.0` is public; a container on NEMAR infrastructure instead (the lead re-plans Epics B and C) | 2026-11-30 |
 | Q5 | What does `1.0.0` promise about change (decision D15)? | **A README "Versioning" section names the public surface; additive changes and fidelity corrections are minors called out in the release notes; breaking the named surface is a major; `SECURITY.md` supports the latest minor of the latest major**; the same, but fidelity corrections that change a response are majors; no written policy | 2026-12-07 |
 
+### Owner answers, 2026-11-28
+
+Recorded in the board log's Decisions; each question is closed on the board.
+
+| ID | Answer | Effect on the plan |
+|---|---|---|
+| Q0 | Approve as written | The plan, its budgets, parity, and merge authority stand; the owner merges PR #69 as step P0 |
+| Q1 | "We have it on ../nemar-cli, the same org will make this" | The npm account behind nemar-cli (which publishes `nemar-cli` through trusted publishing) owns the packages; A2.1 confirms the `@nemarorg` scope, and renaming the scope stays a stop condition there, not a question |
+| Q2 | "I make oidc for it" | Decision D5: OIDC from rc.1 if npm allows a trusted publisher before a package exists (checked in A2.1), else a minimal hand creation first; a hand-used bypass token is the last resort |
+| Q3 | Yes | A4.1 writes ADR 0010 with nemar-cli's `npm-publish.yml` as precedent |
+| Q4 | Cloudflare; Epic B starts now; nothing from it on `main` before `v1.0.0`; "we can also use NEMAR infra if that would cost a lot of CPU time" | Decision D7's revisit trigger at CP2, recorded in ADR 0011; B5 measures CPU time per request |
+| Q5 | Minor for fixes | A5.1 as written: a README "Versioning" section, additive changes and fidelity fixes as minors in the release notes, the latest minor gets security fixes |
+
 ### Later (asked at the named moment)
 
 | ID | Asked | Question | Options (recommendation first) | Needed by |
@@ -467,6 +483,7 @@ Six are asked now, in one batch; five are asked later at the named moment.
 Two fresh reviewers read the pack on 2026-11-28: an executability reviewer (24 findings, E1 to E24) and a design reviewer (17 findings, D1 to D17).
 Outcomes: 36 fixed, 4 fixed and turned into an owner question, 1 rejected as a false positive.
 "Fixed" names where; every factual claim a fix relies on was checked on 2026-11-28 unless the row says otherwise.
+The owner's answers of 2026-11-28 later refined D1's outcome: OIDC from rc.1 where npm allows it, the hand creation as the fallback (decision D5, section 6).
 
 | ID | Severity | Finding (short) | Disposition |
 |---|---|---|---|

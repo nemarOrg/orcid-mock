@@ -152,7 +152,7 @@ Live facts (manager, <time>):
 2. **Approval.** If the board log's Decisions have no row by the owner approving the plan (question Q0 closed with "approve"), ask the now batch (Q0 to Q5, plan section 6) in at most two AskUserQuestion calls, record answers with `MB answer` and `MB decide --by owner`, and stop this tick if Q0 is not "approve". Nothing is dispatched before it.
 3. `date`, then `MB tick BOARD --manager mba-claude-opus --state running --next 30m`.
    If the tick is refused because another manager holds the lease, schedule one wake at the expiry it prints and do nothing else.
-4. **The pack on `main`.** If P0 has no PR yet, open the pack PR (section 3) and write its number in P0's Next; P0's reviewer is then dispatched like any step.
+4. **The pack on `main`.** The pack PR is #69 (opened 2026-11-28). After step 1's commit, push `docs/production-plan` (`git -C /Users/yahya/Documents/git/nemar/orcid-mock-plan push origin docs/production-plan`, never a force push) so the PR no longer carries the board, and only then dispatch P0's reviewer like any step. If #69 was merged before that push, the board files reached `main`; the first checkpoint PR then removes them, and nothing else changes.
 5. **Reconcile:** for each step in `active` or `review`, read its PR (`gh pr view N --repo nemarOrg/orcid-mock --json state,headRefOid,baseRefName,mergedAt`) and its worktree (`git -C WORKTREE status`, `git -C WORKTREE log --oneline -10`).
    The PR and the worktree are right; correct the board and log the correction.
    A step with no live worker is dispatched again with these two lines first:
@@ -176,15 +176,16 @@ Exactly the skill's tick ("The tick", steps 1 to 9), with these project rules:
 - **Outline steps:** never dispatched; `card` refuses them.
   A2.3 is completed by the lead when the first real sandbox run fails (CP-S); A6 at CP2; C1 to C6 and C9 at CP4.
   When A2.2 is `done` and A2.3 is still `outline`, set A2.3 `dropped` and log it; the plan authorizes exactly that change.
-- **Gates on answers:** these steps start `blocked` and go to `todo` only when the named condition holds; any other answer goes to the lead, who corrects the card first.
+- **Gates on answers:** these steps go to `todo` only when the named condition holds; any other answer goes to the lead, who corrects the card first.
+  On 2026-11-28 the owner answered Q0 to Q5 (board log, Decisions), which met the gates of A3.1, A4.1, A5.1, and B1; they start `todo`, and only A4.2's CP1 gate remains.
 
   | Step | Unblocked when |
   |---|---|
-  | A3.1 | Q1 is closed "it exists" or "created", and Q2 is closed (any option; A3.2's card covers all three) |
-  | A4.1 | Q3 is closed "yes" |
+  | A3.1 | Q1 and Q2 are closed (met: Q1 "the account behind nemar-cli", Q2 "OIDC"; A3.2's card covers OIDC from rc.1 and the minimal hand creation) |
+  | A4.1 | Q3 is closed "yes" (met) |
   | A4.2 | the board log has the lead's decision row for CP1 |
-  | A5.1 | Q5 is closed with the recommended option (another answer: the lead edits A5.1 first) |
-  | B1 | Q4 is closed "Cloudflare, start now" (with "Cloudflare, hold": B1 goes to `todo` when A5.4 is `done`; with "a container": the lead re-plans Epics B and C) |
+  | A5.1 | Q5 is closed with the recommended option (met: "minor for fixes") |
+  | B1 | Q4 is closed "Cloudflare, start now" (met; its CPU-time revisit trigger is read at CP2) |
 
   Q6 (sandbox fallback) is asked on 2026-12-08 only if A2.2 is not `done`; an answer other than the recommended goes to the lead, who edits A2.2's acceptance before A2.2 can be `done`.
   Q7 to Q10 are asked at CP2 and settled into Epic C's cards at CP4.
