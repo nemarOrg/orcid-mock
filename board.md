@@ -19,8 +19,8 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | Manager id | mba-claude-opus |
 | State | running |
 | Cadence | 30m with workers running, 60m waiting on people |
-| Last tick | 2026-11-28T14:44-08:00 |
-| Next tick | 2026-11-28T15:14-08:00 |
+| Last tick | 2026-11-28T14:59-08:00 |
+| Next tick | 2026-11-28T15:59-08:00 |
 | Stop when | every step done, or all remaining work waits on the owner |
 | Created | 2026-11-28T14:33-08:00 |
 
@@ -60,7 +60,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 
 | ID | Title | Wave | Tier | Needs | Slot | State | Depends | PR | Review | Started | Timebox | Next |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| P0 | [Pack PR: review, owner merges](../orcid-mock-plan/.context/plans/production/cards/P0.md) | - | reviewer | network | claude-worker | review | - | 69 | - | 2026-11-28T14:44-08:00 | 2h | r1 7 findings -> lead p0-fix |
+| P0 | [Pack PR: review, owner merges](../orcid-mock-plan/.context/plans/production/cards/P0.md) | - | reviewer | network | claude-worker | owner | - | 69 | r1 code+comments 7 fixed; r2 clean | 2026-11-28T14:44-08:00 | 2h | owner merges #69 with a regular merge |
 | A1.1 | [Security bumps and admin-guard tests](../orcid-mock-plan/.context/plans/production/cards/A1.1.md) | - | worker-hard | network | - | todo | P0 | - | - | - | 1d | Track A, base main |
 | A1.2 | [Bun five pins and Actions pins](../orcid-mock-plan/.context/plans/production/cards/A1.2.md) | - | worker-light | network | - | todo | A1.1 | - | - | - | 4h | after A1.1 (shared lockfiles) |
 | A4.1 | [Trusted publishing for npm (ADR 0010)](../orcid-mock-plan/.context/plans/production/cards/A4.1.md) | - | worker-hard | network | - | todo | A1.2 | - | - | - | 1d | Q3 answered yes; lands before rc.1; ADR 0010 cites nemar-cli's npm-publish.yml |
@@ -117,4 +117,4 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | Agent | Role | Slot | Model | Step | Started | State |
 |---|---|---|---|---|---|---|
 | rev-P0 | reviewer | claude-worker | opus medium | P0 | 14:46 | done |
-| rev-P0-r2 | reviewer |  | opus medium | P0 | 15:10 | running |
+| rev-P0-r2 | reviewer |  | opus medium | P0 | 15:10 | done |

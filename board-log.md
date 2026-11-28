@@ -28,3 +28,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-28T14:44-08:00 | first tick: board moved to production-board; pack branch pushed (9bae90d) without board files; P0 reviewer rev-P0 dispatched; A2.1 and A2.2 set owner and notified |
 | 2026-11-28T14:48-08:00 | P0 r1 returned: 4 moderate, 3 suggestions (pack text); lead called (p0-fix) |
 | 2026-11-28T14:56-08:00 | lead p0-fix merged and pushed (8f5d757); production-board pushed; PR body extended; r2 delta reviewer dispatched |
+| 2026-11-28T14:59-08:00 | P0 r2 clean; checks green on 8f5d757; owner merges #69 |
