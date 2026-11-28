@@ -46,6 +46,7 @@ Project-specific rules:
 [`research.md`](.context/research.md) (what NEMAR consumes from ORCID, ORCID's real surface, the projects surveyed, the build-over-adopt verdict),
 [`ideas.md`](.context/ideas.md) (later ideas, not commitments), and
 [`decisions/`](.context/decisions/README.md) (ADRs; copy `0000-template.md` to add one and index it in the README; never delete an ADR, supersede it).
+[`plans/production/`](.context/plans/production/plan.md) holds the production plan pack (plan, runbook, cards) that a manager agent runs with the `project:manager-loop` skill to take all four distribution paths to production; its board lives on the `production-board` branch, which the manager pushes to GitHub at every checkpoint.
 
 [`RELEASING.md`](RELEASING.md) holds the release procedure, the pins that are bumped by hand, and the owner's checklist for 1.0.0.
 [`SECURITY.md`](SECURITY.md) holds the reporting policy and the threat model.

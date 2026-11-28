@@ -1,0 +1,530 @@
+# Production plan: every distribution path usable
+
+**Status:** approved by the owner on 2026-11-28 (question Q0); pack review dispositioned (Appendix A); the owner's answers to Q0 to Q5 are in section 6
+**Date:** 2026-11-28, revised the same day after the pack review
+**Lead:** plan lead, Opus at `xhigh`
+**Seeded by:** [`advisor-2026-11-28.md`](advisor-2026-11-28.md), a long-horizon advisor consult (strong input, not binding; where this plan differs, section 3 says why)
+
+The owner's goal, in the owner's words: "make sure we can set up the service so people can actually use it".
+This plan takes orcid-mock, the mock of the Open Researcher and Contributor ID (ORCID) service, from a finished first minimum viable product (MVP1) that nobody can install
+to all four distribution paths of [`.context/plan.md`](../../plan.md) in production.
+A mechanical manager runs it with the `project:manager-loop` skill; phase work follows `project:epic-dev`.
+
+Files in this pack (`PACK` is `/Users/yahya/Documents/git/nemar/orcid-mock-plan/.context/plans/production`):
+[`runbook.md`](runbook.md) (the manager's tick and event handlers),
+[`cards/README.md`](cards/README.md) (the worker preamble) and one card per step under [`cards/`](cards/),
+[`queue.md`](queue.md) (slots and collisions),
+[`checkpoints.md`](checkpoints.md),
+and [`risks.md`](risks.md).
+The state lives outside the pack (decision D14): `BOARD` is `/Users/yahya/Documents/git/nemar/orcid-mock-board/board.md`, with its history in `board-log.md` beside it, on the long-lived branch `production-board`.
+The manager's first tick moved them there on 2026-11-28 (runbook section 5, step 1); the branch is pushed to `origin` once, then at every checkpoint (decision D14).
+
+## 0. How the manager uses this plan
+
+### 0.1 Start prompt and pacing
+
+Start Claude Code in `/Users/yahya/Documents/git/nemar/orcid-mock-plan` with Opus at `medium` effort (the manager is a mechanical driver, not the lead), and enter:
+
+```text
+/loop You are the manager of orcid-mock, production track.
+Run one tick of the runbook at /Users/yahya/Documents/git/nemar/orcid-mock-plan/.context/plans/production/runbook.md, exactly as written, using the project:manager-loop skill.
+The state is the board at /Users/yahya/Documents/git/nemar/orcid-mock-board/board.md; if it does not exist yet, runbook section 5 step 1 creates it.
+Your manager id is mba-claude-opus, the same on every tick.
+Do not write product code.
+Do not change the plan, a card, a gate, the parity, or a budget limit.
+When the runbook says to stop or to ask, or does not cover what you see, record it on the board, ask the owner with a structured question, and stop that thread of work.
+```
+
+`/loop` gets no interval: the manager paces itself.
+It ends each tick with ScheduleWakeup at 1800 seconds while any worker runs and at 3600 seconds while everything left waits on people,
+and a background worker's completion wakes it sooner.
+When the manager's context runs long, it finishes the tick, writes the board, and the owner restarts the session with the same prompt; the first tick of a session reconciles the board with the world.
+
+### 0.2 The tick
+
+The tick is [`runbook.md`](runbook.md), which follows the skill's tick and adds this project's event handlers.
+Nothing is dispatched before the owner approves this plan (question Q0) and the pack pull request (PR) is merged into `main` (step P0).
+
+### 0.3 Precedence
+
+1. The owner's later instructions override this plan; the manager records each with `decide <text> --by owner`.
+2. The repository's [`AGENTS.md`](../../../AGENTS.md) and [`.rules/`](../../../.rules/) override this plan, with two explicit exceptions:
+   - branches are brought up to date by merging the base in, never by rebasing (the skill's rule; `.rules/git.md` suggests a rebase, which breaks review rounds on a pushed branch);
+   - `docs/production-plan` merges into `main` with a regular merge, because it lives on after each merge (decision D14).
+3. The owner's global instructions (`~/.claude/CLAUDE.md`) set the model routing in section 0.6 and the commit rules in the worker preamble.
+4. A card overrides nothing above it; a card that seems to contradict them is a stop condition.
+
+### 0.4 Merge authority
+
+| PR | Who merges | How |
+|---|---|---|
+| P0, the pack PR from `docs/production-plan` (it also changes `AGENTS.md` and `.context/plan.md`) | the owner, after its one-reviewer review | regular merge |
+| A later checkpoint docs PR from `docs/production-plan` that touches only `.context/plans/production/**` | the manager, after a one-reviewer review | regular merge |
+| A Track A step PR into `main` that is not a release cut (A1.1, A1.2, A1.3, A2.3, A4.1, A5.1) | the manager, after the merge gate | squash |
+| An Epic B or Epic C phase PR into its epic branch | the manager, after the merge gate | squash |
+| A review-fix or lead fix-card PR into the branch it fixes | the manager, after its review | squash |
+| A release-cut PR (A3.1, A4.2, A5.3, B7, C8): the version bump that the owner tags next | the owner, as the first action of the owner step that follows | squash |
+| An epic's final PR into `main` (B6, C7) | the owner, after the seam review | regular merge |
+| A PR in another repository (A6, in nemar-cli, which deploys from `main`) | the owner | that repository's rule |
+
+The manager never pushes a tag, never approves a GitHub environment deployment, and never merges anything that publishes or deploys.
+Release freeze: while a release's owner step (A3.2, A4.3, A5.4, B8, C9) is in state `owner`, the manager merges nothing into `main`, so the tagged commit is the one the release cut was checked on.
+Nothing from Epic B or Epic C reaches `main` before the `v1.0.0` tag: B6 depends on A5.4.
+A merge the host refuses goes to the owner as a question; it is never retried or routed around.
+
+### 0.5 Question classes that may take a default
+
+None.
+Every owner question waits for the owner's answer; silence is never an answer.
+
+### 0.6 Routing, tiers, and budgets
+
+Cards name a tier; the board's Parity table maps it to a model on Claude Code, the only platform this plan uses (no Codex or Copilot slot is open, and no Sonnet is used anywhere).
+
+| Tier | Claude Code | Used for |
+|---|---|---|
+| worker-light | Haiku at `max` | clear, repeatable cards from a full brief: pin bumps, version bumps |
+| worker | Opus at `medium` | routine implementation and documentation |
+| worker-hard | Opus at `xhigh` | security, authorization, storage, the release pipeline |
+| lead | Opus at `xhigh` | design records, outline cards at checkpoints, fix cards, first-level advice |
+| reviewer | Opus at `medium` | every `project:pr-review-toolkit` reviewer, seam reviews |
+| frontier | Fable | only on the triggers below |
+
+The lead is reached by an Agent call at lead tier with a brief, working in its own worktree on a branch off `docs/production-plan`; it returns a commit hash that the manager merges locally (runbook section 2, "Reach the lead").
+
+Frontier triggers (the advisor role only, one read-only consult each, spent from the Advisor consults budget):
+
+1. The lead-tier advisor cannot decide (it returns no verdict, or its verdict and the lead disagree).
+2. The same item has looped three times (two failed approaches and one advisor ruling that also failed).
+3. The anticipation pass at checkpoints CP2 and CP4 (section 0 of [`checkpoints.md`](checkpoints.md)), which is the long-horizon planning of this production track that the owner named.
+
+With none of these, the lead tier is the advisor, and a question the lead tier cannot settle goes to the owner.
+
+Budgets, approved by the owner with this plan on 2026-11-28 (question Q0; the board's Budget table holds them; `spend` refuses to pass them):
+
+| Item | Limit | Basis |
+|---|---|---|
+| Agents today | 30 | three worker slots and one lead slot; a step costs about six agents (one implementer, a panel of up to three, one delta reviewer, about one fix dispatch); four merged steps a day is about 24, plus a lead call, a seam review, or an advisor; below the hard cap of 40 in `project:agent-fanout` |
+| Agents this wave | 15 | the template default; this plan names no wave (decision D13), so it applies only if a checkpoint names one |
+| Advisor consults | 10 | the whole plan, lead or frontier tier: two Fable consults at CP2 and CP4, and room for the security, red-gate, and stuck-step triggers of the runbook; each consult also spends one of Agents today |
+
+### 0.7 Hosts and capabilities
+
+Each step names a host.
+`claude` means a Claude Code subagent that the manager dispatches in the background on a worktree it created.
+`owner` means the person: a step that only the owner can take (publishing, tags, registry and Cloudflare accounts, secrets, Domain Name System (DNS) records, deploys, package visibility).
+On the board an owner step carries `Needs=owner`, a capability no slot has, so `status` never places it; the runbook turns it into a notification with the card's exact commands.
+An owner step's timebox only re-notifies the owner, at most once a day; it never escalates to the advisor.
+
+Capability vocabulary: `owner` (only the person), `network` (GitHub, registries, the ORCID sandbox).
+No local Docker exists on the manager's machine (checked 2026-11-28), so every gate that needs Docker (the helpers' container tests, image builds) is proven by continuous integration (CI) through `gh pr checks`, never claimed locally.
+
+## 1. Goal and definition of done
+
+Goal: a stranger can use orcid-mock on each of the four paths, from published artifacts and the README alone, and the project can keep releasing after npm ends direct publishing with two-factor-bypass tokens (targeted around January 2027).
+
+| Path | Done when (each command is the literal check) |
+|---|---|
+| 1. Local process | `bun x @nemarorg/orcid-mock@1 --version` prints a `1.x.y` version, and `uv add orcid-mock-testing` resolves in a scratch project |
+| 2. CI service container | an anonymous manifest request for `ghcr.io/nemarorg/orcid-mock:1` succeeds (runbook section 8, "Registry checks"), and the services smoke run on that image concludes `success` |
+| 3. Self-hosted Worker | from the `v1.1.0` tag, `bun x wrangler@4 deploy` on a scratch Cloudflare account serves a discovery `issuer` equal to its `PUBLIC_BASE_URL`, refuses `POST /__admin/reset` without the admin token (401), keeps an admin-created user across a redeploy, and passes `bun run conformance` |
+| 4. Hosted by the Neuroelectromagnetic Data Archive and Tools Resource (NEMAR) | a fresh tenant is created through the creation route the owner chooses (question Q7), gets an expiring base URL, and the scheduled conformance probe against a fresh tenant is green in production |
+
+Also done: npm publishes through trusted publishing with provenance and no stored token (`curl -s https://registry.npmjs.org/@nemarorg%2forcid-mock/1.0.0 | jq -e '.dist.attestations'` succeeds), a sandbox conformance run has passed with all twelve reads checked before `1.0.0` was tagged, and the README names the public surface that `1.0.0` freezes (question Q5).
+NEMAR adopts the mock in nemar-cli's backend tests (A6, issue #17).
+
+## 2. Scope
+
+In scope: the three releases `1.0.0` (paths 1 and 2), `1.1.0` (path 3), and `1.2.0` (path 4); the dependency and security backlog; npm trusted publishing; a versioning policy; the hosted service's design, security review, deployment, operations, and policy text; adoption in nemar-cli.
+
+Out of scope, kept in [`.context/plan.md`](../../plan.md) as the rest of the second minimum viable product (MVP2) and in [`.context/ideas.md`](../../ideas.md):
+member-API writes, Extensible Markup Language (XML), webhooks, rate-limit and 503 emulation, JSON Web Key Set (JWKS) rotation, failure injection,
+and the extra channels (Homebrew, Nix, Helm, deploy buttons, Dev Container feature).
+A checkpoint may propose them after `1.2.0`; none is a step here.
+The website's open questions 1 and 2 in `.context/plan.md` stay open: no step here touches the website.
+
+## 3. Decisions
+
+Settled by this plan, which the owner approved on 2026-11-28 (Q0).
+Each decision that needs an Architecture Decision Record (ADR) names the step whose PR writes it; the ADR lands in that PR.
+
+**D1. Three tracks map to one tracking epic and two epics with branches.**
+Epic A, "1.0.0 release and adoption", is a GitHub epic issue with a sub-issue per step and **no epic branch**: each Track A step is a single-phase PR to `main`, as `AGENTS.md` prescribes for single-phase changes.
+Reason: the Release workflow refuses a tag that is not on `main`, and each release candidate needs its pieces on `main`; an epic branch would put an owner-gated epic merge in front of every candidate.
+Epic B, "self-hosted Worker (path 3), 1.1.0", and Epic C, "hosted service (path 4), 1.2.0", each get an epic issue, a long-lived epic branch (`feature/issue-N-epic-worker`, `feature/issue-N-epic-hosted`), and a child issue, worktree, and branch per phase, squash-merged into the epic branch after a `project:pr-review-toolkit` review; each epic reaches `main` by one regular merge that the owner makes after a seam review.
+Two epics, not one: path 3 is useful on its own and ships as `1.1.0` without waiting for the hosted service's account, hostname, and policy decisions.
+
+**D2. Epic B runs in parallel with Track A, and nothing from it reaches `main` before `v1.0.0`.**
+Epic B's phases merge into its epic branch only; its final PR (B6) depends on A5.4, the `v1.0.0` tag.
+Track A has priority: it comes first in the board's order, so a free worker slot goes to Track A.
+The owner chose this on 2026-11-28 (question Q4) over holding Epic B until `1.0.0`.
+
+**D3. The dependency backlog is three grouped PRs, not 19 merges, and only two are on the release path.**
+The 19 open Dependabot PRs are stale (several propose versions below the patched ones: `hono` 4.13.13 where the advisories need 4.13.16; `@types/bun` 1.4.4 beside `oven/bun` 1.4.5 beside `packageManager` 1.4.3),
+and the five Bun pins are already split on `main` (`packageManager` 1.4.3 in both manifests, `@types/bun` 1.4.2 in both, `oven/bun` 1.4.2 in the `Dockerfile`), which `RELEASING.md` forbids.
+So: A1.1 fixes the seven security alerts (hono, zod, certifi) with regression tests for the admin guard; A1.2 moves the five Bun pins together to one version and the GitHub Actions pins; A1.3 takes the remaining tool bumps off the release path (it must merge before the seam review A5.2, not before rc.1).
+Each Dependabot PR is closed by Dependabot itself once `main` passes its version, or by the manager with a comment naming the superseding PR (runbook section 8, "After A1.3 merges").
+Dependabot PRs that open during the loop wait for the weekly checkpoint, where the lead may batch them into a card; a new alert graded high or critical is an event the same tick.
+
+**D4. npm publishing moves to trusted publishing through the npm command line, in the `npm` job only (ADR 0010, written in A4.1, before rc.1).**
+npm targets about January 2027 to stop direct publishing with tokens that bypass two-factor authentication (2FA), leaving trusted publishing (OpenID Connect (OIDC)) and staged publishing with a human approval (GitHub changelogs of 2026-07-08 and 2026-09-18, read 2026-11-28).
+`bun publish` has no OIDC and no staged publishing, so every automated route needs the npm command line;
+ADR 0010 records that single, scoped exception to the Bun-only rule: `npm publish` of tarballs that `bun pm pack` built in jobs without credentials, with automatic provenance; the `npm` job needs npm 11.21.0 or later so it may also move the `next` dist-tag (npm's documentation, read 2026-11-28).
+The owner approved the exception on 2026-11-28 (question Q3).
+Precedent in the same organization: nemarOrg/nemar-cli already publishes its `nemar-cli` package with the npm command line through trusted publishing (`.github/workflows/npm-publish.yml`: `npm publish` with `id-token: write` in an `npm` environment; its published versions carry provenance attestations, checked 2026-11-28).
+
+**D5. npm publishing is OpenID Connect from the first release where npm allows it; no npm token is stored.**
+The owner answered Q2 on 2026-11-28: they configure npm trusted publishing through OIDC themselves, as they already do for nemar-cli.
+A trusted publisher is configured from a package's settings page on npmjs.com, which implies the package must exist (not stated outright), and a saved configuration expires unless its first publish succeeds within two days (stated, read 2026-11-28).
+So the owner checks in A2.1, without saving anything, whether npm offers a trusted publisher for a package name that does not exist yet, and A3.2 follows the answer:
+- **OIDC from rc.1** (npm allows it): on the day of the rc.1 tag the owner adds the trusted publishers for both names, and the tag's Release run publishes rc.1 through OIDC.
+- **Minimal hand creation first** (npm does not allow it): the owner publishes rc.1's two tarballs, built by a dry run of the release-cut commit, by hand with interactive 2FA (`bun publish`, or the npm command line); the tag's Release run skips npm because the versions exist; the trusted publishers are added on the day rc.2 is tagged, and rc.2's run is their first publish.
+Either way A4.1 lands before rc.1, so the workflow holds no token and the dry run uploads both tarballs.
+A short-lived bypass token, used by hand and deleted the same day, is the last resort only if both fail (risk R3); npm's changelog does not settle whether such a token may create a new package.
+
+**D6. The sandbox gate is real before `1.0.0`.**
+The weekly sandbox job has never run (it skips with a warning: no client is registered).
+A5.2 depends on A2.2, whose acceptance is a successful sandbox run that printed exactly twelve "checked" lines (two per read section; `conformance/conformance.test.ts` has six at `15ea4b4`).
+A failing run turns outline A2.3 into a fix card; the fix changes the mock or the assertion, never weakens a check.
+If the sandbox client is still not registered on 2026-12-08 (A2.2's first Acceptance command does not print both secret names), question Q6 is asked that day; its answer is needed by 2026-12-10.
+
+**D7. Hosting for paths 3 and 4 is a Cloudflare Worker with SQLite-backed Durable Objects, one object per tenant (ADR 0011, written in B1).**
+It closes open question 4 of `.context/plan.md`: it scales to zero, an alarm gives the time-to-live (TTL), and ADR 0002 already assumes one Durable Object per tenant.
+Rejected: a container on NEMAR infrastructure (always on, its own persistence and eviction, and an in-process tenant map that ADR 0002 rejected).
+The owner confirmed Cloudflare on 2026-11-28 (question Q4) and added: "we can also use NEMAR infra if that would cost a lot of CPU time; if it is small response times we can use CF [Cloudflare]."
+Revisit trigger, recorded in ADR 0011 (B1): at CP2 the lead compares the CPU time per request measured on the scratch deploy (B5) and the cost projected from Q7's audience with Cloudflare's pricing that day; if the median CPU time per request exceeds 10 ms (the Free plan's per-request limit) or the projected monthly cost exceeds the Workers Paid budget of Q9, Epic C is re-planned on a container on NEMAR infrastructure, which the portable layer keeps open (path 3 stays on Cloudflare either way).
+
+**D8. The Durable Object store implements the frozen `Store` interface on the object's SQL storage, and its storage is versioned from the first release (ADR 0012, written in B1, built in B3).**
+Tables `users`, `clients`, `codes`, `tokens` (indexed on the refresh token and the iD), `sessions`, and `meta` (baseline, counters, clock offset, signing key, `schema_version`);
+forward-only migrations run at open inside `transactionSync`, records are read tolerantly (unknown fields ignored, missing optional fields defaulted), and the class name `OrcidMockTenant` is frozen (a rename needs a `renamed_classes` migration);
+every check-then-write method and `deleteUser` and `reset` run inside `transactionSync`;
+the unchanged contract suite (`tests/helpers/store-contract.ts`) runs against it with every call executing inside workerd through Miniflare;
+B4 commits storage persisted by `1.1.0` code as a fixture, and from `1.2.0` on a test opens it.
+Rejected: `MemoryStore` plus a snapshot of the whole state per write (value-size limits, a rewrite on every token).
+
+**D9. Tenancy is a path prefix with authenticated tenant ids, and every URL still derives from `PUBLIC_BASE_URL` (ADR 0013, written in B1).**
+A tenant's base URL is the deployment's `PUBLIC_BASE_URL` plus `/t/{id}`, taken from the path and never from `Host`;
+the id is 128 random bits plus a tag computed with a keyed hash (HMAC) under a Worker secret, verified in constant time before any object is addressed, so a made-up id never reaches or creates a Durable Object;
+the Worker strips the prefix and forwards to the object `idFromName(id)`;
+isolation comes from one session store per object, and the session cookie's `Path` (the pathname of `PUBLIC_BASE_URL`, set in B2.1) is hygiene, not an isolation boundary.
+Rejected: a subdomain per tenant, because routing would then read `Host`, and per-tenant subdomains cannot work on `workers.dev`.
+
+**D10. The admin API gains an optional bearer token, enforced before Hono's router (ADR 0014, written in B1, built in B2.1 and B2.2).**
+`ADMIN_TOKEN` (or `--admin-token-file PATH`, never a token on the command line, where `ps` and shell history would show it) is off by default for loopback and CI, so nothing changes for paths 1 and 2;
+when set, every request whose path, decoded the way Hono's router decodes it, is under `/__admin` (except `GET /__admin/health`) needs `Authorization: Bearer <token>`;
+the check runs in a plain `fetch` wrapper in front of Hono together with the ADR 0009 guard, so a router bug like the advisory A1.1 fixes cannot skip it, and the existing Hono middleware stays as a second layer;
+the wrapper compares SHA-256 digests in constant time, so a hosted tenant can store only the digest of its token;
+both Worker entries refuse to serve without a token of at least 32 characters;
+the helpers and the conformance round trip send `ORCID_MOCK_ADMIN_TOKEN` when it is set;
+`PUT /__admin/baseline` replaces the baseline users file and resets to it, since a Worker has no `USERS_FILE`;
+and the portable layer enforces a request-body cap of 8 MiB (the Bun server's own cap) as a code option of `createMockApp`, not a user setting, which the hosted mode lowers.
+Public exports change only additively.
+ADR 0014 amends ADRs 0008 and 0009.
+
+**D11. The hosted policy is decided at checkpoint CP4 (ADR 0015, outline step C1), with these points fixed now.**
+Limit values, the hostname, the Cloudflare account and plan, the creation route, and the policy text depend on owner answers (Q7 to Q10) and on what Epic B teaches; the starting values are the advisor's (TTL of 24 hours by default and 7 days at most, 256 KiB fixtures, 200 users, 10,000 live tokens, 20 requests a second per tenant).
+Fixed now, because the pack review showed the advisor's proposal could not be built as written:
+- **Creation and renewal.** The recommended creation route is `POST /tenants` authenticated by a GitHub Actions OIDC token (attribution and quota per repository; the scheduled probe uses it), with an admin-token `POST /__admin/renew` that slides the TTL up to a maximum lifetime; a Turnstile-protected page for people is optional (question Q7).
+- **Quotas.** Cloudflare's rate-limit binding accepts only 10- or 60-second periods, counts per location, and is approximate (Cloudflare's documentation, read 2026-11-28), so an hourly creation quota lives in a small limiter Durable Object keyed by the hashed repository or address; the binding is only a 60-second burst guard.
+- **Operations.** An operator token (the hosted entry's own `ADMIN_TOKEN`), `DELETE /tenants/{id}`, a `SERVING_ENABLED` switch beside `CREATION_ENABLED`, and a minimal registry (hashed id, creator, expiry) in one directory object, which also feeds the metrics.
+- **Environments.** Two GitHub environments, two Workers, two scoped Cloudflare tokens: `hosted-staging` (dispatched by hand from the epic branch or `main`) and `hosted-production` (release tags only, a required reviewer).
+
+**D12. The hosted service does not live under `nemar.org`.**
+NEMAR's hosts-and-routes page (docs.nemar.org, read 2026-11-28) says the backend's global Cross-Origin Resource Sharing (CORS) policy "allows `*.nemar.org` broadly";
+tenants register any `redirect_uri`, so the sign-in route's error redirects reach arbitrary sites, and a Safe Browsing flag on a NEMAR subdomain would hurt `nemar.org`.
+Question Q8 therefore offers a dedicated registrable domain or the Worker's `workers.dev` address; the existing strict Content Security Policy (CSP) of the sign-in page (`src/oauth/authorize.ts`, line 261) stays, and C4 reviews the redirect exposure.
+
+**D13. Slots, not waves.**
+Almost every step depends on the one before it or shares a file with a neighbor, which the skill says never runs as a wave.
+The board's Waves table stays empty; a checkpoint may name a wave for a later batch of independent steps.
+
+**D14. The pack lives on `docs/production-plan`; the board lives on its own branch.**
+The pack (`PACK`) stays on `docs/production-plan` in `/Users/yahya/Documents/git/nemar/orcid-mock-plan`, merged into `main` once by the owner (P0) and afterwards at checkpoints by the manager, always with a regular merge.
+Only the manager commits there, and only to merge a lead branch or a checkpoint; the lead works in its own worktree.
+The board and its log live on the orphan branch `production-board` in `/Users/yahya/Documents/git/nemar/orcid-mock-board`, committed every tick, pushed to `origin` once when it is created and then at every checkpoint (a backup, and so the pointer in `AGENTS.md` resolves for anyone who clones the repository), and never merged: no workflow runs on pushes to it (CI runs on pull requests and pushes to `main` only), so board commits can never hold a required check hostage, and no commit anywhere uses `[skip ci]`.
+The closeout docs PR (CP6) copies the final board into the pack.
+
+**D15. Releases are cut from `main` as `RELEASING.md` describes, and `1.0.0` names its public surface.**
+`1.0.0-rc.1`, `1.0.0-rc.2`, `1.0.0`, `1.1.0`, `1.2.0`; each starts with a release-cut PR (A3.1, A4.2, A5.3, B7, C8) that a worker-light implementer opens, the manager reviews, and the owner merges and tags.
+`package.json` already says `1.0.0`, and nothing has been published, so rc.1 sets the version back to `1.0.0-rc.1`.
+Before `1.0.0`, A5.1 adds a README "Versioning" section (the public surface: command-line flags and environment variables, the admin API, the fixture schema, the package exports, image tags, the Action's inputs and outputs, the helpers' interfaces; additive changes and fidelity corrections are minors, called out in the release notes) and a supported-versions line in `SECURITY.md`, as the owner decides (question Q5).
+
+## 4. Steps
+
+The board's Steps table holds the same steps in dispatch order (identifiers are stable labels, so A4.1 runs before A3.1).
+"Owns" lists the files a step may change; collisions between steps are in [`queue.md`](queue.md).
+Gates use the repository's own commands; four are named once here and used throughout:
+
+- `SERVER_GATES`: `bun install --frozen-lockfile && bun run lint && bun run typecheck && bun run test`
+- `NODE_GATES`: `cd clients/node && bun install --frozen-lockfile && bun run lint && bun run typecheck && bun run build`
+- `PYTHON_GATES`: `cd clients/python && uv sync --locked && uv run ruff check && uv run ruff format --check && uv run ty check`
+- `WORKFLOW_GATES`: `actionlint .github/workflows/*.yml && uvx zizmor@1.30.1 --offline --no-progress .github/workflows action.yml`
+
+Every PR also needs `gh pr checks N` green on its final head (the merge gate), which runs the helpers' Docker tests that no local machine here can.
+Every card that edits Markdown also runs the em-dash check of the worker preamble.
+The owner answered Q0 to Q5 on 2026-11-28, so the answer gates of A3.1, A4.1, A5.1, and B1 are met; A4.2 still waits on the lead's CP1 decision (runbook section 6, "Gates on answers").
+
+### Step P0: the pack reaches `main`
+
+**P0 Pack PR: review, then the owner merges** · host `claude` · tier reviewer · depends none · [card](cards/P0.md)
+Goal: this pack, the `AGENTS.md` pointer, and the `.context/plan.md` notes are on `main` before any worker starts, so every worktree made from `main` has the pack's paths.
+Gate: the one-reviewer review converges; `gh pr checks N` green; the owner merges with a regular merge; `git ls-tree origin/main .context/plans/production/plan.md` prints one line.
+Owns: nothing new (it reviews the pack PR the manager opened in runbook section 5).
+
+### Track A: Epic A, 1.0.0 release and adoption (single-phase PRs to `main`)
+
+**A1.1 Security bumps and admin-guard regression tests** · host `claude` · tier worker-hard · depends P0 · [card](cards/A1.1.md)
+Goal: the seven open Dependabot alerts are fixed on `main`, with tests proving the admin guard holds for the route shapes the Hono advisories describe, including percent-encoded admin paths.
+Gate: `SERVER_GATES` pass with the new tests; `bun pm ls | grep -E ' (hono|zod)@'` shows hono at least 4.13.16 and zod at least 4.6.6; `grep -A1 'name = "certifi"' clients/python/uv.lock` shows at least 2026.10.18; after merge, `gh api "repos/nemarOrg/orcid-mock/dependabot/alerts?state=open" --jq length` prints `0`.
+Owns: `package.json` (the `hono` and `zod` entries), `bun.lock`, `clients/python/uv.lock`, `fixtures/users.schema.json` (only if regenerated), `tests/admin-guard-paths.test.ts` and `tests/oversized-collections.test.ts` (new).
+
+**A1.2 Bun five pins and Actions pins** · host `claude` · tier worker-light · depends A1.1 · [card](cards/A1.2.md)
+Goal: the five Bun pins agree on one version and the GitHub Actions pins are current, in one PR.
+Gate: the five-pin check in the card prints `five pins at` followed by one version; `SERVER_GATES`; `NODE_GATES`; `WORKFLOW_GATES`.
+Owns: `package.json` and `clients/node/package.json` (`packageManager`, `@types/bun`), `bun.lock`, `clients/node/bun.lock`, `Dockerfile` (the `oven/bun` line), the `uses:` lines in `.github/workflows/*.yml`.
+
+**A1.3 Tool bumps** · host `claude` · tier worker · depends A1.2 · [card](cards/A1.3.md)
+Goal: the remaining Dependabot proposals (Biome, Playwright, testcontainers, jose, Ruff, ty, pytest) are on `main` with every new diagnostic fixed; off the release path, before A5.2.
+Gate: `SERVER_GATES`; `NODE_GATES`; `PYTHON_GATES`; after merge, none of the 19 listed Dependabot PRs is open (runbook section 8, "After A1.3 merges").
+Owns: the manifests, lockfiles, and Biome configurations of the root and `clients/node`, `clients/python/pyproject.toml` and `uv.lock`, and source files only where a new lint or type diagnostic needs a mechanical fix.
+
+**A2.1 Owner: npm scope, OIDC check, Python Package Index (PyPI) pending publisher, public packages** · host `owner` · depends none · [card](cards/A2.1.md)
+Goal: everything rc.1 needs from the owner's accounts exists (the npm account behind nemar-cli owns the `@nemarorg` scope), the owner reports whether npm allows a trusted publisher before a package exists, and no npm token is stored anywhere.
+Gate: `gh api repos/nemarOrg/orcid-mock/environments/release/secrets --jq .total_count` prints `0`; the owner's report confirms the `@nemarorg` organization, the PyPI pending publisher's four values, and the organization setting that allows public packages.
+
+**A2.2 Owner: sandbox client and a green sandbox run** · host `owner` · depends none · [card](cards/A2.2.md)
+Goal: the weekly sandbox conformance job runs for real and passes, with all twelve reads checked.
+Gate: `gh api repos/nemarOrg/orcid-mock/environments/conformance/secrets --jq '[.secrets[].name]|sort|join(",")'` prints `ORCID_SANDBOX_CLIENT_ID,ORCID_SANDBOX_CLIENT_SECRET`; then the manager dispatches the sandbox run (runbook section 8, "Run lookup"), `gh run watch RUN --repo nemarOrg/orcid-mock --exit-status` exits 0, and `gh run view RUN --repo nemarOrg/orcid-mock --log | grep -cE '[AB][0-9] .* checked$'` prints exactly `12`.
+
+**A2.3 Sandbox conformance fixes** · host `claude` · tier worker-hard · depends none · **outline** · [card](cards/A2.3.md)
+Goal: every case that fails against the sandbox is fixed in the mock or in the assertion, with the reason recorded, and the sandbox run is green.
+Completed by the lead when the first real sandbox run fails (checkpoint CP-S); after it merges, the manager reruns A2.2's check; if A2.2 finishes green without it, the manager sets A2.3 `dropped` (this plan authorizes exactly that state change).
+
+**A4.1 Trusted publishing for npm (ADR 0010)** · host `claude` · tier worker-hard · depends A1.2 · [card](cards/A4.1.md)
+Goal: the Release workflow publishes both npm packages through trusted publishing with provenance, moves `next` forward on stable releases, holds no npm token, and documents the first hand publish.
+Gate: `grep -cE 'NPM_TOKEN|NODE_AUTH_TOKEN|NPM_CONFIG_TOKEN' .github/workflows/release.yml` prints `0`; `WORKFLOW_GATES`; `SERVER_GATES`; a dry run of `release.yml` on the PR branch exits 0 under `gh run watch --exit-status` and uploads the `server-dist` and `node-dist` artifacts.
+Owns: `.github/workflows/release.yml`, `.github/zizmor.yml`, `RELEASING.md`, ADR 0010 (new) and the ADR index, the status line of ADR 0005, the Bun-only lines of `AGENTS.md`, `.rules/javascript.md`, and README's Contributing section, and open question 5 of `.context/plan.md`.
+
+**A3.1 Release cut `1.0.0-rc.1`** · host `claude` · tier worker-light · depends A4.1 · [card](cards/A3.1.md)
+Goal: a PR that sets all three versions to `1.0.0-rc.1` and passes a release dry run.
+Gate: the three-version check in the card; `SERVER_GATES`; a dry run of `release.yml` on the PR branch exits 0 under `gh run watch --exit-status`.
+Owns: `package.json`, `clients/node/package.json`, `clients/python/pyproject.toml` (the `version` lines), `clients/python/uv.lock`.
+
+**A3.2 Owner: merge, trusted publishers or a minimal hand creation, tag `v1.0.0-rc.1`, make the image public** · host `owner` · depends A3.1, A2.1 · [card](cards/A3.2.md)
+Goal: rc.1 is public on every channel, its npm packages published through OIDC if npm allowed it in A2.1, or created by the owner's minimal hand publish otherwise (decision D5).
+Gate (the manager runs these after the owner reports): the registry checks of runbook section 8 for `1.0.0-rc.1` (npm `next` on both packages, PyPI `1.0.0rc1`, an anonymous image manifest), `gh release view v1.0.0-rc.1 --repo nemarOrg/orcid-mock --json isPrerelease --jq .isPrerelease` prints `true`, and the services smoke run on `ghcr.io/nemarorg/orcid-mock:1.0.0-rc.1` exits 0 under `gh run watch --exit-status`.
+
+**A4.2 Release cut `1.0.0-rc.2`** · host `claude` · tier worker-light · depends A3.2 · [card](cards/A4.2.md)
+Goal and gate as A3.1, for `1.0.0-rc.2`; it waits for the CP1 decision row (runbook section 6).
+
+**A4.3 Owner: trusted publishers, tag `v1.0.0-rc.2`, lock publishing** · host `owner` · depends A4.2 · [card](cards/A4.3.md)
+Goal: rc.2 is on npm with provenance through trusted publishing (added today unless rc.1 already used them), both packages refuse tokens, and no npm token exists anywhere.
+Gate: `curl -s https://registry.npmjs.org/@nemarorg%2forcid-mock/1.0.0-rc.2 | jq -e '.dist.attestations'` and the same for `@nemarorg%2forcid-mock-testing` succeed; `gh api repos/nemarOrg/orcid-mock/environments/release/secrets --jq .total_count` prints `0`.
+
+**A5.1 README: which way to run it, versioning; supported versions** · host `claude` · tier worker · depends A3.2 · [card](cards/A5.1.md)
+Goal: the README opens with a table of the four paths, has a "Versioning" section naming the public surface, every install command works against rc.1, and `SECURITY.md` says which versions get fixes.
+Gate: `grep -c '^## Which way to run it' README.md` and `grep -c '^## Versioning' README.md` each print `1`; each command the card lists prints what it says, quoted in the report.
+Owns: `README.md` (except Contributing), `SECURITY.md` (one supported-versions line).
+
+**A5.2 Seam review of Track A before `1.0.0`** · host `claude` · tier reviewer · depends A4.3, A5.1, A2.2, A1.3 · [card](cards/A5.2.md)
+Goal: a `project:pr-review-toolkit` seam review of everything merged to `main` since `15ea4b4` finds every Track A goal met.
+Gate: the lead-confirmed goal matrix lists each goal `met`; any `partial` or `unmet` goal blocks A5.3 until a lead fix card merges and a delta seam review passes.
+
+**A5.3 Release cut `1.0.0`** · host `claude` · tier worker-light · depends A5.2 · [card](cards/A5.3.md)
+Goal and gate as A3.1, for `1.0.0`.
+
+**A5.4 Owner: tag `v1.0.0` and the post-release checks** · host `owner` · depends A5.3 · [card](cards/A5.4.md)
+Goal: `1.0.0` is public, the floating tags point at it, `next` no longer points below it, and paths 1 and 2 meet section 1.
+Gate: the registry checks for `1.0.0` (npm `latest` and `next`, PyPI, anonymous manifests for `1.0.0`, `1`, and `latest`), `git ls-remote https://github.com/nemarOrg/orcid-mock refs/tags/v1 'refs/tags/v1.0.0^{}'` shows one commit, `gh attestation verify oci://ghcr.io/nemarorg/orcid-mock:1.0.0 --repo nemarOrg/orcid-mock` succeeds, and the services smoke run on `:1` exits 0.
+
+**A6 Adopt orcid-mock in nemar-cli (#17)** · host `claude` · tier worker · depends A5.4 · **outline** · [card](cards/A6.md)
+Goal: no nemar-cli backend test starts its own ORCID stand-in; they use `@nemarorg/orcid-mock` pinned to `1.0.0`.
+Completed by the lead at CP2, after reading nemar-cli's `AGENTS.md`, its testing policy, and `backend/test`.
+Its PR is in nemarOrg/nemar-cli, which deploys from `main`, so the owner merges it.
+
+### Epic B: self-hosted Worker (path 3), 1.1.0 (phases into `feature/issue-N-epic-worker`)
+
+**B1 Design records for the Worker modes (ADRs 0011 to 0014)** · host `claude` · tier lead · depends P0 · [card](cards/B1.md)
+Goal: ADRs 0011 (hosting), 0012 (versioned Durable Object store), 0013 (tenancy and issuer URLs), and 0014 (admin token, baseline upload, body cap) record D7 to D10 with verified platform facts.
+Gate: `ls .context/decisions/001[1-4]-*.md | wc -l` prints `4`; `grep -cE 'ADR 001[1-4]' .context/decisions/README.md` prints at least `4`; `grep -n "$(printf '\342\200\224')" .context/decisions/*.md; test $? -eq 1` exits 0 (no em-dash).
+Owns: those four ADRs, the ADR index, the status lines of ADRs 0005, 0008, and 0009, and open question 4 and the MVP2 hosted bullet of `.context/plan.md`.
+
+**B2.1 Admin token, baseline upload, body cap, cookie path** · host `claude` · tier worker-hard · depends B1 · [card](cards/B2.1.md)
+Goal: the server implements ADR 0014 and the cookie part of ADR 0013, with the token and guard enforced in a `fetch` wrapper before Hono, proven over HyperText Transfer Protocol (HTTP) against a real server.
+Gate: `SERVER_GATES` with the new test files; `bun test tests/admin-token.test.ts tests/admin-baseline.test.ts tests/body-cap.test.ts tests/cookie-path.test.ts` passes.
+Owns: `src/routes/admin.ts`, `src/config.ts`, `src/main.ts`, `src/app.ts`, `src/bootstrap.ts`, `src/oauth/session.ts`, new `src/admin-gate.ts` and `src/body-cap.ts`, those four test files, `tests/harness.ts` (environment only), the admin API section and configuration table of `README.md`, and the threat model in `SECURITY.md`.
+
+**B3 Durable Object store and its contract run in workerd** · host `claude` · tier worker-hard · depends B1 · [card](cards/B3.md)
+Goal: `DurableObjectStore` implements `Store` on SQLite-backed Durable Object storage with a schema version and forward-only migrations, and passes the unchanged contract suite inside workerd.
+Gate: `SERVER_GATES`; `bun test tests/store-durable-object.test.ts` runs every case of `tests/helpers/store-contract.ts` and passes.
+Owns: `src/store/durable-object.ts` (new), `tests/store-durable-object.test.ts` (new), a test Worker under `tests/fixtures/do-store/` (new), and `tests/helpers/store-contract.ts` only to accept an asynchronous factory.
+
+**B2.2 Helpers and conformance send the admin token** · host `claude` · tier worker · depends B2.1 · [card](cards/B2.2.md)
+Goal: the Node and Python helpers and the conformance round trip work against a mock that requires an admin token.
+Gate: `NODE_GATES`; `PYTHON_GATES`; `SERVER_GATES`; the conformance suite passes against a local mock started with `ADMIN_TOKEN` (command in the card).
+Owns: `clients/node/**`, `clients/python/**`, `conformance/round-trip.test.ts`, `conformance/target.ts`, and the helpers and Conformance sections of `README.md`.
+
+**B4 Self-hosted Worker entry with a Durable Object** · host `claude` · tier worker-hard · depends B2.2, B3, A5.1 · [card](cards/B4.md)
+Goal: `wrangler deploy` from the repository gives a durable, admin-gated, single-tenant mock, proven in workerd, documented with an "Upgrading to 1.1.0" note, with a persisted-storage fixture for later releases.
+Gate: `SERVER_GATES`; `bun test tests/worker.test.ts tests/worker-persistence.test.ts` passes; `bun x wrangler deploy --dry-run --outdir dist/worker` succeeds.
+Owns: `src/worker.ts`, `src/bootstrap.ts` (only to accept a caller-built store), `wrangler.toml`, `tests/worker.test.ts`, `tests/worker-persistence.test.ts` (new), `tests/fixtures/do-storage-v1/` (new), the Worker section, path 3's row, and the Versioning section's upgrade note in `README.md`, and a self-hosted section of `SECURITY.md`.
+
+**B5 Owner: deploy the epic branch to a scratch Cloudflare account** · host `owner` · depends B4 · [card](cards/B5.md)
+Goal: path 3's definition of done (section 1) holds on a real Cloudflare account, deployed with the current Wrangler 4 rather than the test harness's pin, and the Worker's CPU time per request is measured for decision D7's revisit trigger.
+Gate: the owner's report quotes the five checks of the card, each as expected, and the median and 99th-percentile CPU time per request.
+
+**B6 Epic B final PR: seam review, then the owner merges** · host `claude` · tier reviewer · depends B5, A5.4 · [card](cards/B6.md)
+Goal: the epic branch merges into `main` after a seam review finds every Epic B goal met.
+Gate: the lead-confirmed goal matrix lists each goal `met` and its Review is recorded; `gh pr checks N` green; the owner merges with a regular merge.
+
+**B7 Release cut `1.1.0`** · host `claude` · tier worker-light · depends B6 · [card](cards/B7.md)
+Goal and gate as A3.1, for `1.1.0`.
+
+**B8 Owner: tag `v1.1.0`, release notes, verify** · host `owner` · depends B7 · [card](cards/B8.md)
+Goal: `1.1.0` is public, moves `latest`, `1`, and `1.1`, and its release notes point to the README's upgrade note.
+Gate: the registry checks for `1.1.0`, and `git ls-remote https://github.com/nemarOrg/orcid-mock refs/tags/v1 'refs/tags/v1.1.0^{}'` shows one commit.
+
+### Epic C: hosted service (path 4), 1.2.0 (phases into `feature/issue-N-epic-hosted`; outline until CP4)
+
+The gates below are provisional; the lead fixes them at CP4 with the owner's answers to Q7 to Q10.
+CP4 triggers when B6 is done (Epic B is on `main`, so Epic C's branch can start from it), in parallel with the `1.1.0` release.
+
+**C1 Hosted policy (ADR 0015) and threat model draft** · host `claude` · tier lead · depends B6 · **outline** · [card](cards/C1.md)
+Goal: ADR 0015 settles TTL and renewal, limits and quotas, the creation route, operations, logging, the Cloudflare account and plan, the environments, and the hostname, with the owner's answers and decision D11's fixed points.
+Provisional gate: `ls .context/decisions/0015-*.md` prints one file.
+
+**C2 Tenant router, creation, renewal, TTL, limits, operations** · host `claude` · tier worker-hard · depends C1 · **outline** · [card](cards/C2.md)
+Goal: `/t/{id}` routing with authenticated ids, the chosen creation route, renewal, the TTL alarm, quotas, the operator endpoints, and per-tenant limits work in workerd, and `1.1.0` storage still opens.
+Provisional gate: two tenants in one Miniflare instance; tenant A's admin token is refused on tenant B (401); a made-up id answers 404 without creating an object; a tenant with a 60-second TTL answers 404 after its alarm; the `1.1.0` storage fixture opens; the conformance suite passes against a tenant URL.
+
+**C3 Creation page and quota** · host `claude` · tier worker · depends C2 · **outline** · [card](cards/C3.md)
+Goal: the people-facing creation path the owner chose in Q7 (if any) and the hourly quota in its limiter object.
+
+**C4 Security review, hosted threat model, policy text** · host `claude` · tier lead · depends C3, C5 · **outline** · [card](cards/C4.md)
+Goal: a `project:security-audit` review of the whole hosted surface, after creation and deployment code exist, has no open Critical or High finding, and `SECURITY.md` and the policy text cover the hosted and self-hosted modes.
+
+**C5 Deploy workflows, staging, scheduled conformance probe** · host `claude` · tier worker-hard · depends C2 · **outline** · [card](cards/C5.md)
+Goal: `hosted-staging` and `hosted-production` deploy through their own environments, Workers, and tokens, and a scheduled job creates a tenant and runs conformance against it.
+
+**C6 Owner: Cloudflare account, two environments, keys, DNS, staging** · host `owner` · depends C5 · **outline** · [card](cards/C6.md)
+Goal: staging serves the hosted mode on the chosen hostname, and the probe passes against it.
+
+**C7 Epic C final PR: seam review, then the owner merges** · host `claude` · tier reviewer · depends C4, C6 · [card](cards/C7.md)
+Goal: the epic branch merges into `main` after a seam review finds every Epic C goal met.
+
+**C8 Release cut `1.2.0`** · host `claude` · tier worker-light · depends C7 · [card](cards/C8.md)
+Goal and gate as A3.1, for `1.2.0`.
+
+**C9 Owner: tag `v1.2.0`, approve the production deploy, go live** · host `owner` · depends C8 · **outline** · [card](cards/C9.md)
+Goal: path 4's definition of done (section 1) holds in production.
+
+## 5. Critical path and target dates
+
+Targets, not deadlines; the risks in [`risks.md`](risks.md) carry the dates on which nobody may keep hoping.
+
+| Milestone | Steps | Target |
+|---|---|---|
+| Plan approved, pack on `main` | Q0, P0 | 2026-11-30 |
+| Security and pins on `main` | A1.1, A1.2 | 2026-12-02 |
+| Trusted-publishing job on `main` | A4.1 | 2026-12-04 |
+| `v1.0.0-rc.1` public | A2.1, A3.1, A3.2 | 2026-12-07 |
+| Sandbox green | A2.2 (and A2.3 if needed) | 2026-12-10 |
+| `v1.0.0-rc.2` on trusted publishing | A4.2, A4.3 | 2026-12-11 |
+| `v1.0.0` public | A1.3, A5.1 to A5.4 | 2026-12-18 |
+| Epic B verified on a real account | B1 to B5 | 2026-12-18 |
+| Epic B on `main`, CP4 | B6 | 2026-12-21 |
+| `v1.1.0` public | B7, B8 | 2027-01-08 |
+| `v1.2.0` live | C1 to C9 | 2027-02-12 |
+
+The critical path is Q0, P0, A1.1, A1.2, A4.1, A3.1, A3.2, A4.2, A4.3, A5.2, A5.3, A5.4, then B6, then CP4 and all of Epic C.
+The owner's steps and answers are the likeliest delays; the manager notifies on each the tick it becomes ready, and at most once a day after.
+
+## 6. Open judgment calls for the owner
+
+Each is on the board as a question with the same identifier.
+Six are asked now, in one batch; five are asked later at the named moment.
+
+### Now (before the first dispatch)
+
+| ID | Question | Options (recommendation first) | Needed by |
+|---|---|---|---|
+| Q0 | Do you approve this plan as written, including its budgets (30 agents a day, 10 advisor consults), the parity (no Sonnet; Fable only on section 0.6's triggers), and the merge authority of section 0.4 (you merge release cuts, epic final PRs, and the pack PR; you do every tag)? | **Approve as written**; approve with changes you state; not yet | 2026-11-30 |
+| Q1 | Does the npm organization `nemarorg` exist under your control? | **It exists, proceed**; create the free organization `nemarorg` on npmjs.com now; rename the scope before anything is public (every manifest, the README, and the Action change) | 2026-12-01 |
+| Q2 | How are the two npm packages first created, at rc.1 (decision D5)? | **You publish both rc.1 tarballs by hand with `bun publish` and interactive 2FA, no token stored**; the same by hand with a seven-day bypass token, deleted right after (it may be refused for a first publish); the same by hand with the npm command line (`npm login`, `npm publish --otp`) | 2026-12-01 |
+| Q3 | May the Release workflow's `npm` job use the npm command line, the only exception to Bun-only (ADR 0010)? | **Yes, for `npm publish` and `npm dist-tag` with trusted publishing**; stage-only tokens with `npm stage publish` and your 2FA approval on every release (still the npm command line, plus a 90-day secret); wait for `bun publish` to gain OIDC (oven-sh/bun#22423 is open; automated npm publishing would stop around January 2027) | 2026-12-02 |
+| Q4 | Where do paths 3 and 4 run, and does Epic B start now? | **Cloudflare Workers with Durable Objects, and Epic B starts now on its own branch, with Track A first and nothing on `main` before `v1.0.0`**; Cloudflare, but hold Epic B until `1.0.0` is public; a container on NEMAR infrastructure instead (the lead re-plans Epics B and C) | 2026-11-30 |
+| Q5 | What does `1.0.0` promise about change (decision D15)? | **A README "Versioning" section names the public surface; additive changes and fidelity corrections are minors called out in the release notes; breaking the named surface is a major; `SECURITY.md` supports the latest minor of the latest major**; the same, but fidelity corrections that change a response are majors; no written policy | 2026-12-07 |
+
+### Owner answers, 2026-11-28
+
+Recorded in the board log's Decisions; each question is closed on the board.
+
+| ID | Answer | Effect on the plan |
+|---|---|---|
+| Q0 | Approve as written | The plan, its budgets, parity, and merge authority stand; the owner merges PR #69 as step P0 |
+| Q1 | "We have it on ../nemar-cli, the same org will make this" | The npm account behind nemar-cli (which publishes `nemar-cli` through trusted publishing) owns the packages; A2.1 confirms the `@nemarorg` scope, and renaming the scope stays a stop condition there, not a question |
+| Q2 | "I make oidc for it" | Decision D5: OIDC from rc.1 if npm allows a trusted publisher before a package exists (checked in A2.1), else a minimal hand creation first; a hand-used bypass token is the last resort |
+| Q3 | Yes | A4.1 writes ADR 0010 with nemar-cli's `npm-publish.yml` as precedent |
+| Q4 | Cloudflare; Epic B starts now; nothing from it on `main` before `v1.0.0`; "we can also use NEMAR infra if that would cost a lot of CPU time" | Decision D7's revisit trigger at CP2, recorded in ADR 0011; B5 measures CPU time per request |
+| Q5 | Minor for fixes | A5.1 as written: a README "Versioning" section, additive changes and fidelity fixes as minors in the release notes, the latest minor gets security fixes |
+
+### Later (asked at the named moment)
+
+| ID | Asked | Question | Options (recommendation first) | Needed by |
+|---|---|---|---|---|
+| Q6 | 2026-12-08, only if the sandbox client is still not registered (A2.2's first Acceptance command) | The sandbox client cannot be registered; what gates `1.0.0`? | **Keep the full sandbox run as the gate and let `1.0.0` slip**; accept an anonymous-only run, which skips the token and authenticated-read cases (the lead then edits A2.2's acceptance) | 2026-12-10 |
+| Q7 | CP2 | Who is the hosted service for, and how do they create a tenant (decision D11)? | **CI jobs and preview deploys: `POST /tenants` with a GitHub Actions OIDC token (per-repository quota; the probe uses it) and admin-token renewal up to a maximum lifetime; no public page**; the same plus a Turnstile-protected page for people; a Turnstile page only (the probe then needs its own credential, and CI cannot create tenants) | 2027-01-08 |
+| Q8 | CP2 | Which hostname serves the hosted mode (decision D12)? | **A dedicated registrable domain, outside `nemar.org`**; the Worker's `workers.dev` address only | 2027-01-08 |
+| Q9 | CP2 | Which Cloudflare account and plan host it? | **A dedicated account on Workers Paid (5 US dollars a month) with a billing alert and the `CREATION_ENABLED` and `SERVING_ENABLED` switches**; a dedicated account on the Free plan (account-wide daily caps of 100,000 requests and 100,000 rows written fail hard until 00:00 UTC); NEMAR's existing account (shares its caps or its bill with the production `nemar-api` Worker) | 2027-01-08 |
+| Q10 | CP2 | Who approves the hosted service's policy text (best effort, fictional data only, deletion at TTL, abuse removal, contact)? | **You, from C4's draft**; NEMAR's institutional review as well, which adds its own lead time | 2027-01-08 |
+
+## Appendix A. Pack review dispositions
+
+Two fresh reviewers read the pack on 2026-11-28: an executability reviewer (24 findings, E1 to E24) and a design reviewer (17 findings, D1 to D17).
+Outcomes: 36 fixed, 4 fixed and turned into an owner question, 1 rejected as a false positive.
+"Fixed" names where; every factual claim a fix relies on was checked on 2026-11-28 unless the row says otherwise.
+The owner's answers of 2026-11-28 later refined D1's outcome: OIDC from rc.1 where npm allows it, the hand creation as the fallback (decision D5, section 6).
+
+| ID | Severity | Finding (short) | Disposition |
+|---|---|---|---|
+| E1 | Critical | The runbook never says how to reach the lead | Fixed: runbook section 2, "Reach the lead" (Agent call at lead tier, own worktree, branch off `docs/production-plan`, returns a commit the manager merges and records with `decide`); plan section 0.6 |
+| E2 | Critical | Lead and manager write the same worktree | Fixed: the lead works in `/Users/yahya/Documents/git/nemar/orcid-mock-lead`; the board moved to its own branch and worktree (D14); only the manager commits in `PACK` |
+| E3 | Important | Pack paths do not exist in worktrees made from `main` | Fixed: new step P0 puts the pack on `main` before any dispatch (A1.1 and B1 depend on it); board-log references are absolute `BOARD` paths |
+| E4 | Important | The first docs PR touches files outside the manager's merge authority | Fixed: the owner merges P0 (plan section 0.4); the narrow rule applies to later checkpoint PRs |
+| E5 | Important | A4.1 could dispatch before CP1 re-checks it | Fixed by the restructure: A4.1 now runs before rc.1 and verifies npm's documentation itself; CP1 now gates A4.2 (runbook section 6, "Gates on answers") |
+| E6 | Important | Seam-review steps had no handler for partial or unmet goals | Fixed: runbook section 7, "A seam review returns" (lead confirms; non-met blocks the step and calls the lead for a fix card; delta seam review after) |
+| E7 | Important | No exact command for the epic final PR; no rule for a red epic sync | Fixed: runbook section 3, "Epic final PR" (`gh pr create` with a `Closes #` per phase sub-issue) and "Epic sync" (red resets the local merge and goes to the advisor) |
+| E8 | Important | Bookkeeping covered only Epic B | Fixed: runbook section 3 parameterizes both epics with exact issue titles, branches, and worktree paths |
+| E9 | Important | Nothing reruns the sandbox after A2.3; `--limit 1` may read the Monday run | Fixed: runbook section 8, "After A2.3 merges" and "Run lookup" (run id from the dispatch's URL, else `--event workflow_dispatch --commit`; `gh run watch --exit-status`) |
+| E10 | Important | "Twelve reads" is stale; the log has 14 lines | Rejected as a false positive: `READS` in `conformance/conformance.test.ts` has six entries at `15ea4b4` (A1 to A6, B1 to B6, twelve lines); the gate is tightened anyway from "at least 12" to "exactly 12" (A2.2, plan D6) |
+| E11 | Important | Q6 and Q7 offered answers that contradict the plan, ungated | Fixed: the release-cut merger question is gone (merge authority is part of Q0); the sandbox fallback (now Q6) sends a non-recommended answer to the lead before A2.2 can finish; every non-recommended answer goes to the lead (runbook section 6) |
+| E12 | Important | Owner-step timeboxes would spend advisor consults | Fixed: plan section 0.7 and runbook section 7: an owner timebox only re-notifies, once a day |
+| E13 | Important | Four advisor consults cannot cover the mandatory triggers | Fixed: limit raised to 10 (plan section 0.6, board), and the authorization trigger narrowed to a Critical or High finding, or a failing authorization test (runbook section 7) |
+| E14 | Important | B4 and A5.1 both edit README's path table | Fixed: B4 depends on A5.1, and the epic sync after every Track A merge brings the table in (queue.md) |
+| E15 | Important | Collisions on `AGENTS.md` and `.context/plan.md` missing | Fixed: queue.md rows for P0 with A4.1 and B1 |
+| E16 | Suggestion | Run lookups may read the wrong run | Fixed: runbook section 8, "Run lookup" (`--branch vV --event push` for tag runs; dispatch URL or `--commit` for dispatches); owner cards point to it |
+| E17 | Suggestion | `--jq '.[0].conclusion'` is empty while running | Fixed: release-cut cards take the run id from the dispatch and use `gh run watch RUN --exit-status` |
+| E18 | Suggestion | Branch names derived from the slug did not match cards | Fixed: runbook section 3 uses each card's Branch and Worktree fields verbatim, N substituted |
+| E19 | Suggestion | `[skip ci]` on the docs branch would block its PR | Fixed: no `[skip ci]` anywhere; board on `production-board`, where no workflow runs (D14) |
+| E20 | Suggestion | First tick did not check the owner's approval | Fixed: runbook section 5, step 2 (Q0 closed "approve", else ask and stop) |
+| E21 | Suggestion | Unclear whether review panels take worker slots | Fixed: runbook section 6; reviewers spend Agents today and take no slot; the board's slot note says so |
+| E22 | Suggestion | A scratch `uv init` under `tmp/` could be committed | Fixed: A5.1 uses `$(mktemp -d)` |
+| E23 | Suggestion | Only B1 had an em-dash gate | Fixed: worker preamble rule for every card that edits Markdown, and the gate line in A4.1, A5.1, B2.1, B2.2, B4; the check greps the em-dash's bytes with plain `grep` and requires exit status 1, because the system `grep` has no `-P` (checked on this machine), which had also made B1's original gate pass vacuously; the preamble's form counts added lines in the diff, so it needs no word splitting and works in zsh |
+| E24 | Suggestion | CP5's outcomes were not encoded as dependencies | Fixed: checkpoints CP4 and CP5 add fix cards to C7's Depends and re-run `card` on C7 and C8 |
+| D1 | Important | A bypass token may be refused for a first publish | Fixed and turned into question Q2: A4.1 moves before rc.1; the owner publishes rc.1 by hand with 2FA; trusted publishers are added on rc.2's day (the reviewer's sequence would have let them expire, since rc.1's run skips npm); the bypass token is a hand fallback (D5, A3.2, A4.3). Whether a bypass token may create a package is unverified, so the plan works either way |
+| D2 | Important | Workers plans and Free caps are account-wide; NEMAR's account runs `nemar-api` | Fixed and turned into question Q9 (account and plan in one question, recommending a dedicated Paid account); Free caps verified on Cloudflare's pricing page; risk R17 |
+| D3 | Important | The rate-limit binding cannot express an hourly quota | Fixed: D11 (limiter Durable Object for the hourly quota, binding as a 60-second burst guard; 10- or 60-second periods verified); C3 rewritten |
+| D4 | Important | Staging and production share one environment and token | Fixed: D11 and C1, C5, C6 (two environments, Workers, and tokens) |
+| D5 | Important | Turnstile-only creation excludes CI and the probe; no renewal | Fixed and turned into question Q7: D11 recommends GitHub Actions OIDC creation and admin-token renewal; C2 and C3 follow the answer |
+| D6 | Important | Nobody can list, find, or delete a tenant | Fixed: D11 (operator token, `DELETE /tenants/{id}`, `SERVING_ENABLED`, a minimal registry); C1 and C2 |
+| D7 | Important | The token check sits in the same wildcard middleware as the advisory | Fixed: D10 and B1, B2.1 (a `fetch` wrapper before Hono, matching the path as Hono decodes it; Hono's `getPath` uses `decodeURI`, checked in `node_modules/hono/dist/utils/url.js`); `%5F` and `%61` variants added to A1.1 and B2.1 |
+| D8 | Important | Persistent storage has no schema version | Fixed: D8 and B1, B3, B4 (`schema_version`, forward-only migrations, tolerant reads, frozen class name, a `1.1.0` storage fixture opened from `1.2.0`); C2 |
+| D9 | Important | `1.0.0` freezes an undefined public surface | Fixed and turned into question Q5: D15; A5.1 adds README "Versioning" and a supported-versions line; B4 adds "Upgrading to 1.1.0"; B8 links it from the release notes; B2.1 and B4 keep exports additive |
+| D10 | Important | The security review could precede creation and deploy code | Fixed: C4 depends on C3 and C5 |
+| D11 | Suggestion | A1.3 sits on rc.1's critical path; R1 overstates the cliff | Fixed: A1.3 off the release path (before A5.2), A4.1 dispatchable after A1.2, a release freeze keeps tags clean (plan section 0.4); R1 reworded |
+| D12 | Suggestion | `next` stays on rc.2 forever after `1.0.0` | Fixed: A4.1 requires npm 11.21.0 or later (verified in npm's documentation) and moves `next` forward on stable releases; A4.3 enables "Allow npm dist-tag" |
+| D13 | Suggestion | `--admin-token` leaks through argv; the body-cap setting is unnecessary | Fixed: D10, B1, B2.1 (`ADMIN_TOKEN` or `--admin-token-file`; the cap is a code option with an 8 MiB default) |
+| D14 | Suggestion | ADR 0013's reasoning is inaccurate; random ids reach objects | Fixed: D9 and B1 (cookie path is hygiene, isolation is per-object; the real objection to subdomains is `Host` routing; ids carry an HMAC tag checked before any object is addressed) |
+| D15 | Suggestion | Open redirects on a NEMAR subdomain; "add a CSP" is wrong | Fixed: D12 and Q8 (no `nemar.org` option; the existing CSP at `src/oauth/authorize.ts:261`, verified, stays); C4 reviews redirect exposure; risk R18 |
+| D16 | Suggestion | C1 could start after B5, weeks earlier | Fixed, adjusted: C1 depends on B6, not B8, because Epic C's branch must start from `main` with Epic B merged; CP4 triggers on B6 |
+| D17 | Suggestion | Self-hosters inherit the test harness's Wrangler pin | Fixed: B4's README decouples the deploy command (`bun x wrangler@4`) from the pin, and B5 proves a deploy with it |
