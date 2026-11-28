@@ -9,6 +9,8 @@ a brand-new ORCID sign-up.
 A single small program that stands in for ORCID in tests and continuous integration (CI), and later as a hosted service anyone can point a staging system at,
 so that an integration written against it also works against the real ORCID.
 
+The production plan pack, which takes all four distribution paths below to production as releases `1.0.0`, `1.1.0`, and `1.2.0` and is run by a manager agent, is [`plans/production/plan.md`](plans/production/plan.md).
+
 ## Decisions
 
 1. Build, do not adopt: no existing project covers ORCID's identity layer and record API together (see research.md).
@@ -78,6 +80,8 @@ Adoption in nemar-cli follows the first release, in #17.
 - Hosted service: multi-tenant, a tenant per token with an isolated user set and a time-to-live, deployed as a Cloudflare Worker with Durable Objects (or on nemar infrastructure), with a small page to create a tenant and upload a fixture, so anyone can point a staging system at it without running anything.
 - XML representation, webhooks, rate-limit and 503 emulation, rotation of the JSON Web Key Set (JWKS).
 
+Sequencing (production plan, decisions D1, D7, and D11): the self-hosted Worker ships first as `1.1.0` and the hosted service as `1.2.0`; member-API writes, XML, webhooks, rate-limit emulation, and JWKS rotation follow after them.
+
 ## Distribution: how people get one
 
 One codebase, four ways to run it, in order of how much the user controls:
@@ -117,7 +121,9 @@ MVP2:
 2. Staging keeps the real ORCID app for realism; whether a CI-only configuration of the dev worker may point `ORCID_API_BASE` at this server is a separate decision.
 3. Whether the legacy password-plus-typed-ORCID sign-up route in nemar-cli (still live, no command-line caller) is worth supporting or should be removed first.
 4. Hosting: Cloudflare Worker with Durable Objects versus a container on nemar infrastructure; the portable HTTP layer keeps both open.
+   The production plan proposes Cloudflare Workers with SQLite-backed Durable Objects (decision D7, owner question Q4), to be recorded as ADR 0011.
 5. npm publishing after January 2027: npm ends publishing with tokens that bypass two-factor authentication (2FA) then, and its trusted publishing needs the npm command-line tool, which the Bun-only rule excludes (`bun publish` has no OpenID Connect support yet); ADR 0005 records the constraint, and the choice is the owner's before that date.
+   The production plan proposes the npm command line in the Release workflow's `npm` job only, with trusted publishing (decision D4, owner question Q3), to be recorded as ADR 0010.
 
 ## Not doing
 
