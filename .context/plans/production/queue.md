@@ -14,7 +14,7 @@ Review panels and lead calls take no slot; they spend Agents today (runbook sect
 | `codex` (closed, at most 0) | nothing until the owner opens it | none |
 | owner (no slot; `Needs=owner`) | outward actions | A2.1, A2.2 (none); A3.2 (A3.1, A2.1 done); A4.3 (A4.2 done); A5.4 (A5.3 done); B5 (B4 done); B8 (B7 done); C6, C9 (completed at CP4) |
 
-With Q4 answered "Cloudflare, start now", B1 runs on the lead slot as soon as P0 merges, while Track A fills the worker slots; with "Cloudflare, hold", the manager holds B1 until A5.4 is done (runbook section 6).
+The owner answered Q4 "Cloudflare, start now" on 2026-11-28, so B1 runs on the lead slot as soon as P0 merges, while Track A fills the worker slots.
 
 ## Collisions
 

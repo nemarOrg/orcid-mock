@@ -100,9 +100,9 @@ Frontier triggers (the advisor role only, one read-only consult each, spent from
 
 With none of these, the lead tier is the advisor, and a question the lead tier cannot settle goes to the owner.
 
-Budgets, for the owner's approval with this plan (question Q0; the board's Budget table holds them; `spend` refuses to pass them):
+Budgets, approved by the owner with this plan on 2026-11-28 (question Q0; the board's Budget table holds them; `spend` refuses to pass them):
 
-| Item | Proposed limit | Basis |
+| Item | Limit | Basis |
 |---|---|---|
 | Agents today | 30 | three worker slots and one lead slot; a step costs about six agents (one implementer, a panel of up to three, one delta reviewer, about one fix dispatch); four merged steps a day is about 24, plus a lead call, a seam review, or an advisor; below the hard cap of 40 in `project:agent-fanout` |
 | Agents this wave | 15 | the template default; this plan names no wave (decision D13), so it applies only if a checkpoint names one |
@@ -145,7 +145,7 @@ The website's open questions 1 and 2 in `.context/plan.md` stay open: no step he
 
 ## 3. Decisions
 
-Settled by this plan, subject to the owner's approval of it (Q0).
+Settled by this plan, which the owner approved on 2026-11-28 (Q0).
 Each decision that needs an Architecture Decision Record (ADR) names the step whose PR writes it; the ADR lands in that PR.
 
 **D1. Three tracks map to one tracking epic and two epics with branches.**
@@ -157,7 +157,7 @@ Two epics, not one: path 3 is useful on its own and ships as `1.1.0` without wai
 **D2. Epic B runs in parallel with Track A, and nothing from it reaches `main` before `v1.0.0`.**
 Epic B's phases merge into its epic branch only; its final PR (B6) depends on A5.4, the `v1.0.0` tag.
 Track A has priority: it comes first in the board's order, so a free worker slot goes to Track A.
-The owner may hold Epic B until `1.0.0` instead (question Q4).
+The owner chose this on 2026-11-28 (question Q4) over holding Epic B until `1.0.0`.
 
 **D3. The dependency backlog is three grouped PRs, not 19 merges, and only two are on the release path.**
 The 19 open Dependabot PRs are stale (several propose versions below the patched ones: `hono` 4.13.13 where the advisories need 4.13.16; `@types/bun` 1.4.4 beside `oven/bun` 1.4.5 beside `packageManager` 1.4.3),
