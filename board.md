@@ -16,11 +16,11 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | Plan | /Users/yahya/Documents/git/nemar/orcid-mock-plan/.context/plans/production/plan.md |
 | Repo | nemarOrg/orcid-mock |
 | Integration branch | main for Track A; feature/issue-N-epic-worker (Epic B); feature/issue-N-epic-hosted (Epic C) |
-| Manager id | - |
-| State | paused |
+| Manager id | mba-claude-opus |
+| State | running |
 | Cadence | 30m with workers running, 60m waiting on people |
-| Last tick | - |
-| Next tick | - |
+| Last tick | 2026-11-28T14:44-08:00 |
+| Next tick | 2026-11-28T15:14-08:00 |
 | Stop when | every step done, or all remaining work waits on the owner |
 | Created | 2026-11-28T14:33-08:00 |
 
@@ -47,7 +47,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 
 | Item | Limit | Used | Resets | Notes |
 |---|---|---|---|---|
-| Agents today | 30 | 0 | daily | proposed for owner approval (template 40); about 4 steps x 6 agents + a lead call, seam, or advisor; below the agent-fanout hard cap of 40 |
+| Agents today | 30 | 1 | daily | proposed for owner approval (template 40); about 4 steps x 6 agents + a lead call, seam, or advisor; below the agent-fanout hard cap of 40 |
 | Agents this wave | 15 | 0 | wave | template default; no named waves in this plan (D13); applies only if a checkpoint names one |
 | Advisor consults | 10 | 0 | never | whole plan; lead tier, or Fable on the plan's frontier triggers (section 0.6); each also spends Agents today |
 
@@ -60,13 +60,13 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 
 | ID | Title | Wave | Tier | Needs | Slot | State | Depends | PR | Review | Started | Timebox | Next |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| P0 | [Pack PR: review, owner merges](../orcid-mock-plan/.context/plans/production/cards/P0.md) | - | reviewer | network | - | todo | - | - | - | - | 2h | plan approved (Q0); pack PR is #69; dispatch its reviewer; owner merges (regular) |
+| P0 | [Pack PR: review, owner merges](../orcid-mock-plan/.context/plans/production/cards/P0.md) | - | reviewer | network | claude-worker | active | - | - | - | 2026-11-28T14:44-08:00 | 2h | plan approved (Q0); pack PR is #69; dispatch its reviewer; owner merges (regular) |
 | A1.1 | [Security bumps and admin-guard tests](../orcid-mock-plan/.context/plans/production/cards/A1.1.md) | - | worker-hard | network | - | todo | P0 | - | - | - | 1d | Track A, base main |
 | A1.2 | [Bun five pins and Actions pins](../orcid-mock-plan/.context/plans/production/cards/A1.2.md) | - | worker-light | network | - | todo | A1.1 | - | - | - | 4h | after A1.1 (shared lockfiles) |
 | A4.1 | [Trusted publishing for npm (ADR 0010)](../orcid-mock-plan/.context/plans/production/cards/A4.1.md) | - | worker-hard | network | - | todo | A1.2 | - | - | - | 1d | Q3 answered yes; lands before rc.1; ADR 0010 cites nemar-cli's npm-publish.yml |
 | A1.3 | [Tool bumps](../orcid-mock-plan/.context/plans/production/cards/A1.3.md) | - | worker | network | - | todo | A1.2 | - | - | - | 1d | off the release path; then close superseded Dependabot PRs (runbook 8) |
-| A2.1 | [Owner: npm scope, OIDC check, PyPI, public packages](../orcid-mock-plan/.context/plans/production/cards/A2.1.md) | - | - | owner | - | todo | - | - | - | - | 1d | owner: card A2.1; confirm @nemarorg under the nemar-cli account; report OIDC-before-package yes or no |
-| A2.2 | [Owner: sandbox client and a green sandbox run](../orcid-mock-plan/.context/plans/production/cards/A2.2.md) | - | - | owner | - | todo | - | - | - | - | 1d | owner: card A2.2; manager dispatches the run after the report |
+| A2.1 | [Owner: npm scope, OIDC check, PyPI, public packages](../orcid-mock-plan/.context/plans/production/cards/A2.1.md) | - | - | owner | - | owner | - | - | - | - | 1d | owner: cards/A2.1.md (npm scope, OIDC check, PyPI pending publisher) |
+| A2.2 | [Owner: sandbox client and a green sandbox run](../orcid-mock-plan/.context/plans/production/cards/A2.2.md) | - | - | owner | - | owner | - | - | - | - | 1d | owner: cards/A2.2.md (sandbox client, secrets, variable) |
 | A2.3 | [Sandbox conformance fixes](../orcid-mock-plan/.context/plans/production/cards/A2.3.md) | - | worker-hard | network | - | outline | - | - | - | - | - | outline: lead completes at CP-S; dropped if A2.2 goes green |
 | A3.1 | [Release cut 1.0.0-rc.1](../orcid-mock-plan/.context/plans/production/cards/A3.1.md) | - | worker-light | network | - | todo | A4.1 | - | - | - | 2h | Q1 and Q2 answered; after A4.1; owner merges in A3.2 |
 | A3.2 | [Owner: merge, OIDC or hand creation, tag rc.1](../orcid-mock-plan/.context/plans/production/cards/A3.2.md) | - | - | owner | - | todo | A3.1, A2.1 | - | - | - | 1d | owner: card A3.2, path O or H per A2.1; release freeze; then registry checks |
@@ -116,3 +116,4 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 
 | Agent | Role | Slot | Model | Step | Started | State |
 |---|---|---|---|---|---|---|
+| rev-P0 | reviewer | claude-worker | opus medium | P0 | 14:46 | running |

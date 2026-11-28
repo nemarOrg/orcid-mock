@@ -24,3 +24,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-28T13:23-08:00 | board created by the plan lead with 34 steps and questions Q1 to Q11; awaiting the pack review (CP0) and the owner's approval |
 | 2026-11-28T14:33-08:00 | pack revised after the pack review (41 findings dispositioned in plan Appendix A); board rebuilt with 35 steps and questions Q0 to Q5; Q6 to Q10 are asked later (plan section 6) |
 | 2026-11-28T14:42-08:00 | owner answered Q0 to Q5 (decisions recorded); A3.1, A4.1, A5.1, B1 unblocked; pack amended in PR #69 |
+| 2026-11-28T14:44-08:00 | first tick: board moved to production-board; pack branch pushed (9bae90d) without board files; P0 reviewer rev-P0 dispatched; A2.1 and A2.2 set owner and notified |
