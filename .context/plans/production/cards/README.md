@@ -3,6 +3,7 @@
 Sent before every card of the orcid-mock production track ([`../plan.md`](../plan.md)).
 orcid-mock is a mock of the Open Researcher and Contributor ID (ORCID) service; the repository is `nemarOrg/orcid-mock`, and its rules are in `AGENTS.md` and `.rules/` at the root of your worktree.
 Read `AGENTS.md` first.
+The plan pack is on `main` (step P0), so `.context/plans/production/` exists in your worktree; the live pack and the board are at the absolute paths a card names.
 
 ## How you work
 
@@ -31,6 +32,8 @@ Read `AGENTS.md` first.
   The helpers' container tests and the image builds run in continuous integration (CI); say so in the report instead of claiming them, and quote `gh pr checks N --repo nemarOrg/orcid-mock` once it is green.
 - **Servers.** Stop only the process id you started; never `pkill -f` or `killall` by name, because other worktrees run their own servers.
 - **Prose** (Markdown, comments, Architecture Decision Records (ADRs)): semantic line breaks, about one sentence per line; American English; no em-dashes; spell out every abbreviation on first use in each document, ORCID included.
+  A card that edits Markdown also passes this em-dash check before each push (it works in bash and zsh and with the system `grep`, which has no `-P`):
+  `git diff origin/BASE...HEAD -- '*.md' | grep -c "^+.*$(printf '\342\200\224')"` prints `0`.
 - **Commits.** Atomic, `type: description` under 50 characters (`feat`, `fix`, `docs`, `refactor`, `test`, `chore`), no emojis, no AI attribution and no `Co-Authored-By` trailer.
 - **PRs.** Title under 70 characters, no emojis; the body keeps each paragraph and list item on one source line (GitHub prose, not semantic line breaks), starts with `Closes #N` (and `Part of #M` for an epic phase), lists what changed and the gates run with their results, and names the card (`.context/plans/production/cards/ID.md`).
   Open it with `gh pr create --repo nemarOrg/orcid-mock --base BASE`, where `BASE` is the base branch in the live facts.
