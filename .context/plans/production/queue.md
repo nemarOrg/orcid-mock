@@ -9,12 +9,12 @@ Review panels and lead calls take no slot; they spend Agents today (runbook sect
 
 | Slot | Takes | Cards in priority order, with the entry condition |
 |---|---|---|
-| `claude-worker` (Claude Code, at most 3 at once; tiers worker-light, worker, worker-hard, reviewer) | P0, then Track A, then Epic B, then Epic C | P0 (pack PR open); A1.1 (P0 done); A1.2 (A1.1 done); A4.1 (A1.2 done, Q3 "yes"); A1.3 (A1.2 done); A3.1 (A4.1 done, Q1 and Q2 closed); A4.2 (A3.2 done, CP1 decided); A5.1 (A3.2 done, Q5 closed); A5.2 (A4.3, A5.1, A2.2, A1.3 done); A5.3 (A5.2 done); B2.1 (B1 done); B3 (B1 done); B2.2 (B2.1 done); B4 (B2.2, B3, A5.1 done); B6 (B5, A5.4 done); B7 (B6 done); A2.3 (completed at CP-S); A6 (completed at CP2); C2, C3, C5 (completed at CP4); C7 (C4, C6 done); C8 (C7 done) |
+| `claude-worker` (Claude Code, at most 3 at once; tiers worker-light, worker, worker-hard, reviewer) | P0, then Track A, then Epic B, then Epic C | P0 (pack pull request open); A1.1 (P0 done); A1.2 (A1.1 done); A4.1 (A1.2 done, Q3 "yes"); A1.3 (A1.2 done); A3.1 (A4.1 done, Q1 and Q2 closed); A4.2 (A3.2 done, CP1 decided); A5.1 (A3.2 done, Q5 closed); A5.2 (A4.3, A5.1, A2.2, A1.3 done); A5.3 (A5.2 done); B2.1 (B1 done); B3 (B1 done); B2.2 (B2.1 done); B4 (B2.2, B3, A5.1 done); B6 (B5, A5.4 done); B7 (B6 done); A2.3 (completed at CP-S); A6 (completed at CP2); C2, C3, C5 (completed at CP4); C7 (C4, C6 done); C8 (C7 done) |
 | `claude-opus` (Claude Code, at most 1; tier lead) | design and review cards at lead tier | B1 (P0 done, Q4 "Cloudflare, start now"); C1 (completed at CP4); C4 (completed at CP4) |
 | `codex` (closed, at most 0) | nothing until the owner opens it | none |
 | owner (no slot; `Needs=owner`) | outward actions | A2.1, A2.2 (none); A3.2 (A3.1, A2.1 done); A4.3 (A4.2 done); A5.4 (A5.3 done); B5 (B4 done); B8 (B7 done); C6, C9 (completed at CP4) |
 
-With Q4 answered "Cloudflare, start now", B1 runs on the lead slot as soon as P0 merges, while Track A fills the worker slots; with "Cloudflare, hold", the manager holds B1 until A5.4 is done (runbook section 6).
+The owner answered Q4 "Cloudflare, start now" on 2026-11-28, so B1 runs on the lead slot as soon as P0 merges, while Track A fills the worker slots.
 
 ## Collisions
 
@@ -23,7 +23,7 @@ Every pair of steps that could touch the same files, with the rule.
 | Pair | Shared | Rule |
 |---|---|---|
 | P0, A4.1 | `AGENTS.md`, `.context/plan.md` (P0 adds the pointer and notes; A4.1 edits the Bun-only line and open question 5) | A4.1 after P0 (Depends through A1.1 and A1.2) |
-| P0, B1 | `.context/plan.md` (B1 edits open question 4 and the MVP2 hosted bullet) | B1 after P0 (Depends) |
+| P0, B1 | `.context/plan.md` (B1 edits open question 4 and the "Hosted service" bullet of the second minimum viable product (MVP2)) | B1 after P0 (Depends) |
 | A4.1, B1 | `.context/plan.md` (open questions 5 and 4) | different branches; the epic sync brings A4.1's change into the epic branch, and B1's change reaches `main` with B6 |
 | A1.1, A1.2, A1.3 | `package.json`, `bun.lock`, `clients/python/uv.lock`, `clients/node` manifests | A1.2 after A1.1; A1.3 after A1.2 (Depends) |
 | A1.2, A4.1 | `.github/workflows/release.yml` (A1.2's `uses:` lines) | A4.1 after A1.2 (Depends) |

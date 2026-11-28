@@ -18,7 +18,7 @@ The plan pack is on `main` (step P0), so `.context/plans/production/` exists in 
 
 ## Project rules that every card inherits
 
-- **Tools.** Bun for JavaScript and TypeScript (never `npm` or `npx`, except where ADR 0010 allows it once it is accepted); Biome for lint and format.
+- **Tools.** Bun for JavaScript and TypeScript (never `npm` or `npx`, except where Architecture Decision Record (ADR) 0010 allows it once it is accepted); Biome for lint and format.
   In `clients/python`: uv only (never `pip`, `conda`, or `virtualenv`), Ruff, Ty, pytest with coverage.
   Run `git -C WORKTREE config core.hooksPath .githooks` once; the hook runs Ruff on staged Python files.
 - **Tests.** No mocks: the server's tests start the real server and drive it over HyperText Transfer Protocol (HTTP) (`tests/harness.ts`); the `Store` contract suite and pure functions are tested directly with real inputs.
@@ -31,7 +31,7 @@ The plan pack is on `main` (step P0), so `.context/plans/production/` exists in 
 - **Docker.** The manager's machine has no Docker.
   The helpers' container tests and the image builds run in continuous integration (CI); say so in the report instead of claiming them, and quote `gh pr checks N --repo nemarOrg/orcid-mock` once it is green.
 - **Servers.** Stop only the process id you started; never `pkill -f` or `killall` by name, because other worktrees run their own servers.
-- **Prose** (Markdown, comments, Architecture Decision Records (ADRs)): semantic line breaks, about one sentence per line; American English; no em-dashes; spell out every abbreviation on first use in each document, ORCID included.
+- **Prose** (Markdown, comments, ADRs): semantic line breaks, about one sentence per line; American English; no em-dashes; spell out every abbreviation on first use in each document, ORCID included.
   A card that edits Markdown also passes this em-dash check before each push (it works in bash and zsh and with the system `grep`, which has no `-P`):
   `git diff origin/BASE...HEAD -- '*.md' | grep -c "^+.*$(printf '\342\200\224')"` prints `0`.
 - **Commits.** Atomic, `type: description` under 50 characters (`feat`, `fix`, `docs`, `refactor`, `test`, `chore`), no emojis, no AI attribution and no `Co-Authored-By` trailer.

@@ -1,7 +1,7 @@
 # Runbook: the manager's tick for the production track
 
 For the manager of the production track of orcid-mock, the mock of the Open Researcher and Contributor ID (ORCID) service ([`plan.md`](plan.md)), run with the `project:manager-loop` skill.
-Terms used throughout: pull request (PR), continuous integration (CI), Architecture Decision Record (ADR).
+Terms used throughout: pull request (PR), continuous integration (CI), Architecture Decision Record (ADR), OpenID Connect (OIDC), Python Package Index (PyPI).
 Follow it literally; when it does not cover what you see, record that on the board, ask the owner, and stop that thread of work.
 
 Names used below:
@@ -147,7 +147,9 @@ Live facts (manager, <time>):
    git -C /Users/yahya/Documents/git/nemar/orcid-mock-board commit -m "docs: board, moved from the plan pack"
    git -C /Users/yahya/Documents/git/nemar/orcid-mock-plan rm .context/plans/production/board.md .context/plans/production/board-log.md
    git -C /Users/yahya/Documents/git/nemar/orcid-mock-plan commit -m "docs: move the board to production-board"
+   git -C /Users/yahya/Documents/git/nemar/orcid-mock-board push -u origin production-board
    ```
+   If `BOARD` exists but `git -C /Users/yahya/Documents/git/nemar/orcid-mock-board ls-remote --heads origin production-board` prints nothing, run only that last `push` line: `AGENTS.md` points readers to this branch, so it must exist on `origin` (decision D14).
    Then `MB check BOARD`; it must print `board OK`.
 2. **Approval.** If the board log's Decisions have no row by the owner approving the plan (question Q0 closed with "approve"), ask the now batch (Q0 to Q5, plan section 6) in at most two AskUserQuestion calls, record answers with `MB answer` and `MB decide --by owner`, and stop this tick if Q0 is not "approve". Nothing is dispatched before it.
 3. `date`, then `MB tick BOARD --manager mba-claude-opus --state running --next 30m`.
@@ -187,12 +189,12 @@ Exactly the skill's tick ("The tick", steps 1 to 9), with these project rules:
   | A5.1 | Q5 is closed with the recommended option (met: "minor for fixes") |
   | B1 | Q4 is closed "Cloudflare, start now" (met; its CPU-time revisit trigger is read at CP2) |
 
-  Q6 (sandbox fallback) is asked on 2026-12-08 only if A2.2 is not `done`; an answer other than the recommended goes to the lead, who edits A2.2's acceptance before A2.2 can be `done`.
+  Q6 (sandbox fallback) is asked on 2026-12-08 only if the sandbox client is still not registered (A2.2's first Acceptance command does not print both secret names; a registered client whose run fails is CP-S, not Q6); an answer other than the recommended goes to the lead, who edits A2.2's acceptance before A2.2 can be `done`.
   Q7 to Q10 are asked at CP2 and settled into Epic C's cards at CP4.
   Only Q0 to Q5 are on the board from the start; record Q6 to Q10 with `MB ask` when you ask them, with the question, options, and needed-by date of plan section 6, `--default none`.
 - **Merging:** only within plan section 0.4, after the skill's merge gate; Track A and phase PRs with `gh pr merge N --repo nemarOrg/orcid-mock --squash --delete-branch`; checkpoint PRs with `--merge`.
   Release freeze: while A3.2, A4.3, A5.4, B8, or C9 is `owner`, merge nothing into `main` (phase PRs into an epic branch may still merge).
-- **Write and wake:** `MB log` one line per event; commit the board in `BOARDROOT` (`git -C /Users/yahya/Documents/git/nemar/orcid-mock-board commit -am "docs: board, WHAT"`); push `production-board` only at checkpoints (`git -C /Users/yahya/Documents/git/nemar/orcid-mock-board push -u origin production-board`; no workflow runs on it); then `MB tick BOARD --next 30m` (or `60m`) and ScheduleWakeup.
+- **Write and wake:** `MB log` one line per event; commit the board in `BOARDROOT` (`git -C /Users/yahya/Documents/git/nemar/orcid-mock-board commit -am "docs: board, WHAT"`); push `production-board` at every checkpoint, CP-W included, after its first push in section 5, step 1 (`git -C /Users/yahya/Documents/git/nemar/orcid-mock-board push -u origin production-board`; no workflow runs on it; never a force push); then `MB tick BOARD --next 30m` (or `60m`) and ScheduleWakeup.
 
 ## 7. Event handlers
 

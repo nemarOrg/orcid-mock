@@ -123,7 +123,7 @@ MVP2:
 4. Hosting: Cloudflare Worker with Durable Objects versus a container on nemar infrastructure; the portable HTTP layer keeps both open.
    The owner chose Cloudflare Workers with SQLite-backed Durable Objects on 2026-11-28 (production plan, decision D7, question Q4), to be recorded as ADR 0011, with a revisit at the plan's checkpoint CP2: a container on nemar infrastructure for the hosted mode if CPU time or cost per request turns out high.
 5. npm publishing after January 2027: npm ends publishing with tokens that bypass two-factor authentication (2FA) then, and its trusted publishing needs the npm command-line tool, which the Bun-only rule excludes (`bun publish` has no OpenID Connect support yet); ADR 0005 records the constraint, and the choice is the owner's before that date.
-   The owner chose the npm command line in the Release workflow's `npm` job only, with trusted publishing, on 2026-11-28 (production plan, decision D4, question Q3), as nemar-cli already does; ADR 0010 records it.
+   The owner chose the npm command line in the Release workflow's `npm` job only, with trusted publishing, on 2026-11-28 (production plan, decision D4, question Q3), as nemar-cli already does, to be recorded as ADR 0010 in the plan's step A4.1.
 
 ## Not doing
 
