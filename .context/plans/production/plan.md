@@ -186,7 +186,7 @@ A short-lived bypass token, used by hand and deleted the same day, is the last r
 The weekly sandbox job has never run (it skips with a warning: no client is registered).
 A5.2 depends on A2.2, whose acceptance is a successful sandbox run that printed exactly twelve "checked" lines (two per read section; `conformance/conformance.test.ts` has six at `15ea4b4`).
 A failing run turns outline A2.3 into a fix card; the fix changes the mock or the assertion, never weakens a check.
-If the sandbox client cannot be registered by 2026-12-10, question Q6 is asked.
+If the sandbox client is still not registered on 2026-12-08 (A2.2's first Acceptance command does not print both secret names), question Q6 is asked that day; its answer is needed by 2026-12-10.
 
 **D7. Hosting for paths 3 and 4 is a Cloudflare Worker with SQLite-backed Durable Objects, one object per tenant (ADR 0011, written in B1).**
 It closes open question 4 of `.context/plan.md`: it scales to zero, an alarm gives the time-to-live (TTL), and ADR 0002 already assumes one Durable Object per tenant.
@@ -472,7 +472,7 @@ Recorded in the board log's Decisions; each question is closed on the board.
 
 | ID | Asked | Question | Options (recommendation first) | Needed by |
 |---|---|---|---|---|
-| Q6 | 2026-12-08, only if A2.2 is not done | The sandbox client cannot be registered; what gates `1.0.0`? | **Keep the full sandbox run as the gate and let `1.0.0` slip**; accept an anonymous-only run, which skips the token and authenticated-read cases (the lead then edits A2.2's acceptance) | 2026-12-10 |
+| Q6 | 2026-12-08, only if the sandbox client is still not registered (A2.2's first Acceptance command) | The sandbox client cannot be registered; what gates `1.0.0`? | **Keep the full sandbox run as the gate and let `1.0.0` slip**; accept an anonymous-only run, which skips the token and authenticated-read cases (the lead then edits A2.2's acceptance) | 2026-12-10 |
 | Q7 | CP2 | Who is the hosted service for, and how do they create a tenant (decision D11)? | **CI jobs and preview deploys: `POST /tenants` with a GitHub Actions OIDC token (per-repository quota; the probe uses it) and admin-token renewal up to a maximum lifetime; no public page**; the same plus a Turnstile-protected page for people; a Turnstile page only (the probe then needs its own credential, and CI cannot create tenants) | 2027-01-08 |
 | Q8 | CP2 | Which hostname serves the hosted mode (decision D12)? | **A dedicated registrable domain, outside `nemar.org`**; the Worker's `workers.dev` address only | 2027-01-08 |
 | Q9 | CP2 | Which Cloudflare account and plan host it? | **A dedicated account on Workers Paid (5 US dollars a month) with a billing alert and the `CREATION_ENABLED` and `SERVING_ENABLED` switches**; a dedicated account on the Free plan (account-wide daily caps of 100,000 requests and 100,000 rows written fail hard until 00:00 UTC); NEMAR's existing account (shares its caps or its bill with the production `nemar-api` Worker) | 2027-01-08 |

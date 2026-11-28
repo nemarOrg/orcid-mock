@@ -189,7 +189,7 @@ Exactly the skill's tick ("The tick", steps 1 to 9), with these project rules:
   | A5.1 | Q5 is closed with the recommended option (met: "minor for fixes") |
   | B1 | Q4 is closed "Cloudflare, start now" (met; its CPU-time revisit trigger is read at CP2) |
 
-  Q6 (sandbox fallback) is asked on 2026-12-08 only if A2.2 is not `done`; an answer other than the recommended goes to the lead, who edits A2.2's acceptance before A2.2 can be `done`.
+  Q6 (sandbox fallback) is asked on 2026-12-08 only if the sandbox client is still not registered (A2.2's first Acceptance command does not print both secret names; a registered client whose run fails is CP-S, not Q6); an answer other than the recommended goes to the lead, who edits A2.2's acceptance before A2.2 can be `done`.
   Q7 to Q10 are asked at CP2 and settled into Epic C's cards at CP4.
   Only Q0 to Q5 are on the board from the start; record Q6 to Q10 with `MB ask` when you ask them, with the question, options, and needed-by date of plan section 6, `--default none`.
 - **Merging:** only within plan section 0.4, after the skill's merge gate; Track A and phase PRs with `gh pr merge N --repo nemarOrg/orcid-mock --squash --delete-branch`; checkpoint PRs with `--merge`.
