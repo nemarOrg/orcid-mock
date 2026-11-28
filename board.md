@@ -19,8 +19,8 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | Manager id | mba-claude-opus |
 | State | running |
 | Cadence | 30m with workers running, 60m waiting on people |
-| Last tick | 2026-11-28T14:59-08:00 |
-| Next tick | 2026-11-28T15:59-08:00 |
+| Last tick | 2026-11-28T15:48-08:00 |
+| Next tick | 2026-11-28T16:18-08:00 |
 | Stop when | every step done, or all remaining work waits on the owner |
 | Created | 2026-11-28T14:33-08:00 |
 
@@ -47,7 +47,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 
 | Item | Limit | Used | Resets | Notes |
 |---|---|---|---|---|
-| Agents today | 30 | 3 | daily | proposed for owner approval (template 40); about 4 steps x 6 agents + a lead call, seam, or advisor; below the agent-fanout hard cap of 40 |
+| Agents today | 30 | 5 | daily | proposed for owner approval (template 40); about 4 steps x 6 agents + a lead call, seam, or advisor; below the agent-fanout hard cap of 40 |
 | Agents this wave | 15 | 0 | wave | template default; no named waves in this plan (D13); applies only if a checkpoint names one |
 | Advisor consults | 10 | 0 | never | whole plan; lead tier, or Fable on the plan's frontier triggers (section 0.6); each also spends Agents today |
 
@@ -60,32 +60,32 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 
 | ID | Title | Wave | Tier | Needs | Slot | State | Depends | PR | Review | Started | Timebox | Next |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| P0 | [Pack PR: review, owner merges](../orcid-mock-plan/.context/plans/production/cards/P0.md) | - | reviewer | network | claude-worker | owner | - | 69 | r1 code+comments 7 fixed; r2 clean | 2026-11-28T14:44-08:00 | 2h | owner merges #69 with a regular merge |
-| A1.1 | [Security bumps and admin-guard tests](../orcid-mock-plan/.context/plans/production/cards/A1.1.md) | - | worker-hard | network | - | todo | P0 | - | - | - | 1d | Track A, base main |
-| A1.2 | [Bun five pins and Actions pins](../orcid-mock-plan/.context/plans/production/cards/A1.2.md) | - | worker-light | network | - | todo | A1.1 | - | - | - | 4h | after A1.1 (shared lockfiles) |
-| A4.1 | [Trusted publishing for npm (ADR 0010)](../orcid-mock-plan/.context/plans/production/cards/A4.1.md) | - | worker-hard | network | - | todo | A1.2 | - | - | - | 1d | Q3 answered yes; lands before rc.1; ADR 0010 cites nemar-cli's npm-publish.yml |
-| A1.3 | [Tool bumps](../orcid-mock-plan/.context/plans/production/cards/A1.3.md) | - | worker | network | - | todo | A1.2 | - | - | - | 1d | off the release path; then close superseded Dependabot PRs (runbook 8) |
-| A2.1 | [Owner: npm scope, OIDC check, PyPI, public packages](../orcid-mock-plan/.context/plans/production/cards/A2.1.md) | - | - | owner | - | owner | - | - | - | - | 1d | owner: cards/A2.1.md (npm scope, OIDC check, PyPI pending publisher) |
-| A2.2 | [Owner: sandbox client and a green sandbox run](../orcid-mock-plan/.context/plans/production/cards/A2.2.md) | - | - | owner | - | owner | - | - | - | - | 1d | owner: cards/A2.2.md (sandbox client, secrets, variable) |
+| P0 | [Pack PR: review, owner merges](../orcid-mock-plan/.context/plans/production/cards/P0.md) | - | reviewer | network | claude-worker | done | - | 69 | r1 code+comments 7 fixed; r2 clean | 2026-11-28T14:44-08:00 | 2h | merged 2026-11-28 (regular merge) |
+| A1.1 | [Security bumps and admin-guard tests](../orcid-mock-plan/.context/plans/production/cards/A1.1.md) | - | worker-hard | network | claude-worker | active | P0 | - | - | 2026-11-28T15:47-08:00 | 1d | issue #71 |
+| A1.2 | [Bun five pins and Actions pins](../orcid-mock-plan/.context/plans/production/cards/A1.2.md) | - | worker-light | network | - | todo | A1.1 | - | - | - | 4h | issue #72 |
+| A4.1 | [Trusted publishing for npm (ADR 0010)](../orcid-mock-plan/.context/plans/production/cards/A4.1.md) | - | worker-hard | network | - | todo | A1.2 | - | - | - | 1d | issue #73 |
+| A1.3 | [Tool bumps](../orcid-mock-plan/.context/plans/production/cards/A1.3.md) | - | worker | network | - | todo | A1.2 | - | - | - | 1d | issue #74 |
+| A2.1 | [Owner: npm scope, OIDC check, PyPI, public packages](../orcid-mock-plan/.context/plans/production/cards/A2.1.md) | - | - | owner | - | owner | - | - | - | - | 1d | issue #75 |
+| A2.2 | [Owner: sandbox client and a green sandbox run](../orcid-mock-plan/.context/plans/production/cards/A2.2.md) | - | - | owner | - | owner | - | - | - | - | 1d | issue #76 |
 | A2.3 | [Sandbox conformance fixes](../orcid-mock-plan/.context/plans/production/cards/A2.3.md) | - | worker-hard | network | - | outline | - | - | - | - | - | outline: lead completes at CP-S; dropped if A2.2 goes green |
-| A3.1 | [Release cut 1.0.0-rc.1](../orcid-mock-plan/.context/plans/production/cards/A3.1.md) | - | worker-light | network | - | todo | A4.1 | - | - | - | 2h | Q1 and Q2 answered; after A4.1; owner merges in A3.2 |
-| A3.2 | [Owner: merge, OIDC or hand creation, tag rc.1](../orcid-mock-plan/.context/plans/production/cards/A3.2.md) | - | - | owner | - | todo | A3.1, A2.1 | - | - | - | 1d | owner: card A3.2, path O or H per A2.1; release freeze; then registry checks |
-| A4.2 | [Release cut 1.0.0-rc.2](../orcid-mock-plan/.context/plans/production/cards/A4.2.md) | - | worker-light | network | - | blocked | A3.2 | - | - | - | 2h | gate: lead's CP1 decision row (runbook 6); owner merges in A4.3 |
-| A4.3 | [Owner: trusted publishers, tag rc.2, lock publishing](../orcid-mock-plan/.context/plans/production/cards/A4.3.md) | - | - | owner | - | todo | A4.2 | - | - | - | 1d | owner: card A4.3, all on one day (2-day npm window); release freeze |
-| A5.1 | [README: paths, Versioning; supported versions](../orcid-mock-plan/.context/plans/production/cards/A5.1.md) | - | worker | network | - | todo | A3.2 | - | - | - | 4h | Q5 answered (minor for fixes); after A3.2 |
-| A5.2 | [Seam review of Track A](../orcid-mock-plan/.context/plans/production/cards/A5.2.md) | - | reviewer | network | - | todo | A4.3, A5.1, A2.2, A1.3 | - | - | - | 3h | lens seam over 15ea4b4..main; lead confirms the verdict |
-| A5.3 | [Release cut 1.0.0](../orcid-mock-plan/.context/plans/production/cards/A5.3.md) | - | worker-light | network | - | todo | A5.2 | - | - | - | 2h | owner merges in A5.4 |
-| A5.4 | [Owner: tag v1.0.0, post-release checks](../orcid-mock-plan/.context/plans/production/cards/A5.4.md) | - | - | owner | - | todo | A5.3 | - | - | - | 1d | owner: card A5.4; release freeze; then CP2 |
+| A3.1 | [Release cut 1.0.0-rc.1](../orcid-mock-plan/.context/plans/production/cards/A3.1.md) | - | worker-light | network | - | todo | A4.1 | - | - | - | 2h | issue #77 |
+| A3.2 | [Owner: merge, OIDC or hand creation, tag rc.1](../orcid-mock-plan/.context/plans/production/cards/A3.2.md) | - | - | owner | - | todo | A3.1, A2.1 | - | - | - | 1d | issue #78 |
+| A4.2 | [Release cut 1.0.0-rc.2](../orcid-mock-plan/.context/plans/production/cards/A4.2.md) | - | worker-light | network | - | blocked | A3.2 | - | - | - | 2h | issue #79 |
+| A4.3 | [Owner: trusted publishers, tag rc.2, lock publishing](../orcid-mock-plan/.context/plans/production/cards/A4.3.md) | - | - | owner | - | todo | A4.2 | - | - | - | 1d | issue #80 |
+| A5.1 | [README: paths, Versioning; supported versions](../orcid-mock-plan/.context/plans/production/cards/A5.1.md) | - | worker | network | - | todo | A3.2 | - | - | - | 4h | issue #81 |
+| A5.2 | [Seam review of Track A](../orcid-mock-plan/.context/plans/production/cards/A5.2.md) | - | reviewer | network | - | todo | A4.3, A5.1, A2.2, A1.3 | - | - | - | 3h | issue #82 |
+| A5.3 | [Release cut 1.0.0](../orcid-mock-plan/.context/plans/production/cards/A5.3.md) | - | worker-light | network | - | todo | A5.2 | - | - | - | 2h | issue #83 |
+| A5.4 | [Owner: tag v1.0.0, post-release checks](../orcid-mock-plan/.context/plans/production/cards/A5.4.md) | - | - | owner | - | todo | A5.3 | - | - | - | 1d | issue #84 |
 | A6 | [Adopt orcid-mock in nemar-cli (#17)](../orcid-mock-plan/.context/plans/production/cards/A6.md) | - | worker | network | - | outline | A5.4 | - | - | - | - | outline: lead completes at CP2; owner merges in nemar-cli |
-| B1 | [Design records ADRs 0011 to 0014](../orcid-mock-plan/.context/plans/production/cards/B1.md) | - | lead | network | - | todo | P0 | - | - | - | 1d | Q4 answered (Cloudflare, start now); after P0; creates Epic B issue and branch |
-| B2.1 | [Admin token and gate, baseline, body cap, cookie](../orcid-mock-plan/.context/plans/production/cards/B2.1.md) | - | worker-hard | network | - | todo | B1 | - | - | - | 2d | may run beside B3 |
-| B3 | [Versioned Durable Object store, contract in workerd](../orcid-mock-plan/.context/plans/production/cards/B3.md) | - | worker-hard | network | - | todo | B1 | - | - | - | 2d | may run beside B2.1 |
-| B2.2 | [Helpers and conformance send the token](../orcid-mock-plan/.context/plans/production/cards/B2.2.md) | - | worker | network | - | todo | B2.1 | - | - | - | 1d | after B2.1 |
-| B4 | [Self-hosted Worker entry](../orcid-mock-plan/.context/plans/production/cards/B4.md) | - | worker-hard | network | - | todo | B2.2, B3, A5.1 | - | - | - | 2d | after B2.2, B3, and A5.1 (epic sync brings A5.1 in) |
-| B5 | [Owner: scratch Cloudflare deploy (wrangler@4)](../orcid-mock-plan/.context/plans/production/cards/B5.md) | - | - | owner | - | todo | B4 | - | - | - | 1d | owner: card B5; report CPU time per request for the CP2 revisit (D7, R20) |
-| B6 | [Epic B final PR: seam review](../orcid-mock-plan/.context/plans/production/cards/B6.md) | - | reviewer | network | - | todo | B5, A5.4 | - | - | - | 3h | manager syncs and opens the final PR first; owner merges (regular); then CP4 |
-| B7 | [Release cut 1.1.0](../orcid-mock-plan/.context/plans/production/cards/B7.md) | - | worker-light | network | - | todo | B6 | - | - | - | 2h | owner merges in B8 |
-| B8 | [Owner: tag v1.1.0, release notes, verify](../orcid-mock-plan/.context/plans/production/cards/B8.md) | - | - | owner | - | todo | B7 | - | - | - | 1d | owner: card B8; release freeze |
+| B1 | [Design records ADRs 0011 to 0014](../orcid-mock-plan/.context/plans/production/cards/B1.md) | - | lead | network | claude-opus | active | P0 | - | - | 2026-11-28T15:48-08:00 | 1d | issue #86 |
+| B2.1 | [Admin token and gate, baseline, body cap, cookie](../orcid-mock-plan/.context/plans/production/cards/B2.1.md) | - | worker-hard | network | - | todo | B1 | - | - | - | 2d | issue #87 |
+| B3 | [Versioned Durable Object store, contract in workerd](../orcid-mock-plan/.context/plans/production/cards/B3.md) | - | worker-hard | network | - | todo | B1 | - | - | - | 2d | issue #88 |
+| B2.2 | [Helpers and conformance send the token](../orcid-mock-plan/.context/plans/production/cards/B2.2.md) | - | worker | network | - | todo | B2.1 | - | - | - | 1d | issue #89 |
+| B4 | [Self-hosted Worker entry](../orcid-mock-plan/.context/plans/production/cards/B4.md) | - | worker-hard | network | - | todo | B2.2, B3, A5.1 | - | - | - | 2d | issue #90 |
+| B5 | [Owner: scratch Cloudflare deploy (wrangler@4)](../orcid-mock-plan/.context/plans/production/cards/B5.md) | - | - | owner | - | todo | B4 | - | - | - | 1d | issue #91 |
+| B6 | [Epic B final PR: seam review](../orcid-mock-plan/.context/plans/production/cards/B6.md) | - | reviewer | network | - | todo | B5, A5.4 | - | - | - | 3h | issue #92 |
+| B7 | [Release cut 1.1.0](../orcid-mock-plan/.context/plans/production/cards/B7.md) | - | worker-light | network | - | todo | B6 | - | - | - | 2h | issue #93 |
+| B8 | [Owner: tag v1.1.0, release notes, verify](../orcid-mock-plan/.context/plans/production/cards/B8.md) | - | - | owner | - | todo | B7 | - | - | - | 1d | issue #94 |
 | C1 | [Hosted policy ADR 0015](../orcid-mock-plan/.context/plans/production/cards/C1.md) | - | lead | network | - | outline | B6 | - | - | - | - | outline: lead completes at CP4 |
 | C2 | [Tenant router, creation, renewal, TTL, operations](../orcid-mock-plan/.context/plans/production/cards/C2.md) | - | worker-hard | network | - | outline | C1 | - | - | - | - | outline: lead completes at CP4 |
 | C3 | [Creation page and quota](../orcid-mock-plan/.context/plans/production/cards/C3.md) | - | worker | network | - | outline | C2 | - | - | - | - | outline: lead completes at CP4 |
@@ -118,3 +118,5 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 |---|---|---|---|---|---|---|
 | rev-P0 | reviewer | claude-worker | opus medium | P0 | 14:46 | done |
 | rev-P0-r2 | reviewer |  | opus medium | P0 | 15:10 | done |
+| impl-A1.1 | implementer | claude-worker | opus xhigh | A1.1 | 15:50 | running |
+| impl-B1 | implementer | claude-opus | opus xhigh | B1 | 15:50 | running |

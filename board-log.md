@@ -17,6 +17,7 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-28T14:42-08:00 | Q4: Cloudflare; Epic B starts now; nothing from it on main before v1.0.0; revisit at CP2: NEMAR container for the hosted mode if CPU time per request or cost is high (D7, R20) | owner |  |
 | 2026-11-28T14:42-08:00 | Q5: minor for fixes: README Versioning names the public surface; additive changes and fidelity fixes are minors in release notes; the latest minor gets security fixes | owner |  |
 | 2026-11-28T14:56-08:00 | lead p0-fix: F1 push production-board once now and at every checkpoint; F2 ADR 0010 future tense; F3 Q6 asked 2026-12-08 when secrets absent, failed run goes to CP-S; F4 abbreviations defined pack-wide; F5 stale lines settled; F6 E20 step 2 (commit fd27fa0) | lead |  |
+| 2026-11-28T15:45-08:00 | Owner 2026-11-28: the manager may merge any PR (pack, checkpoint, Track A, phase, version-bump release cuts, epic final PRs) once its project:pr-review-toolkit review converged, every finding is addressed, and every check is green on the final head; overrides plan 0.4 and runbook section 9 merge limits; tags, publishes, deploys, account/secret settings, and the release freeze stay as written; lead folds this into the pack at the next checkpoint | owner |  |
 
 ## Log
 
@@ -29,3 +30,5 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-28T14:48-08:00 | P0 r1 returned: 4 moderate, 3 suggestions (pack text); lead called (p0-fix) |
 | 2026-11-28T14:56-08:00 | lead p0-fix merged and pushed (8f5d757); production-board pushed; PR body extended; r2 delta reviewer dispatched |
 | 2026-11-28T14:59-08:00 | P0 r2 clean; checks green on 8f5d757; owner merges #69 |
+| 2026-11-28T15:45-08:00 | P0 merged by manager under owner decision; #69 regular merge |
+| 2026-11-28T15:48-08:00 | Epic A #70 with sub-issues #71-#84 and #17; Epic B #85 with #86-#94; epic branch feature/issue-85-epic-worker cut at 873ffc1; dispatched impl-A1.1 (#71) and impl-B1 (#86) |
