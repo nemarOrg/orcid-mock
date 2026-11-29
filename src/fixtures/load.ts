@@ -221,9 +221,15 @@ type FileResult = { ok: true; file: UsersFileData } | { ok: false; issues: Issue
  * Below both limits the answer is exactly what `UsersFile` gives, issues and order included.
  */
 function validateUsersFile(input: unknown): FileResult {
-  const envelope = UsersFileEnvelope.safeParse(input);
-  const issues: Issue[] = envelope.success ? [] : zodIssues(envelope.error);
   const top = isRecord(input) ? input : {};
+  // The envelope is shown each array of records as an empty one: its issues are the same, and
+  // checking it never walks the records, which could be a million numbers.
+  const shallow = isRecord(input) ? { ...input } : input;
+  if (isRecord(shallow)) {
+    for (const key of ["clients", "users"]) if (Array.isArray(shallow[key])) shallow[key] = [];
+  }
+  const envelope = UsersFileEnvelope.safeParse(shallow);
+  const issues: Issue[] = envelope.success ? [] : zodIssues(envelope.error);
   let oversized = false;
 
   const checkRecords = <T>(

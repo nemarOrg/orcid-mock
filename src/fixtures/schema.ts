@@ -498,7 +498,7 @@ export function crossRecordIssues(
 /**
  * The top level of a users file with its records unchecked, so the loader can check the envelope
  * first and then each record on its own (ADR 0016); its issues are the ones `UsersFile` reports
- * for the same top level.
+ * for the same top level. The loader shows it empty arrays in place of the records.
  */
 export const UsersFileEnvelope = z.strictObject({
   $schema: z.string().optional(),
