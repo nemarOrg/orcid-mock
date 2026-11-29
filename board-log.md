@@ -64,3 +64,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-28T19:56-08:00 | A1.3 merged (c989f9f); 14 superseded Dependabot PRs closed; #50 and #56 to the lead; open alerts 0 (A1.1 check met) |
 | 2026-11-28T19:56-08:00 | epic sync 1e0ab81 green (848 pass, Biome 2.6.8), pushed |
 | 2026-11-28T19:57-08:00 | A1.4 r1 fixes pushed (92d4881, CI green, 881 tests); r2 delta review dispatched (cycle-message deviation judged there) |
+| 2026-11-28T19:58-08:00 | A1.4 merged (18a9afe); epic sync conflict in .context/decisions/README.md, aborted, lead sync card queued; B2.1 held until the sync |

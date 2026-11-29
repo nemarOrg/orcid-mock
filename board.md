@@ -95,7 +95,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | C7 | [Epic C final PR: seam review](../orcid-mock-plan/.context/plans/production/cards/C7.md) | - | reviewer | network | - | todo | C4, C6 | - | - | - | 3h | CP4 and CP5 add fix cards to Depends; owner merges (regular) |
 | C8 | [Release cut 1.2.0](../orcid-mock-plan/.context/plans/production/cards/C8.md) | - | worker-light | network | - | todo | C7 | - | - | - | 2h | owner merges in C9; the tag starts the production deploy |
 | C9 | [Owner: tag v1.2.0, production deploy](../orcid-mock-plan/.context/plans/production/cards/C9.md) | - | - | owner | - | outline | C8 | - | - | - | - | outline: lead completes at CP4; needs CP5 go |
-| A1.4 | [Bounded fixture validation (ADR 0016)](../orcid-mock-plan/.context/plans/production/cards/A1.4.md) | - | worker-hard | network | claude-worker | review | P0 | 100 | - | 2026-11-28T19:11-08:00 | 1d | r1 fixed at 92d4881; r2 delta review running |
+| A1.4 | [Bounded fixture validation (ADR 0016)](../orcid-mock-plan/.context/plans/production/cards/A1.4.md) | - | worker-hard | network | claude-worker | done | P0 | 100 | r1 code+comments/tests/errors 7 fixed; r2 clean | 2026-11-28T19:11-08:00 | 1d | merged to main; epic sync conflict (ADR index), lead |
 
 ## Questions
 
@@ -125,7 +125,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | rev-B1 | reviewer |  | opus medium | B1 | 16:25 | done |
 | rev-B1-r2 | reviewer |  | opus medium | B1 | 16:45 | done |
 | impl-B3 | implementer | claude-worker | opus xhigh | B3 | 19:15 | running |
-| impl-A1.4 | implementer | claude-worker | opus xhigh | A1.4 | 19:15 | waiting |
+| impl-A1.4 | implementer | claude-worker | opus xhigh | A1.4 | 19:15 | done |
 | rev-A1.1-code | reviewer |  | opus medium | A1.1 | 19:25 | done |
 | rev-A1.1-tests | reviewer |  | opus medium | A1.1 | 19:25 | done |
 | rev-A1.1-r2 | reviewer |  | opus medium | A1.1 | 19:55 | done |
@@ -140,4 +140,4 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | impl-A4.1 | implementer | claude-worker | opus xhigh | A4.1 | 20:45 | waiting |
 | impl-A1.3 | implementer | claude-worker | opus medium | A1.3 | 21:00 | done |
 | rev-A1.3 | reviewer |  | opus medium | A1.3 | 21:10 | done |
-| rev-A1.4-r2 | reviewer |  | opus medium | A1.4 | 21:20 | running |
+| rev-A1.4-r2 | reviewer |  | opus medium | A1.4 | 21:20 | done |
