@@ -43,3 +43,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-28T19:12-08:00 | resumed: pack branch reattached and pushed (9503cfb); A1.4 added (#97); A3.1 and B2.1 Depends updated; A1.1 finish instruction sent; dispatched impl-B3 (#88) and impl-A1.4 (#97) |
 | 2026-11-28T19:13-08:00 | proposal P1 opened: lead: tell workers to keep scratch files in a scratchpad subdirectory named after their card (shared scratchpad collided between A1.1 and B1) |
 | 2026-11-28T19:13-08:00 | A1.1 r2 report verified (PR #95 ready, 16 checks green, scope ok); r1 review panel code+tests dispatched |
+| 2026-11-28T19:15-08:00 | A1.1 r1 code lens: approve, no findings; waiting on tests lens |
