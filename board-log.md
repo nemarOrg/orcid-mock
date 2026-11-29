@@ -51,3 +51,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-28T19:32-08:00 | B3 reported PR #98 (DurableObjectStore), verified (scope, checks, store test 50 pass on d90057d); r1 panel code, tests+errors, types dispatched; lead b3-limits called (2 MiB value limit vs ADR 8 MB; unknown user fields) |
 | 2026-11-28T19:33-08:00 | B3 r1 types: 2 important (unchecked casts on wrong-typed rows; unguarded JSON.parse), 2 suggestions; waiting on code and tests lenses and lead |
 | 2026-11-28T19:33-08:00 | B3 r1 code: 1 important (2 MiB vs ADR 8 MB), 3 suggestions + putTokens refresh-index divergence; waiting on tests lens and lead |
+| 2026-11-28T19:34-08:00 | B3 r1 tests+errors: 1 important (rollback untested for reset, rotateRefresh, migration), 4 suggestions overlapping types/code; panel complete, waiting on lead b3-limits before the fix round |
