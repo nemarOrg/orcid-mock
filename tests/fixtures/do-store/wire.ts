@@ -4,8 +4,9 @@
 // store inside workerd, and its result or error comes back unchanged.
 //
 // JSON cannot carry NaN or the infinities, which the clock cases of the contract pass on purpose,
-// so non-finite numbers travel as a tagged object. Errors travel by name, so a ClockRangeError
-// thrown in workerd is a ClockRangeError in the test.
+// so non-finite numbers travel as a tagged object. Errors travel by name, with their own fields
+// (such as StoredRecordError's `kind` and `field`), so a ClockRangeError thrown in workerd is a
+// ClockRangeError in the test.
 import { StoredRecordError, StoreVersionError } from "../../../src/store/durable-object";
 import { ClockRangeError, type Store } from "../../../src/store/types";
 
@@ -52,6 +53,8 @@ export function isStoreMethod(name: unknown): name is StoreMethod {
 export interface WireError {
   name: string;
   message: string;
+  /** The error's own fields with JSON scalar values, such as `kind`, `field`, or `storedVersion`. */
+  details: Record<string, string | number | boolean | null>;
 }
 
 /** What the Durable Object answers to every operation. */
@@ -76,24 +79,40 @@ export function decode(text: string): unknown {
 }
 
 export function errorToWire(error: unknown): WireError {
-  return error instanceof Error
-    ? { name: error.name, message: error.message }
-    : { name: "Error", message: String(error) };
+  if (!(error instanceof Error)) return { name: "Error", message: String(error), details: {} };
+  const details: WireError["details"] = {};
+  for (const [key, value] of Object.entries(error)) {
+    if (key === "name" || key === "message" || key === "stack") continue;
+    if (value === null || ["string", "number", "boolean"].includes(typeof value)) {
+      details[key] = value as string | number | boolean | null;
+    }
+  }
+  return { name: error.name, message: error.message, details };
 }
 
-const ERROR_CLASSES: Record<string, new (message: string) => Error> = {
-  ClockRangeError,
-  StoreVersionError,
-  StoredRecordError,
-  RangeError,
-  TypeError,
-  SyntaxError,
+type Details = WireError["details"];
+const text = (details: Details, key: string): string => String(details[key]);
+const textOrNull = (details: Details, key: string): string | null =>
+  details[key] === null || details[key] === undefined ? null : String(details[key]);
+const numberOrNull = (details: Details, key: string): number | null =>
+  typeof details[key] === "number" ? details[key] : null;
+
+/** Rebuilds each class the store can throw, with its own fields. */
+const ERROR_CLASSES: Record<string, (message: string, details: Details) => Error> = {
+  ClockRangeError: (message) => new ClockRangeError(message),
+  StoreVersionError: (message, details) =>
+    new StoreVersionError(message, numberOrNull(details, "storedVersion")),
+  StoredRecordError: (message, details) =>
+    new StoredRecordError(message, text(details, "kind"), textOrNull(details, "field")),
+  RangeError: (message) => new RangeError(message),
+  TypeError: (message) => new TypeError(message),
+  SyntaxError: (message) => new SyntaxError(message),
 };
 
 /** The error the store threw in workerd, rebuilt as the same class in the test. */
-export function errorFromWire({ name, message }: WireError): Error {
+export function errorFromWire({ name, message, details }: WireError): Error {
   const known = ERROR_CLASSES[name];
-  if (known) return new known(message);
+  if (known) return known(message, details);
   const error = new Error(message);
   error.name = name;
   return error;

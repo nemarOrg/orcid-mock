@@ -13,6 +13,7 @@ import {
   type AuthCode,
   ClockRangeError,
   MAX_DATE_MS,
+  type ScopeName,
   type Session,
   type SigningKey,
   type Snapshot,
@@ -85,8 +86,9 @@ const NEXT_MINT_SEQ_KEY = "next_mint_seq";
 const CLOCK_OFFSET_KEY = "clock_offset_ms";
 const SIGNING_KEY_KEY = "signing_key";
 // The baseline is one row per user and per client, and one for the counters, because a row holds
-// at most 8 MB and a whole snapshot could exceed it (ADR 0012). The fixed-width index in each key
-// keeps the snapshot's order when the keys are sorted.
+// at most 8 MB on Cloudflare and a whole snapshot could exceed it (ADR 0012); the test harness's
+// workerd refuses more than 2,200,000 bytes (.memory/miniflare4-sqlite-row-limit.md).
+// The fixed-width index in each key keeps the snapshot's order when the keys are sorted.
 const BASELINE_PREFIX = "baseline/";
 const BASELINE_COUNTERS_KEY = "baseline/counters";
 const BASELINE_USER_PREFIX = "baseline/user/";
@@ -99,123 +101,214 @@ const EMPTY_COUNTERS: Pick<Snapshot, "next_put_code" | "next_mint_seq"> = {
   next_mint_seq: 1,
 };
 
+/** Every scope name, so a stored scope list can be checked; the type requires each exactly once. */
+const SCOPE_NAMES: Record<ScopeName, true> = {
+  "/authenticate": true,
+  openid: true,
+  "/read-limited": true,
+  "/read-public": true,
+};
+
 /** Storage this code cannot open: a schema version newer than it knows, or an unreadable one. */
 export class StoreVersionError extends Error {
   override name = "StoreVersionError";
+  /** The version found, or null when there was none that could be read. */
+  readonly storedVersion: number | null;
+
+  constructor(message: string, storedVersion: number | null, options?: ErrorOptions) {
+    super(message, options);
+    this.storedVersion = storedVersion;
+  }
 }
 
-/** A stored record that is not a JSON object or lacks a field it cannot do without. */
+/** A stored record or meta value that is not JSON, not the expected shape, or lacks a field. */
 export class StoredRecordError extends Error {
   override name = "StoredRecordError";
-}
+  /** What was being read: "token", "user", "meta", and so on. */
+  readonly kind: string;
+  /** The field (or meta key) at fault, or null when the whole value is unreadable. */
+  readonly field: string | null;
 
-/**
- * Reads a stored record tolerantly (ADR 0012): fields the reader does not ask for are ignored,
- * and an optional field that is missing takes its default, so a release can add a field without
- * a migration.
- */
-function recordReader<T>(text: string, what: string) {
-  const parsed: unknown = JSON.parse(text);
-  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
-    throw new StoredRecordError(`A stored ${what} is not a JSON object`);
+  constructor(message: string, kind: string, field: string | null, options?: ErrorOptions) {
+    super(message, options);
+    this.kind = kind;
+    this.field = field;
   }
-  const fields = parsed as Partial<Record<keyof T, unknown>>;
-  return {
-    required<K extends keyof T>(key: K): T[K] {
-      const value = fields[key];
-      if (value === undefined) {
-        throw new StoredRecordError(`A stored ${what} has no ${String(key)}`);
-      }
-      return value as T[K];
-    },
-    optional<K extends keyof T>(key: K, fallback: T[K]): T[K] {
-      const value = fields[key];
-      return value === undefined ? fallback : (value as T[K]);
-    },
-    /** The whole parsed record, for a reader that has checked the fields it needs. */
-    asWritten(): T {
-      return parsed as T;
-    },
-  };
+}
+
+type JsonObject = Record<string, unknown>;
+
+const isString = (value: unknown): value is string => typeof value === "string";
+const isNonEmptyString = (value: unknown): value is string =>
+  typeof value === "string" && value.length > 0;
+const isFiniteNumber = (value: unknown): value is number =>
+  typeof value === "number" && Number.isFinite(value);
+const isSafeInteger = (value: unknown): value is number => Number.isSafeInteger(value);
+const isBoolean = (value: unknown): value is boolean => typeof value === "boolean";
+const isObject = (value: unknown): value is JsonObject =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+const isStringArray = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every(isString);
+const isScopeList = (value: unknown): value is ScopeName[] =>
+  Array.isArray(value) && value.every((item) => isString(item) && Object.hasOwn(SCOPE_NAMES, item));
+const orNull =
+  <T>(accepts: (value: unknown) => value is T) =>
+  (value: unknown): value is T | null =>
+    value === null || accepts(value);
+
+/** JSON.parse that reports text which is not JSON as a StoredRecordError. */
+function parseStored(text: string, kind: string, field: string | null): unknown {
+  try {
+    return JSON.parse(text);
+  } catch (error) {
+    const where = field === null ? `A stored ${kind}` : `The ${kind} value ${field}`;
+    throw new StoredRecordError(`${where} is not JSON`, kind, field, { cause: error });
+  }
 }
 
 /**
- * A user is the fixture loader's normalized record, nested several levels deep, and is read as it
- * was written: its optional sections that are absent stay absent, as StoredUser says, and a field
- * no reader knows is passed through untouched rather than mirrored here from the fixture schema.
+ * Reads a stored record tolerantly (ADR 0012): a field the reader does not ask for never fails a
+ * read, and an optional field that is missing takes its default, so a release can add a field
+ * without a migration. A field that is present must have the right kind, or the read throws a
+ * StoredRecordError naming it.
+ */
+class RecordReader<T> {
+  readonly #fields: JsonObject;
+  readonly #kind: string;
+
+  constructor(text: string, kind: string) {
+    const parsed = parseStored(text, kind, null);
+    if (!isObject(parsed)) {
+      throw new StoredRecordError(`A stored ${kind} is not a JSON object`, kind, null);
+    }
+    this.#fields = parsed;
+    this.#kind = kind;
+  }
+
+  /** A required field of the accepted kind. */
+  required<V>(key: keyof T & string, accepts: (value: unknown) => value is V, kind: string): V {
+    const value = this.#fields[key];
+    if (value === undefined) {
+      throw new StoredRecordError(`A stored ${this.#kind} has no ${key}`, this.#kind, key);
+    }
+    return this.#check(key, value, accepts, kind);
+  }
+
+  /** An optional field: the fallback when it is missing, and of the accepted kind otherwise. */
+  optional<V>(
+    key: keyof T & string,
+    accepts: (value: unknown) => value is V,
+    kind: string,
+    fallback: V,
+  ): V {
+    const value = this.#fields[key];
+    return value === undefined ? fallback : this.#check(key, value, accepts, kind);
+  }
+
+  /** The whole parsed record, for a reader that has checked the fields it needs. */
+  asWritten(): T {
+    return this.#fields as T;
+  }
+
+  #check<V>(key: string, value: unknown, accepts: (value: unknown) => value is V, kind: string): V {
+    if (!accepts(value)) {
+      throw new StoredRecordError(
+        `A stored ${this.#kind} has a ${key} that is not ${kind}`,
+        this.#kind,
+        key,
+      );
+    }
+    return value;
+  }
+}
+
+/**
+ * A user is the fixture loader's normalized record, nested several levels deep. Once its required
+ * `orcid` and `name` are checked it is returned as written: its absent optional sections stay
+ * absent, and a field the code does not know passes through untouched, because stripping it would
+ * need a copy of the fixture schema inside the store (ADR 0012).
  */
 function readUser(text: string): StoredUser {
-  const r = recordReader<StoredUser>(text, "user");
-  r.required("orcid");
-  r.required("name");
+  const r = new RecordReader<StoredUser>(text, "user");
+  r.required("orcid", isNonEmptyString, "a non-empty string");
+  r.required("name", isObject, "an object");
   return r.asWritten();
 }
 
 function readClient(text: string): StoredClient {
-  const r = recordReader<StoredClient>(text, "client");
+  const r = new RecordReader<StoredClient>(text, "client");
   return {
-    client_id: r.required("client_id"),
-    client_secret: r.required("client_secret"),
-    name: r.required("name"),
-    redirect_uris: r.required("redirect_uris"),
-    member: r.optional("member", false),
+    client_id: r.required("client_id", isString, "a string"),
+    client_secret: r.required("client_secret", isString, "a string"),
+    name: r.required("name", isString, "a string"),
+    redirect_uris: r.required("redirect_uris", isStringArray, "a list of strings"),
+    member: r.optional("member", isBoolean, "a boolean", false),
   };
 }
 
 function readCode(text: string): AuthCode {
-  const r = recordReader<AuthCode>(text, "authorization code");
+  const r = new RecordReader<AuthCode>(text, "authorization code");
   return {
-    code: r.required("code"),
-    client_id: r.required("client_id"),
-    orcid: r.required("orcid"),
-    scopes: r.required("scopes"),
-    redirect_uri: r.required("redirect_uri"),
-    nonce: r.optional("nonce", null),
-    auth_time_ms: r.required("auth_time_ms"),
-    amr: r.optional("amr", null),
-    expires_at_ms: r.required("expires_at_ms"),
+    code: r.required("code", isString, "a string"),
+    client_id: r.required("client_id", isString, "a string"),
+    orcid: r.required("orcid", isString, "a string"),
+    scopes: r.required("scopes", isScopeList, "a list of scope names"),
+    redirect_uri: r.required("redirect_uri", isString, "a string"),
+    nonce: r.optional("nonce", orNull(isString), "a string or null", null),
+    auth_time_ms: r.required("auth_time_ms", isFiniteNumber, "a finite number"),
+    amr: r.optional("amr", orNull(isString), "a string or null", null),
+    expires_at_ms: r.required("expires_at_ms", isFiniteNumber, "a finite number"),
   };
 }
 
 function readToken(text: string): TokenRecord {
-  const r = recordReader<TokenRecord>(text, "token");
+  const r = new RecordReader<TokenRecord>(text, "token");
   return {
-    access_token: r.required("access_token"),
-    refresh_token: r.required("refresh_token"),
-    client_id: r.required("client_id"),
-    orcid: r.optional("orcid", null),
-    scopes: r.required("scopes"),
-    issued_at_ms: r.required("issued_at_ms"),
-    expires_at_ms: r.required("expires_at_ms"),
-    revoked: r.optional("revoked", false),
-    auth_time_ms: r.optional("auth_time_ms", null),
-    nonce: r.optional("nonce", null),
+    access_token: r.required("access_token", isString, "a string"),
+    refresh_token: r.required("refresh_token", isString, "a string"),
+    client_id: r.required("client_id", isString, "a string"),
+    orcid: r.optional("orcid", orNull(isString), "a string or null", null),
+    scopes: r.required("scopes", isScopeList, "a list of scope names"),
+    issued_at_ms: r.required("issued_at_ms", isFiniteNumber, "a finite number"),
+    expires_at_ms: r.required("expires_at_ms", isFiniteNumber, "a finite number"),
+    revoked: r.optional("revoked", isBoolean, "a boolean", false),
+    auth_time_ms: r.optional(
+      "auth_time_ms",
+      orNull(isFiniteNumber),
+      "a finite number or null",
+      null,
+    ),
+    nonce: r.optional("nonce", orNull(isString), "a string or null", null),
   };
 }
 
 function readSession(text: string): Session {
-  const r = recordReader<Session>(text, "session");
+  const r = new RecordReader<Session>(text, "session");
   return {
-    id: r.required("id"),
-    orcid: r.required("orcid"),
-    auth_time_ms: r.required("auth_time_ms"),
-    expires_at_ms: r.required("expires_at_ms"),
+    id: r.required("id", isString, "a string"),
+    orcid: r.required("orcid", isString, "a string"),
+    auth_time_ms: r.required("auth_time_ms", isFiniteNumber, "a finite number"),
+    expires_at_ms: r.required("expires_at_ms", isFiniteNumber, "a finite number"),
   };
 }
 
 function readSigningKey(text: string): SigningKey {
-  const r = recordReader<SigningKey>(text, "signing key");
+  const r = new RecordReader<SigningKey>(text, "signing key");
   return {
-    kid: r.required("kid"),
-    private_jwk: r.required("private_jwk"),
-    public_jwk: r.required("public_jwk"),
-    created_ms: r.required("created_ms"),
+    kid: r.required("kid", isString, "a string"),
+    // The key material is checked by the JSON Web Key import that uses it.
+    private_jwk: r.required("private_jwk", isObject, "an object") as JsonWebKey,
+    public_jwk: r.required("public_jwk", isObject, "an object") as JsonWebKey,
+    created_ms: r.required("created_ms", isFiniteNumber, "a finite number"),
   };
 }
 
 function readCounters(text: string): Pick<Snapshot, "next_put_code" | "next_mint_seq"> {
-  const r = recordReader<Snapshot>(text, "baseline counter row");
-  return { next_put_code: r.required("next_put_code"), next_mint_seq: r.required("next_mint_seq") };
+  const r = new RecordReader<Snapshot>(text, "baseline counter row");
+  return {
+    next_put_code: r.required("next_put_code", isSafeInteger, "an integer"),
+    next_mint_seq: r.required("next_mint_seq", isSafeInteger, "an integer"),
+  };
 }
 
 function baselineKey(prefix: string, index: number): string {
@@ -252,7 +345,8 @@ export class DurableObjectStore implements Store {
 
   /**
    * Opens the store, applying every migration above the stored schema version (absent means 0)
-   * in one transaction that also records the new version.
+   * in one transaction that also records the new version, so a migration that throws leaves the
+   * storage as it was.
    * Throws a StoreVersionError, and changes nothing, when the stored version is newer than this
    * code knows or is not a version at all.
    */
@@ -265,6 +359,7 @@ export class DurableObjectStore implements Store {
           `This storage has schema version ${stored}, newer than version ${SCHEMA_VERSION}, ` +
             "the latest this orcid-mock release knows: a later release migrated it, and " +
             "orcid-mock cannot be downgraded over such storage. Deploy that release or a later one.",
+          stored,
         );
       }
       if (stored === SCHEMA_VERSION) return;
@@ -439,7 +534,7 @@ export class DurableObjectStore implements Store {
   }
 
   async clockOffsetMs(): Promise<number> {
-    return this.#getMeta<number>(CLOCK_OFFSET_KEY) ?? 0;
+    return this.#clockOffset();
   }
 
   async advanceClock(seconds: number): Promise<number> {
@@ -447,7 +542,7 @@ export class DurableObjectStore implements Store {
       throw new ClockRangeError("advanceClock expects a finite, non-negative number of seconds");
     }
     return this.#storage.transactionSync(() => {
-      const next = (this.#getMeta<number>(CLOCK_OFFSET_KEY) ?? 0) + seconds * 1000;
+      const next = this.#clockOffset() + seconds * 1000;
       // Date.now() + offset must stay a valid Date, or every expiry computation turns into NaN.
       if (!Number.isFinite(next) || Date.now() + next > MAX_DATE_MS) {
         throw new ClockRangeError(
@@ -469,7 +564,7 @@ export class DurableObjectStore implements Store {
       const stored = this.#getMetaText(SIGNING_KEY_KEY);
       if (stored !== null) return readSigningKey(stored);
       const text = JSON.stringify(key);
-      this.#setMetaText(SIGNING_KEY_KEY, text);
+      this.#all("INSERT INTO meta (key, value) VALUES (?, ?)", SIGNING_KEY_KEY, text);
       return readSigningKey(text);
     });
   }
@@ -482,10 +577,18 @@ export class DurableObjectStore implements Store {
         next_mint_seq: snapshot.next_mint_seq,
       });
       snapshot.users.forEach((user, index) => {
-        this.#setMetaText(baselineKey(BASELINE_USER_PREFIX, index), JSON.stringify(user));
+        this.#all(
+          "INSERT INTO meta (key, value) VALUES (?, ?)",
+          baselineKey(BASELINE_USER_PREFIX, index),
+          JSON.stringify(user),
+        );
       });
       snapshot.clients.forEach((client, index) => {
-        this.#setMetaText(baselineKey(BASELINE_CLIENT_PREFIX, index), JSON.stringify(client));
+        this.#all(
+          "INSERT INTO meta (key, value) VALUES (?, ?)",
+          baselineKey(BASELINE_CLIENT_PREFIX, index),
+          JSON.stringify(client),
+        );
       });
       this.#restoreBaseline();
     });
@@ -498,7 +601,8 @@ export class DurableObjectStore implements Store {
   /**
    * Users, clients, and counters back to the baseline; codes, tokens, sessions, and the clock
    * offset cleared. The signing key is kept (ADR 0006): a client that cached the JSON Web Key Set
-   * stays valid across resets. Runs inside the caller's transaction.
+   * stays valid across resets. Runs inside the caller's transaction, so a baseline row that cannot
+   * be read leaves everything as it was.
    */
   #restoreBaseline(): void {
     for (const table of ["users", "clients", "codes", "tokens", "sessions"]) {
@@ -533,14 +637,25 @@ export class DurableObjectStore implements Store {
   #storedSchemaVersion(): number {
     if (!hasMetaTable(this.#storage.sql)) return 0;
     const text = this.#getMetaText(SCHEMA_VERSION_KEY);
-    const version: unknown = text === null ? null : JSON.parse(text);
-    if (typeof version !== "number" || !Number.isSafeInteger(version) || version < 1) {
+    let version: unknown = null;
+    try {
+      version = text === null ? null : JSON.parse(text);
+    } catch (error) {
+      throw new StoreVersionError(
+        `This storage's schema version is not JSON (found ${text}), so this orcid-mock release ` +
+          "cannot tell how to open it.",
+        null,
+        { cause: error },
+      );
+    }
+    if (!Number.isSafeInteger(version) || (version as number) < 1) {
       throw new StoreVersionError(
         `This storage has a meta table but no readable schema version (found ${text}), ` +
           "so this orcid-mock release cannot tell how to open it.",
+        null,
       );
     }
-    return version;
+    return version as number;
   }
 
   /** The token that this refresh token finds, as MemoryStore's refresh index points at it. */
@@ -590,10 +705,33 @@ export class DurableObjectStore implements Store {
 
   #draw(key: string, initial: number): number {
     return this.#storage.transactionSync(() => {
-      const value = this.#getMeta<number>(key) ?? initial;
+      const value = this.#metaNumber(key, isSafeInteger, "an integer", initial);
       this.#setMeta(key, value + 1);
       return value;
     });
+  }
+
+  #clockOffset(): number {
+    return this.#metaNumber(CLOCK_OFFSET_KEY, isFiniteNumber, "a finite number", 0);
+  }
+
+  /**
+   * A number kept in `meta`: the fallback when the row is absent (a store that has never been
+   * reset), and a StoredRecordError when the row holds anything but a number of the right kind.
+   */
+  #metaNumber(
+    key: string,
+    accepts: (value: unknown) => value is number,
+    kind: string,
+    fallback: number,
+  ): number {
+    const text = this.#getMetaText(key);
+    if (text === null) return fallback;
+    const value = parseStored(text, "meta", key);
+    if (!accepts(value)) {
+      throw new StoredRecordError(`The meta value ${key} is ${text}, not ${kind}`, "meta", key);
+    }
+    return value;
   }
 
   #getMetaText(key: string): string | null {
@@ -601,21 +739,12 @@ export class DurableObjectStore implements Store {
     return row ? row.value : null;
   }
 
-  #getMeta<T>(key: string): T | null {
-    const text = this.#getMetaText(key);
-    return text === null ? null : (JSON.parse(text) as T);
-  }
-
-  #setMetaText(key: string, text: string): void {
+  #setMeta(key: string, value: unknown): void {
     this.#all(
       "INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
       key,
-      text,
+      JSON.stringify(value),
     );
-  }
-
-  #setMeta(key: string, value: unknown): void {
-    this.#setMetaText(key, JSON.stringify(value));
   }
 
   /** Runs one statement and reads its cursor to the end. */

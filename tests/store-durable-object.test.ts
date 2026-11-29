@@ -28,6 +28,12 @@ import { runStoreContract } from "./helpers/store-contract";
 setDefaultTimeout(60_000);
 
 const ROOT = join(import.meta.dir, "..");
+/**
+ * A value larger than any row limit: Cloudflare documents 8 MB and enforces 8 MiB plus 34 bytes,
+ * and the harness's workerd refuses more than 2,200,000 bytes, so no test stores a value between
+ * the two (.memory/miniflare4-sqlite-row-limit.md).
+ */
+const OVER_ROW_LIMIT = 9 * 1024 * 1024;
 const CONFIG = join(import.meta.dir, "fixtures", "do-store", "wrangler.toml");
 
 let workDir: string;
@@ -282,15 +288,24 @@ describe("DurableObjectStore storage in workerd", () => {
     await expect(refusal).rejects.toThrow(
       `schema version ${SCHEMA_VERSION + 1}, newer than version ${SCHEMA_VERSION}`,
     );
+    await expect(refusal).rejects.toMatchObject({ storedVersion: SCHEMA_VERSION + 1 });
     expect(await object.schemaVersion()).toBe(SCHEMA_VERSION + 1);
     expect(await object.sql("SELECT orcid FROM users")).toHaveLength(3);
   });
 
-  test("a schema_version that is not a version refuses to open", async () => {
+  test("a schema_version that is not a version, or not JSON, refuses to open", async () => {
     const object = new StoreObject(shared);
     await object.store().listUsers();
-    await object.sql("UPDATE meta SET value = ? WHERE key = 'schema_version'", '"one"');
+    const setVersion = (text: string) =>
+      object.sql("UPDATE meta SET value = ? WHERE key = 'schema_version'", text);
+
+    await setVersion('"one"');
     await expect(object.op("reopen")).rejects.toBeInstanceOf(StoreVersionError);
+    await setVersion("not json");
+    const notJson = object.op("reopen");
+    await expect(notJson).rejects.toBeInstanceOf(StoreVersionError);
+    await expect(notJson).rejects.toMatchObject({ storedVersion: null });
+    await expect(notJson).rejects.toThrow("schema version is not JSON (found not json)");
     await object.sql("DELETE FROM meta WHERE key = 'schema_version'");
     await expect(object.op("reopen")).rejects.toThrow("no readable schema version");
   });
@@ -343,6 +358,82 @@ describe("DurableObjectStore storage in workerd", () => {
     );
     await expect(store.getSession("s1")).rejects.toBeInstanceOf(StoredRecordError);
     await expect(store.getSession("s1")).rejects.toThrow("A stored session has no expires_at_ms");
+    await expect(store.getSession("s1")).rejects.toMatchObject({
+      kind: "session",
+      field: "expires_at_ms",
+    });
+  });
+
+  test("a field of the wrong kind, or a record that is not JSON, is an error naming it", async () => {
+    const object = new StoreObject(shared);
+    const store = object.store();
+    await store.putTokens(token("a1", "r1"));
+    const plant = (record: string) =>
+      object.sql("UPDATE tokens SET record = ? WHERE access_token = 'a1'", record);
+    for (const [field, value, kind] of [
+      ["revoked", "yes", "a boolean"],
+      ["client_id", null, "a string"],
+      ["scopes", "x", "a list of scope names"],
+      ["scopes", ["/authenticate", "/write"], "a list of scope names"],
+      ["expires_at_ms", null, "a finite number"],
+      ["nonce", 7, "a string or null"],
+    ] as const) {
+      await plant(JSON.stringify({ ...token("a1", "r1"), [field]: value }));
+      const read = store.getAccessToken("a1");
+      await expect(read).rejects.toBeInstanceOf(StoredRecordError);
+      await expect(read).rejects.toMatchObject({ kind: "token", field });
+      await expect(read).rejects.toThrow(`A stored token has a ${field} that is not ${kind}`);
+    }
+
+    await plant("not json");
+    const notJson = store.getAccessToken("a1");
+    await expect(notJson).rejects.toBeInstanceOf(StoredRecordError);
+    await expect(notJson).rejects.toMatchObject({ kind: "token", field: null });
+    await expect(notJson).rejects.toThrow("A stored token is not JSON");
+
+    // A user is passed through as written, but its orcid and name are checked.
+    await store.setBaseline(starterSnapshot());
+    const [first] = await object.sql<{ orcid: string; record: string }>(
+      "SELECT orcid, record FROM users ORDER BY seq LIMIT 1",
+    );
+    if (!first) throw new Error("the baseline has users");
+    for (const [field, value] of [
+      ["name", null],
+      ["orcid", ""],
+    ] as const) {
+      await object.sql(
+        "UPDATE users SET record = ? WHERE orcid = ?",
+        JSON.stringify({ ...JSON.parse(first.record), [field]: value }),
+        first.orcid,
+      );
+      await expect(store.getUser(first.orcid)).rejects.toMatchObject({ kind: "user", field });
+    }
+  });
+
+  test("a counter or the clock offset that is not a number is an error, not a fallback", async () => {
+    const object = new StoreObject(shared);
+    const store = object.store();
+    await store.setBaseline(starterSnapshot());
+    const plant = (key: string, text: string) =>
+      object.sql("UPDATE meta SET value = ? WHERE key = ?", text, key);
+
+    // A string counter would otherwise count "50", "501", ...; a null one would restart at 1000.
+    for (const text of ['"50"', "null", "1.5", "not json"]) {
+      await plant("next_put_code", text);
+      const draw = store.nextPutCode();
+      await expect(draw).rejects.toBeInstanceOf(StoredRecordError);
+      await expect(draw).rejects.toMatchObject({ kind: "meta", field: "next_put_code" });
+      const [row] = await object.sql<{ value: string }>(
+        "SELECT value FROM meta WHERE key = 'next_put_code'",
+      );
+      expect(row?.value).toBe(text);
+    }
+    await plant("next_mint_seq", "null");
+    await expect(store.nextMintSeq()).rejects.toMatchObject({ field: "next_mint_seq" });
+
+    await plant("clock_offset_ms", '"60000"');
+    await expect(store.clockOffsetMs()).rejects.toMatchObject({ field: "clock_offset_ms" });
+    await expect(store.advanceClock(1)).rejects.toBeInstanceOf(StoredRecordError);
   });
 
   test("a value over the row limit fails setBaseline inside its transaction, leaving the old baseline", async () => {
@@ -352,10 +443,11 @@ describe("DurableObjectStore storage in workerd", () => {
     await store.setBaseline(snapshot);
     await store.upsertUser({ ...(snapshot.users[1] as StoredUser), locked: true });
 
-    // Over 8 MB, the documented limit of a row, and so also over the smaller one local workerd
-    // enforces; the first user would fit, so a write outside one transaction would leave it.
+    // Over 8 MiB, above Cloudflare's limit and the smaller one of the harness's workerd
+    // (.memory/miniflare4-sqlite-row-limit.md); the first user would fit, so a write outside one
+    // transaction would leave it.
     const huge = structuredClone(snapshot.users[2] as StoredUser);
-    huge.name.given_names = "x".repeat(9 * 1024 * 1024);
+    huge.name.given_names = "x".repeat(OVER_ROW_LIMIT);
     const oversized: Snapshot = { ...snapshot, users: [snapshot.users[0] as StoredUser, huge] };
     await expect(store.setBaseline(oversized)).rejects.toThrow(/too big|TOOBIG/);
 
