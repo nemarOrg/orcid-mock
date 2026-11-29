@@ -1,6 +1,6 @@
 # Architecture Decision Record (ADR) 0005: Distribution and release
 
-**Status:** accepted; amended by [ADR 0008](0008-client-helpers.md), which added the Python Package Index (PyPI) as a channel, published through trusted publishing from a `pypi` environment, and made one version number cover five artifacts
+**Status:** accepted; amended by [ADR 0008](0008-client-helpers.md), which added the Python Package Index (PyPI) as a channel, published through trusted publishing from a `pypi` environment, and made one version number cover five artifacts; amended by [ADR 0010](0010-npm-trusted-publishing.md), which publishes to npm through trusted publishing with the npm command line and so gains provenance
 **Date:** 2026-10-01
 **Owner:** Seyed Yahya Shirazi
 
