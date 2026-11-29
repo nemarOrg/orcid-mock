@@ -13,7 +13,7 @@ name: Release
 #   image             build and smoke-test the image BEFORE pushing; then push only the exact tag,
 #                     smoke-test what was pushed, and attest it. The first public effect.
 #   npm               publish both npm tarballs through npm trusted publishing, each unless its
-#                     version is already there, and move the next dist-tag forward (ADR 0010)
+#                     version is already there, with dist-tags that only move forward (ADR 0010)
 #   pypi              publish the Python helper through PyPI trusted publishing, unless already there
 #   release           create or update the GitHub Release, upload the binaries again with --clobber
 #   promote           move latest, MAJOR, MAJOR.MINOR and the Action's v<major> tag, but only
@@ -504,7 +504,8 @@ jobs:
   # identity is the credential, and npm adds provenance itself. Each package's trusted publisher
   # must name this repository, this workflow, and the "release" environment, and allow both direct
   # publishing and managing dist-tags (see RELEASING.md). This is the one job that runs the npm
-  # command line, and it only uploads the two tarballs that server-dist and node-dist packed.
+  # command line, and it only uploads the two tarballs that server-dist and node-dist packed, with
+  # the dist-tags that scripts/npm-tags.ts picks from what the registry already has.
   npm:
     needs: [verify, image, server-dist, node-dist]
     runs-on: ubuntu-latest
@@ -521,7 +522,8 @@ jobs:
       NPM_VERSION: "11.21.3"
       NPM_INTEGRITY: "5Cf+jE+XctbhH/zjOOqXC+ity7eec/Tkk4Ql38tf6w+1htp2wYPHmE4c1R1Es3DY227Ac14+SLrlYJwkBicbTg=="
     steps:
-      # For Bun's version (package.json) and Bun.semver below; nothing from the checkout runs.
+      # For Bun's version (package.json) and scripts/npm-tags.ts, which imports only Bun and node:
+      # built-ins, so the job installs nothing from the repository and runs no third-party code.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -568,8 +570,6 @@ jobs:
         env:
           VERSION: ${{ needs.verify.outputs.version }}
           DRY_RUN: ${{ needs.verify.outputs.dry-run }}
-          PRERELEASE: ${{ needs.verify.outputs.prerelease }}
-          LATEST: ${{ needs.verify.outputs.latest }}
         run: |
           set -euo pipefail
           fail() {
@@ -577,35 +577,24 @@ jobs:
             exit 1
           }
           if [ "${DRY_RUN}" = true ]; then
-            echo "::notice title=Dry run::A dry run does not use the release environment, so whether npm trusts this workflow to publish and to move dist-tags is NOT checked. The tarballs are."
+            echo "::notice title=Dry run::A dry run does not use the release environment, so whether npm trusts this workflow to publish and to move dist-tags is NOT checked. The tarballs and the dist-tag decisions are."
           fi
-          flags=(--access public)
-          # A prerelease must not become the version that gets the default dist-tag.
-          if [ "${PRERELEASE}" = true ]; then flags+=(--tag next); fi
+          packument="${RUNNER_TEMP}/packument.json"
 
-          # Whether NAME@VERSION is on the registry, asked without credentials. Only 200 and 404
-          # are answers; anything else stops the job instead of guessing.
-          exists() {
+          # The package's packument (the registry's document for it), read without credentials:
+          # empty when there is no package yet; any answer but 200 or 404 stops the job instead of
+          # guessing.
+          read_packument() {
             local status
-            status="$(curl --silent --output /dev/null --write-out '%{http_code}' "https://registry.npmjs.org/${1/\//%2f}/${VERSION}")" || status=000
-            case "${status}" in
-              200) return 0 ;;
-              404) return 1 ;;
-              *) fail "The registry answered ${status} for $1@${VERSION}, so it is unknown whether that version is published." ;;
-            esac
-          }
-          # Sets next to NAME's public next dist-tag, read without credentials, or to nothing when
-          # there is none (or no package yet, as on a dry run before the first publish).
-          read_next() {
-            local status packument="${RUNNER_TEMP}/packument.json"
-            next=""
             status="$(curl --silent --output "${packument}" --write-out '%{http_code}' "https://registry.npmjs.org/${1/\//%2f}")" || status=000
             case "${status}" in
-              200) next="$(jq -r '."dist-tags".next // empty' "${packument}")" ;;
-              404) ;;
-              *) fail "The registry answered ${status} for $1, so its next dist-tag is unknown." ;;
+              200) ;;
+              404) : > "${packument}" ;;
+              *) fail "The registry answered ${status} for $1, so what it has published is unknown." ;;
             esac
           }
+          # One line of scripts/npm-tags.ts's answer.
+          answer() { sed -n "s/^$1=//p" <<< "${decision}"; }
           # The trusted publisher's "Allow npm dist-tag" permission makes this work. A dry run only
           # says what it would do. "next moved: NAME@VERSION" is the line to look for in the log.
           move_next() {
@@ -614,49 +603,44 @@ jobs:
               return
             fi
             if ! npm dist-tag add "$1@${VERSION}" next; then
-              fail "npm dist-tag add $1@${VERSION} next failed. If npm says this trusted publisher cannot manage dist-tags, turn on \"Allow npm dist-tag\" in the package's trusted publisher on npmjs.com (RELEASING.md), then re-run the failed jobs."
+              fail "npm dist-tag add $1@${VERSION} next failed. If npm says this trusted publisher cannot manage dist-tags, turn on \"Allow npm dist-tag\" in the package's trusted publisher on npmjs.com (RELEASING.md), then re-run the failed jobs, which tries the move again."
             fi
             echo "next moved: $1@${VERSION}"
           }
 
-          # Each package is published, or skipped, on its own, so a re-run after a failure between
-          # the two finishes the job. The Node helper's default image tag is its own version, and
-          # the image job has already pushed that tag.
+          # Each package is published, or skipped, on its own, and its dist-tags are decided again
+          # from the registry on every run, so a re-run after a failure anywhere finishes the job
+          # (RELEASING.md, "npm dist-tags"). The Node helper's default image tag is its own
+          # version, and the image job has already pushed that tag.
           publish() {
-            local name="$1" tarball="$2" fresh=true order
+            local name="$1" tarball="$2" decision fresh tag move notice warning
             test -f "${tarball}" || fail "${tarball} is not in the downloaded artifacts."
+            read_packument "${name}"
+            if ! decision="$(bun scripts/npm-tags.ts --version "${VERSION}" < "${packument}")"; then
+              fail "scripts/npm-tags.ts could not decide the dist-tags of ${name}@${VERSION}; its message is above."
+            fi
+            fresh="$(answer publish)"
+            tag="$(answer tag)"
+            move="$(answer next)"
+            notice="$(answer notice)"
+            warning="$(answer warning)"
+            echo "${name}@${VERSION}: publish=${fresh}, tag=${tag}, next=${move}"
+            if [ -n "${warning}" ]; then echo "::warning title=npm::${name}: ${warning}"; fi
+            if [ -n "${notice}" ]; then echo "::notice title=npm::${notice}"; fi
+
             # npm never lets a version be published twice, so a re-run after a later job failed
-            # must not try (nor a dry run of a version that is already out).
-            if exists "${name}"; then
-              fresh=false
+            # must not try (nor a dry run of a version that is already out). Every publish names
+            # its tag: npm refuses to apply latest to a version below its highest.
+            if [ "${fresh}" != true ]; then
               echo "::notice title=npm::${name}@${VERSION} is already published; nothing to publish."
             elif [ "${DRY_RUN}" = true ]; then
               # No OIDC token on a dry run: without these two variables npm cannot ask for one.
               env -u ACTIONS_ID_TOKEN_REQUEST_URL -u ACTIONS_ID_TOKEN_REQUEST_TOKEN \
-                npm publish "${tarball}" "${flags[@]}" --dry-run
+                npm publish "${tarball}" --access public --ignore-scripts --tag "${tag}" --dry-run
             else
-              npm publish "${tarball}" "${flags[@]}"
+              npm publish "${tarball}" --access public --ignore-scripts --tag "${tag}"
             fi
-
-            if [ "${PRERELEASE}" = true ]; then
-              # --tag next has just set next; setting it again proves the dist-tag permission at
-              # the first trusted publish instead of at the first stable release. Skipped when the
-              # version already existed (a hand-created package has no trusted publisher yet).
-              if [ "${fresh}" = true ]; then move_next "${name}"; fi
-            elif [ "${LATEST}" = true ]; then
-              # The highest stable version also takes next, whoever published it, so next never
-              # stays behind latest; skipped when next is already there or above it.
-              read_next "${name}"
-              order=-1
-              if [ -n "${next}" ]; then
-                order="$(NEXT="${next}" bun -e 'console.log(String(Bun.semver.order(process.env.NEXT, process.env.VERSION)))')"
-              fi
-              if [ "${order}" -ge 0 ]; then
-                echo "${name}'s next is ${next}, not below ${VERSION}; it stays."
-              else
-                move_next "${name}"
-              fi
-            fi
+            if [ "${move}" = true ]; then move_next "${name}"; fi
           }
           # The leading ./ matters: npm reads a bare dir/file.tgz as a GitHub owner/repository.
           publish "@nemarorg/orcid-mock" "./server-dist/nemarorg-orcid-mock-${VERSION}.tgz"
