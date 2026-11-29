@@ -98,3 +98,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-29T00:58-08:00 | A3.1 merged to main (34353a3, 1.0.0-rc.1 versions); A3.2 waits on A2.1 (owner). B2.2 r1 code: approve with 1 moderate (empty-string token semantics split), 2 suggestions; tests lens pending |
 | 2026-11-29T01:00-08:00 | B2.2 r1 complete: fix round sent |
 | 2026-11-29T01:00-08:00 | epic sync after A3.1: main 34353a3 merged into the epic branch, gates green, pushed |
+| 2026-11-29T01:08-08:00 | B2.2 r1 fixes pushed (b117aa0, CI green); r2 delta to the tests reviewer |
