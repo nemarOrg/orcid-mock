@@ -28,6 +28,9 @@ Every other checkpoint uses the lead tier.
 
 Notes the lead left for a named checkpoint; the lead reads each at that checkpoint and then deletes it here.
 
+- **CP-W, 2026-11-30.**
+  The Node pins in `ci.yml` (24.21.0 and 22.23.3) have newer releases past the seven-day cooldown (24.22.3 of 2026-11-10 and 22.23.5 of 2026-11-11, `https://nodejs.org/dist/index.json`); after A4.1 the Node 24 pin also sits in `release.yml`'s `npm` job, so a batched pin card moves the Node 24 line in both files together (`RELEASING.md`, "Pins").
+  `astral-sh/setup-uv` v10.3.3 (2026-10-28) is past cooldown, while A1.2 took v10.3.2 from Dependabot #56; batch it with Dependabot's proposal, never inside A1.3, whose Scope has no workflow.
 - **CP-W, 2027-01-04.**
   Three memories recorded on Bun 1.4.2 come due on 2027-01-02 (`bun-byte-bodies-get-octet-stream`, `coverage-ignores-child-processes`, `playwright-runner-and-ts-packages`, A1.2's patch note): the lead assigns their recheck on the pinned Bun to the next card that touches their surface, or to a batched card.
   The fourth, `miniflare5-dispatchfetch-under-bun` (due 2026-12-02), is B4's.
