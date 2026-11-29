@@ -88,3 +88,5 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-29T00:12-08:00 | A4.1 worker stopped before r1 fixes (needs new script and test outside Scope); added to the running lead call |
 | 2026-11-29T00:19-08:00 | lead b2-1-scope merged (bc8c851); fix rounds sent to B2.1 and A4.1 |
 | 2026-11-29T00:33-08:00 | A4.1 r1 fixes pushed (c999b89, dry run green, npm-tags 32 tests); r2 delta to the security reviewer. B2.1 r1 fixes pushed (8982ed0, 998 tests, 26 revert checks); r2 delta to code and security reviewers |
+| 2026-11-29T00:34-08:00 | B2.1 merged into epic branch (squash) |
+| 2026-11-29T00:35-08:00 | A4.1 r2 clean, one suggestion (untested prerelease/latest rule) sent back as a single test commit; dispatched impl-B2.2 (#89) on epic 04d9195 |
