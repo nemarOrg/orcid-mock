@@ -284,7 +284,7 @@ Owns: nothing new (it reviews the pack PR the manager opened in runbook section 
 
 **A1.1 Security bumps and admin-guard regression tests** · host `claude` · tier worker-hard · depends P0 · [card](cards/A1.1.md)
 Goal: the seven open Dependabot alerts are fixed on `main`, with tests proving the admin guard holds for the route shapes the Hono advisories describe, including percent-encoded admin paths.
-Gate: `SERVER_GATES` pass with the new tests; `bun pm ls | grep -E ' (hono|zod)@'` shows hono at least 4.13.16 and zod at least 4.6.6; `grep -A1 'name = "certifi"' clients/python/uv.lock` shows at least 2026.10.18; after merge, `gh api "repos/nemarOrg/orcid-mock/dependabot/alerts?state=open" --jq length` prints `0`.
+Gate: `SERVER_GATES` pass with the new tests; `bun pm ls | sed 's/\x1b\[[0-9;]*m//g' | grep -E ' (hono|zod)@'` shows hono at least 4.13.16 and zod at least 4.6.6; `grep -A1 'name = "certifi"' clients/python/uv.lock` shows at least 2026.10.18; after merge, `gh api "repos/nemarOrg/orcid-mock/dependabot/alerts?state=open" --jq length` prints `0`.
 Owns: `package.json` (the `hono` and `zod` entries), `bun.lock`, `clients/python/uv.lock`, `fixtures/users.schema.json` (only if regenerated), `tests/admin-guard-paths.test.ts` (new); the oversized-collections test moved to A1.4 (decision D16).
 
 **A1.2 Bun five pins and Actions pins** · host `claude` · tier worker-light · depends A1.1 · [card](cards/A1.2.md)
