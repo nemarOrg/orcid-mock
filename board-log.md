@@ -99,3 +99,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-29T01:00-08:00 | B2.2 r1 complete: fix round sent |
 | 2026-11-29T01:00-08:00 | epic sync after A3.1: main 34353a3 merged into the epic branch, gates green, pushed |
 | 2026-11-29T01:08-08:00 | B2.2 r1 fixes pushed (b117aa0, CI green); r2 delta to the tests reviewer |
+| 2026-11-29T11:03-08:00 | B2.2 merged into epic branch (squash) |

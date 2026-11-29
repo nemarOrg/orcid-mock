@@ -19,8 +19,8 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | Manager id | mba-claude-opus |
 | State | running |
 | Cadence | 30m with workers running, 60m waiting on people |
-| Last tick | 2026-11-29T00:58-08:00 |
-| Next tick | 2026-11-29T01:28-08:00 |
+| Last tick | 2026-11-29T11:03-08:00 |
+| Next tick | 2026-11-29T12:03-08:00 |
 | Stop when | every step done, or all remaining work waits on the owner |
 | Created | 2026-11-28T14:33-08:00 |
 
@@ -80,7 +80,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | B1 | [Design records ADRs 0011 to 0014](../orcid-mock-plan/.context/plans/production/cards/B1.md) | - | lead | network | claude-opus | done | P0 | 96 | r1 code+comments 7 fixed; r2 clean | 2026-11-28T15:48-08:00 | 1d | merged c044996 into epic branch |
 | B2.1 | [Admin token and gate, baseline, body cap, cookie](../orcid-mock-plan/.context/plans/production/cards/B2.1.md) | - | worker-hard | network | claude-worker | done | B1, A1.4 | 105 | r1 code/tests/security 22 fixed; r2 code+security clean | 2026-11-28T23:07-08:00 | 2d | merged into epic branch |
 | B3 | [Versioned Durable Object store, contract in workerd](../orcid-mock-plan/.context/plans/production/cards/B3.md) | - | worker-hard | network | claude-worker | done | B1 | 98 | r1 code/tests+errors/types 7 fixed + lead docs; r2 clean | 2026-11-28T19:11-08:00 | 2d | merged into epic branch |
-| B2.2 | [Helpers and conformance send the token](../orcid-mock-plan/.context/plans/production/cards/B2.2.md) | - | worker | network | claude-worker | review | B2.1 | 107 | - | 2026-11-29T00:35-08:00 | 1d | r1 fixed at b117aa0; r2 delta |
+| B2.2 | [Helpers and conformance send the token](../orcid-mock-plan/.context/plans/production/cards/B2.2.md) | - | worker | network | claude-worker | done | B2.1 | 107 | r1 code+tests 6 fixed; r2 clean | 2026-11-29T00:35-08:00 | 1d | merged into epic branch |
 | B4 | [Self-hosted Worker entry](../orcid-mock-plan/.context/plans/production/cards/B4.md) | - | worker-hard | network | - | todo | B2.2, B3, B3.1, A5.1 | - | - | - | 2d | issue #90 |
 | B5 | [Owner: scratch Cloudflare deploy (wrangler@4)](../orcid-mock-plan/.context/plans/production/cards/B5.md) | - | - | owner | - | todo | B4 | - | - | - | 1d | issue #91 |
 | B6 | [Epic B final PR: seam review](../orcid-mock-plan/.context/plans/production/cards/B6.md) | - | reviewer | network | - | todo | B5, A5.4 | - | - | - | 3h | issue #92 |
@@ -151,9 +151,9 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | rev-B2.1-code | reviewer |  | opus medium | B2.1 | 00:06 | done |
 | rev-B2.1-tests | reviewer |  | opus medium | B2.1 | 00:06 | done |
 | rev-B2.1-sec | reviewer |  | opus medium | B2.1 | 00:06 | done |
-| impl-B2.2 | implementer | claude-worker | opus medium | B2.2 | 00:40 | redispatched |
+| impl-B2.2 | implementer | claude-worker | opus medium | B2.2 | 00:40 | done |
 | impl-A3.1 | implementer | claude-worker | haiku max | A3.1 | 00:50 | done |
-| impl-B2.2-r | implementer | claude-worker | opus medium | B2.2 | 00:50 | waiting |
+| impl-B2.2-r | implementer | claude-worker | opus medium | B2.2 | 00:50 | done |
 | rev-A3.1 | reviewer |  | opus medium | A3.1 | 01:00 | done |
 | rev-B2.2-code | reviewer |  | opus medium | B2.2 | 01:05 | done |
-| rev-B2.2-tests | reviewer |  | opus medium | B2.2 | 01:05 | running |
+| rev-B2.2-tests | reviewer |  | opus medium | B2.2 | 01:05 | done |
