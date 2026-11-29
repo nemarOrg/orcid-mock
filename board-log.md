@@ -24,6 +24,7 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-28T22:53-08:00 | Owner 2026-11-28 Q11: ADR 0010's npm exception also covers installing exactly npm 11.21.3 in the release npm job (option a) | owner |  |
 | 2026-11-28T23:07-08:00 | lead sync-1: ADR index conflict resolved by scripts/merge-adr-index.sh (runbook updated); Biome Markdown formatter stays off for the track (CP6 proposal); #50 and #56 carried to CP-W pin card; new step B3.1 MemoryStore refresh index; B4 adds index amended-by endings (commit e3a7d3d) | lead |  |
 | 2026-11-29T00:18-08:00 | lead b2-1-scope: B2.1 src/server.ts change and guard-test case approved; token rules kept, ADR 0014 sentence; all panel findings fixed in B2.1 except widening into src/worker.ts (B4 owns, now explicit); no advisor (Important, fails closed); A4.1 Scope gains scripts/npm-tags.ts and test, worker design approved with additions; maint-/pre- tags may move backwards with a warning; CP4 note: tenant base URL and cookie Path from the verified tenant id only (commit bc8c851) | lead |  |
+| 2026-11-29T00:58-08:00 | lead sync-2: merge-adr-index.sh extended to ADR status-line and index-ending amendments (ADR-OK), runbook section 3 and R14 updated; A5.1 sets ADR 0010 status to 'accepted; amends ADR 0005' (commit 84e09de) | lead |  |
 
 ## Log
 
@@ -93,3 +94,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-29T00:46-08:00 | A4.1 merged to main (9d7725e) after manager revert check of b75d2c5 (34 pass; rule removed 33/1); epic sync conflict in ADR 0005 status line and ADR index, aborted, lead sync-2 |
 | 2026-11-29T00:46-08:00 | B2.2 redispatched after a network error (uncommitted Node edits inventoried); dispatched impl-A3.1 (#77, rc.1 cut); lead sync-2 called |
 | 2026-11-29T00:56-08:00 | A3.1 reported PR #106 (1.0.0-rc.1 cut, dry run 46244405645 green, nothing published); B2.2 reported PR #107 (helpers token, conformance with token 21 pass); reviews dispatched: A3.1 (1), B2.2 (2) |
+| 2026-11-29T00:58-08:00 | epic sync-2 done: b2ae128 (main 9d7725e merged; script resolved README index ADR 0010 entry and ADR 0005 ending, ADR 0005 status notes 0008/0010/0011), TREE-OK, 1032 pass, pushed; PR #107 is behind the epic tip |
