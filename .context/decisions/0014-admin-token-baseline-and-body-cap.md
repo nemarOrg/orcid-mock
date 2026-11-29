@@ -65,6 +65,7 @@ Public exports change only additively: every new option is optional and defaults
 - **Authentication on the health check:** an orchestrator's probe would need the token, for an answer that reveals two counts.
 - **The token check in the Hono middleware only:** it runs only for paths the router matches, which an encoded path or a router bug can change.
 - **Comparing the token itself:** a plain string comparison leaks timing, and a hosted tenant would have to store its token.
+- **Hono's built-in `bodyLimit` middleware:** it answers 413 and counts a streamed body, but as router middleware it runs only when the router matches it, the same reason the token check is not left to the middleware.
 
 ## Receipts
 
@@ -72,5 +73,6 @@ Public exports change only additively: every new option is optional and defaults
 - Cloudflare's Workers limits, read 2026-11-28: the request body limit depends on the zone's plan, 100 MB on Free and Pro: https://developers.cloudflare.com/workers/platform/limits/
 - Cloudflare's Web Crypto page, read 2026-11-28: `timingSafeEqual` is "a non-standard extension to the Web Crypto API": https://developers.cloudflare.com/workers/runtime-apis/web-crypto/; Bun 1.4.3 has no `crypto.subtle.timingSafeEqual` (checked locally).
 - Cloudflare's Secrets page, read 2026-11-28: "Secrets are a type of binding that allow you to attach encrypted text values to your Worker": https://developers.cloudflare.com/workers/configuration/secrets/
+- `node_modules/hono/dist/middleware/body-limit/index.js` in Hono 4.13.12: `bodyLimit` refuses by `Content-Length` or by counting a streamed body, with a 413.
 - RFC 6750, section 3, for the `Bearer` scheme and its `WWW-Authenticate` challenge: https://datatracker.ietf.org/doc/html/rfc6750#section-3
 - RFC 9110, section 11.1: "It uses a case-insensitive token to identify the authentication scheme": https://www.rfc-editor.org/rfc/rfc9110#section-11.1
