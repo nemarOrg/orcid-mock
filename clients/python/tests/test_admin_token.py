@@ -82,6 +82,44 @@ def test_a_wrong_token_raises_naming_the_variable_and_never_the_token(
     assert wrong not in refused.value.body
 
 
+@pytest.mark.parametrize("where", ["option", "variable"])
+@pytest.mark.parametrize("padding", [" {} ", "{}\n"], ids=["spaces", "newline"])
+def test_a_token_with_whitespace_is_refused_naming_the_variable_and_never_the_token(
+    token_server: str, admin_token: str, monkeypatch: pytest.MonkeyPatch, where: str, padding: str
+) -> None:
+    padded = padding.format(admin_token)
+    monkeypatch.delenv("ORCID_MOCK_ADMIN_TOKEN", raising=False)
+    if where == "variable":
+        monkeypatch.setenv("ORCID_MOCK_ADMIN_TOKEN", padded)
+    with pytest.raises(OrcidMockError) as refused:
+        OrcidMockClient(token_server, admin_token=padded if where == "option" else None)
+    assert "ORCID_MOCK_ADMIN_TOKEN" in str(refused.value)
+    assert "not visible ASCII" in str(refused.value)
+    assert admin_token not in str(refused.value)
+    assert admin_token not in repr(refused.value)
+
+
+def test_an_empty_option_counts_as_not_given_so_the_variable_applies(
+    token_server: str, admin_token: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("ORCID_MOCK_ADMIN_TOKEN", admin_token)
+    with OrcidMockClient(token_server, admin_token="") as client:
+        assert len(client.users()) == 3
+
+
+def test_the_plugin_fails_at_setup_without_the_token_naming_the_variable(
+    pytester: pytest.Pytester, token_server: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("ORCID_MOCK_URL", token_server)
+    monkeypatch.delenv("ORCID_MOCK_ADMIN_TOKEN", raising=False)
+    pytester.makepyfile("def test_x(orcid_mock):\n    pass\n")
+    result = pytester.runpytest_inprocess()
+    result.assert_outcomes(errors=1)
+    result.stdout.fnmatch_lines(
+        [f"*ORCID_MOCK_URL is set ({token_server})*401*ORCID_MOCK_ADMIN_TOKEN*"]
+    )
+
+
 def test_an_option_wins_over_the_variable_and_an_empty_value_is_none(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

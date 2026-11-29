@@ -3,7 +3,8 @@
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { OrcidMockClient, OrcidMockError, type OrcidMockUser } from "../src/client";
 import { resolveAdminToken } from "../src/shared";
-import { startOrConnect } from "../src/start";
+import { OrcidMockStartError, startOrConnect } from "../src/start";
+import { OrcidMockContainer } from "../src/testcontainers";
 import { newAdminToken, type RepoServer, startRepoServer, withEnv } from "./support";
 
 setDefaultTimeout(60_000);
@@ -98,6 +99,63 @@ describe("a mock that requires an admin token", () => {
       expect(error.message).not.toContain(wrong);
       expect(error.body).not.toContain(wrong);
     });
+  });
+});
+
+describe("a token the mock could never accept", () => {
+  const paddings = [
+    ["spaces", ` ${token} `],
+    ["a newline", `${token}\n`],
+  ] as const;
+
+  for (const [label, padded] of paddings) {
+    test(`with ${label}, as an option or the variable, throws naming the variable, not the token`, async () => {
+      const fromOption = await withEnv("ORCID_MOCK_ADMIN_TOKEN", undefined, async () =>
+        refusal(async () => new OrcidMockClient(server.url, { adminToken: padded })),
+      );
+      const fromEnv = await withEnv("ORCID_MOCK_ADMIN_TOKEN", padded, async () =>
+        refusal(async () => new OrcidMockClient(server.url)),
+      );
+      for (const error of [fromOption, fromEnv]) {
+        expect(error.message).toContain("ORCID_MOCK_ADMIN_TOKEN");
+        expect(error.message).toContain("not visible ASCII");
+        expect(error.message).not.toContain(token);
+      }
+    });
+
+    test(`with ${label}, withAdminToken throws an OrcidMockStartError without the token`, () => {
+      let thrown: unknown;
+      try {
+        new OrcidMockContainer().withAdminToken(padded);
+      } catch (error) {
+        thrown = error;
+      }
+      expect(thrown).toBeInstanceOf(OrcidMockStartError);
+      expect((thrown as Error).message).toContain("ORCID_MOCK_ADMIN_TOKEN");
+      expect((thrown as Error).message).not.toContain(token);
+    });
+  }
+});
+
+describe("startOrConnect against a token-guarded mock", () => {
+  test("without the token it fails at setup, naming the variable", async () => {
+    const failure = await withEnv("ORCID_MOCK_ADMIN_TOKEN", undefined, () =>
+      withEnv("ORCID_MOCK_URL", server.url, () => startOrConnect()),
+    ).then(
+      () => null,
+      (error: unknown) => error,
+    );
+    expect(failure).toBeInstanceOf(OrcidMockStartError);
+    expect((failure as Error).message).toContain(server.url);
+    expect((failure as Error).message).toContain("401");
+    expect((failure as Error).message).toContain("ORCID_MOCK_ADMIN_TOKEN");
+  });
+
+  test("an empty adminToken counts as not given, so the variable applies", async () => {
+    const mock = await withEnv("ORCID_MOCK_ADMIN_TOKEN", token, () =>
+      withEnv("ORCID_MOCK_URL", server.url, () => startOrConnect({ adminToken: "" })),
+    );
+    expect((await mock.client.users()).length).toBe(3);
   });
 });
 

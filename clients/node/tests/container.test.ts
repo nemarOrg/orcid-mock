@@ -232,6 +232,25 @@ describe("an admin token", () => {
     });
   });
 
+  test("withAdminToken with an empty string counts as not given, so the variable applies", async () => {
+    const token = newAdminToken();
+    const guarded = await withEnv("ORCID_MOCK_ADMIN_TOKEN", token, () =>
+      new OrcidMockContainer().withAdminToken("").start(),
+    );
+    try {
+      expect((await guarded.client.users()).length).toBe(3);
+      const refused = await withEnv("ORCID_MOCK_ADMIN_TOKEN", undefined, () =>
+        new OrcidMockClient(guarded.baseUrl).users().then(
+          () => null,
+          (error: unknown) => error,
+        ),
+      );
+      expect((refused as OrcidMockError | null)?.status).toBe(401);
+    } finally {
+      await guarded.stop();
+    }
+  });
+
   test("startOrConnect starts the container with ORCID_MOCK_ADMIN_TOKEN", async () => {
     const token = newAdminToken();
     const started = await withEnv("ORCID_MOCK_URL", undefined, () =>
