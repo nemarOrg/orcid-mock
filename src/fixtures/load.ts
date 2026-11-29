@@ -387,12 +387,14 @@ export async function prepareUser(
   }
 
   // The same rules as the file, with the new user placed after every other user in the store,
-  // reporting only the new user's issues.
+  // reporting only the new user's issues. The duplicate-iD rule never fires here: a create with a
+  // stored iD was answered `conflict` above, and an upsert compares against the other users only.
   const others = existing.filter((other) => other.orcid !== pathOrcid);
   const candidate = { ...user, orcid: pathOrcid ?? user.orcid };
-  const issues = crossUserIssues([...others, candidate], { from: others.length })
-    .filter((issue) => issue.path[2] !== "orcid")
-    .map((issue) => ({ path: formatPath(issue.path.slice(2)), message: issue.message }));
+  const issues = crossUserIssues([...others, candidate], { from: others.length }).map((issue) => ({
+    path: formatPath(issue.path.slice(2)),
+    message: issue.message,
+  }));
   if (issues.length > 0) return { ok: false, kind: "invalid", issues: boundIssues(issues) };
 
   let orcid = pathOrcid ?? user.orcid ?? "";
