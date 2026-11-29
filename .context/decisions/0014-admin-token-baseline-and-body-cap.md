@@ -20,6 +20,8 @@ Only the Bun server caps a request body (8 MiB at the socket, ADR 0009); a Worke
 When both are set the flag wins, as every flag wins over its variable (`src/config.ts`), and no flag takes the token itself.
 Unset, the admin API behaves as it does today, so local and continuous integration (CI) use are unchanged.
 Set, it must be at least 32 characters, or the server stops at start with a configuration error that names the setting and never echoes the value.
+It must also be visible American Standard Code for Information Interchange (ASCII), with no space or control character, since an `Authorization` header could not reliably carry any other token;
+an empty `ADMIN_TOKEN` counts as unset, as an empty value does for every variable, but an empty `--admin-token-file` value or an empty token file is the same configuration error, so a token file that failed to mount, or a path variable that was never set, cannot leave the admin API open.
 Both Worker entries require it: without it, or with a shorter one, they answer every request `500 {"error":"misconfigured"}`, naming the `ADMIN_TOKEN` binding.
 
 **Enforced in a `fetch` wrapper in front of Hono.**

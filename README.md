@@ -107,7 +107,7 @@ docker run --rm -p 127.0.0.1:9700:9700 \
   Inside a container the default would be `http://127.0.0.1:9700`, which is not an address a caller outside the container can use, and every URL the mock emits (the issuer, redirects, links) is built from it.
   Set it to the address your application uses to reach the mock.
 - **Publish the port on loopback** (`-p 127.0.0.1:9700:9700`), as above.
-  A bare `-p 9700:9700` listens on every interface of the host, and the admin API behind it has no authentication:
+  A bare `-p 9700:9700` listens on every interface of the host, and the admin API behind it has no authentication unless `ADMIN_TOKEN` is set:
   it returns every user in the file and every client secret, and lets anyone who can reach it reset or rewrite all state.
 - Tags: `1.2.3`, `1.2`, `1`, and `latest`; a prerelease such as `1.2.3-rc.1` gets only its exact tag.
   The image is multi-arch (`linux/amd64` and `linux/arm64`), runs as `nonroot` on a distroless base with no shell, and holds one file, `/orcid-mock`.
@@ -217,9 +217,10 @@ An invalid value, an unreadable users file, or a users file that fails validatio
 |---|---|---|---|
 | `PUBLIC_BASE_URL` | `--base-url` | `http://{host}:{port}` | Absolute `http` or `https` URL, with no query, fragment, or credentials; trailing slashes are stripped and a path prefix is kept. Every absolute URL the mock emits derives from it, never from the `Host` header; only the admin API reads `Host`, to refuse a foreign one. |
 | `PORT` | `--port` | `9700` | `0` picks a free port; the readiness line reports the one it bound. |
-| `HOST` | `--host` | `127.0.0.1` | Interface to bind. The admin API is unauthenticated, so the default is loopback; `0.0.0.0` exposes it to the network, and the container image sets it only because the container's network is the boundary. |
+| `HOST` | `--host` | `127.0.0.1` | Interface to bind. The admin API has no token unless `ADMIN_TOKEN` is set, so the default is loopback; `0.0.0.0` exposes it to the network, and the container image sets it only because the container's network is the boundary. |
 | `USERS_FILE` | `--users` | the bundled starter | Path to a users file. |
 | `LOG_LEVEL` | `--log-level` | `info` | `debug`, `info`, `warn`, or `error`. |
+| `ADMIN_TOKEN` | `--admin-token-file` | none | The admin API's bearer token: at least 32 characters, all of them visible American Standard Code for Information Interchange (ASCII) characters, so no space, control character, or letter outside ASCII. The flag names a file that holds the token, read with one trailing line ending removed, and wins over the variable; no flag takes the token itself, since a command line shows in `ps` and in shell history. With `ADMIN_TOKEN` unset or empty and no flag, the admin API needs no token, as before; a token that breaks the rules, an empty `--admin-token-file` value, or an empty token file stops the server at start with a message that names the setting and never shows the value, so a path variable that was never set cannot leave the admin API open. See [The admin API](#the-admin-api). |
 
 When `PUBLIC_BASE_URL` is unset, the base URL is built from the bound address: `http://127.0.0.1:{port}` for the default host, and also for a wildcard host (`0.0.0.0` or `::`).
 Inside a container the bound address means nothing to a caller, so set `PUBLIC_BASE_URL` explicitly there.
@@ -242,21 +243,33 @@ The Architecture Decision Record (ADR) [0003](.context/decisions/0003-fixture-sc
 
 ### The admin API
 
-No authentication and no cross-origin resource sharing (CORS) in MVP1, so keep the server on loopback:
+No cross-origin resource sharing (CORS), and no authentication unless `ADMIN_TOKEN` is set, so without a token keep the server on loopback:
 anyone who can reach it can read every user and client secret and reset or rewrite all state.
 A request that carries an `Origin` header other than the server's own (the origin of `PUBLIC_BASE_URL`) is refused with `403 {"error":"forbidden_origin"}`: browsers always send `Origin` on a cross-origin request, so a web page cannot reset or rewrite a local mock, while `curl` and test clients, which send none, are unaffected.
 A request whose `Host` hostname is neither a loopback name (`localhost`, `127.0.0.1`, `::1`, `[::1]`) nor the hostname of `PUBLIC_BASE_URL` is refused with `403 {"error":"forbidden_host"}`:
 a page reached through Domain Name System (DNS) rebinding is same-origin to the browser, so it sends no `Origin` on a `GET`, but its `Host` is the attacker's name.
 A caller that reaches the mock by another name, such as another container, therefore needs `PUBLIC_BASE_URL` set to that name.
 A missing or malformed `Host` is refused too; `GET /__admin/health` alone is exempt, so an orchestrator's probe sent to a pod address works (the `Origin` rule still applies to it).
+
+With `ADMIN_TOKEN` or `--admin-token-file` set ([the settings](#run-it-from-a-checkout)), every request to `/__admin` or a path under it, except `GET /__admin/health`, must also carry `Authorization: Bearer <token>`, with the scheme `Bearer` in any letter case.
+The exemption is for `GET` only: `HEAD /__admin/health` and every other method on that path need the token.
+A missing, malformed, or wrong token is `401 {"error":"unauthorized"}` with `WWW-Authenticate: Bearer realm="orcid-mock-admin"`.
+The token is checked after the `Origin` and `Host` rules, so a foreign `Host` is still `403 forbidden_host` with the right token.
+All three rules run before the router, on the path as the router decodes it, so a percent-encoded spelling such as `/%5F%5Fadmin/users` is guarded like `/__admin/users`; the server keeps only a digest of the token and compares digests in constant time ([ADR 0014](.context/decisions/0014-admin-token-baseline-and-body-cap.md)).
+The token travels on every admin call, so beyond loopback use an `https` address.
+The health check of the command line, `orcid-mock health`, needs no token.
+
 Users are read and written in the users-file form, with the minted iD and every put-code filled in, which is how a test learns them.
 A body must be JSON with a JSON `Content-Type`; anything else is `400 {"error":"invalid_request"}`, and a body that fails validation is `400 {"error":"invalid_fixture","issues":[{"path","message"}]}`.
 The `issues` list holds at most the first 100 issues and then, when there were that many, one more with the path `""` whose message begins `Validation stopped after 100 issues`.
+A body over 8 MiB is refused by the server's socket (see the settings above) and by the app's own cap of the same size, which answers `413 {"error":"payload_too_large","max_bytes":N}` when it is the first to refuse: before reading the body when its `Content-Length` says it is too large, and otherwise as soon as the bytes that arrive pass the cap, whatever length the request declared.
+A body that breaks off part way is `400 {"error":"invalid_request"}`.
 
 | Request | Answer |
 |---|---|
-| `GET /__admin/health` | `200 {"status":"ok","users":n,"clients":n}`; exempt from the `Host` rule |
-| `POST /__admin/reset` | `200`, same body as health; users, clients, and counters return to the loaded file, codes, tokens, and sessions are cleared |
+| `GET /__admin/health` | `200 {"status":"ok","users":n,"clients":n}`; exempt from the `Host` rule and the token, for `GET` only |
+| `POST /__admin/reset` | `200`, same body as health; users, clients, and counters return to the baseline (the loaded file, or the last upload below), codes, tokens, and sessions are cleared |
+| `PUT /__admin/baseline` | body: a users file, validated as `USERS_FILE` is, with the same limits; replaces the baseline and resets to it, so a later `reset` returns to it (a Worker has no file system); `200`, same body as health; a file that fails is `400 invalid_fixture` and changes nothing |
 | `GET /__admin/users` | `200`, an array of users |
 | `GET /__admin/users/{iD}` | `200` the user, or `404` |
 | `POST /__admin/users` | create only; an omitted or empty `orcid` mints one; `201` with the user, or `409 {"error":"conflict"}` if the iD exists |

@@ -105,6 +105,7 @@ const NEW_CLIENT = {
   redirect_uris: ["https://evil.example.test/callback"],
   member: true,
 };
+const NEW_BASELINE = { clients: [], users: [NEW_USER] };
 
 interface AdminCase {
   method: string;
@@ -118,6 +119,7 @@ interface AdminCase {
 const ADMIN_CASES: AdminCase[] = [
   { method: "GET", route: "/health" },
   { method: "POST", route: "/reset" },
+  { method: "PUT", route: "/baseline", body: NEW_BASELINE },
   { method: "GET", route: "/users" },
   { method: "POST", route: "/users", body: NEW_USER },
   { method: "PUT", route: "/users", body: NEW_USER },
