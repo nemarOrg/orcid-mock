@@ -36,6 +36,7 @@ A namespace's objects and their storage belong to its class name, so renaming th
 `1.1.0` declares the class in the legacy `migrations` array (tag `v1`, `new_sqlite_classes`), where a rename is a `renamed_classes` entry.
 Cloudflare now recommends the declarative `exports` map for new Workers, where a rename is a `renamed` tombstone.
 A Worker uses one of the two; a move from `migrations` to `exports` needs no data migration, while a Worker deployed with `exports` can never return to `migrations`, so the legacy array keeps both paths open.
+Because the Wrangler configuration is a supported surface from `1.1.0` on, switching to `exports` would move every self-hosted deploy one way, so it needs its own ADR and a release note.
 
 **No new dependency.**
 The module declares the few structural types it uses (the `sql.exec` cursor and `transactionSync`) instead of adding `@cloudflare/workers-types`, so the portable type check of ADR 0002 (`types: []`) still covers it.
