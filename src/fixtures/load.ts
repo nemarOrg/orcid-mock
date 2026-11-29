@@ -32,8 +32,11 @@ export const MIN_PUT_CODE = 1000;
 /**
  * The number of JSON values in `value`: every object, array, string, number, boolean, and null,
  * `value` itself included. It walks without recursion and returns as soon as the count passes
- * `stopAbove`, so it takes about that many steps on any input, however deep, and ends on a cyclic
- * object too; a result above `stopAbove` means only "more".
+ * `stopAbove`, so it visits at most about that many values on any input, however deep, and ends
+ * on a cyclic object too; a result above `stopAbove` means only "more".
+ * Opening an object copies its values first (`Object.values`, which JavaScriptCore runs faster
+ * than a `for...in` that stops early), so the work is that bound plus the width of the widest
+ * object opened, which for parsed JSON is bounded by the size of the input.
  */
 export function countJsonValues(value: unknown, stopAbove = MAX_RECORD_VALUES): number {
   let count = 1;
