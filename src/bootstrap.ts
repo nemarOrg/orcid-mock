@@ -68,8 +68,10 @@ export async function createMockApp(opts: MockOptions): Promise<MockApp> {
   // A copy, so that a caller who reuses its array cannot change the token afterwards.
   const tokenDigest = digest === null ? null : new Uint8Array(digest);
   const app = createApp({ config: opts.config, store, log, adminTokenDigest: tokenDigest });
-  const fetch = withAdminGate(withBodyCap(app.fetch, maxBytes, log), {
-    getPath: (request) => app.getPath(request),
+  const getPath = (request: Request) => app.getPath(request);
+  // The gate is outermost, so an admin request without the token is refused before its body is read.
+  const fetch = withAdminGate(withBodyCap(app.fetch, { maxBytes, getPath, log }), {
+    getPath,
     config: opts.config,
     tokenDigest,
     log,

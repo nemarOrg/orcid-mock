@@ -43,6 +43,11 @@ export interface StartOptions {
    * the admin API without one. Only its SHA-256 digest is kept.
    */
   adminToken?: string | null;
+  /**
+   * The app's own request-body cap, in bytes (ADR 0014); default 8 MiB. A code option only, with
+   * no flag or variable; the socket's cap, `MAX_REQUEST_BODY_BYTES`, still applies above it.
+   */
+  maxRequestBodyBytes?: number;
 }
 
 export interface RunningServer {
@@ -123,6 +128,9 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     log,
     source: opts.usersFile ? `users file ${opts.usersFile}` : "users file",
     adminTokenDigest,
+    ...(opts.maxRequestBodyBytes === undefined
+      ? {}
+      : { maxRequestBodyBytes: opts.maxRequestBodyBytes }),
   });
 
   const server = Bun.serve({

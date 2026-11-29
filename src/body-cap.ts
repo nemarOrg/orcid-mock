@@ -8,31 +8,43 @@ import type { Logger } from "./log";
 /** The default cap: 8 MiB, the Bun server's own. */
 export const DEFAULT_MAX_REQUEST_BODY_BYTES = 8 * 1024 * 1024;
 
-function tooLarge(maxBytes: number): Response {
-  return new Response(JSON.stringify({ error: "payload_too_large", max_bytes: maxBytes }), {
-    status: 413,
-    headers: { "Content-Type": "application/json" },
-  });
+export interface BodyCapOptions {
+  /** The largest body handed on, in bytes. */
+  maxBytes: number;
+  /** The app's own path function, so that a refusal is logged with the path the app would log. */
+  getPath: (request: Request) => string;
+  /** A refused request never reaches the app's request log, so the cap logs it itself. */
+  log: Logger;
 }
 
+type Capped =
+  | { ok: true; bytes: Uint8Array<ArrayBuffer> }
+  | { ok: false; reason: "too_large" | "unreadable" };
+
 /**
- * The body read to its end, or null as soon as it passes `maxBytes`, which cancels the rest. Memory
- * stays within the cap, since nothing is kept past it.
+ * The body read to its end, or a refusal: `too_large` as soon as it passes `maxBytes`, which
+ * cancels the rest, or `unreadable` when the stream fails part way (a client that went away, or a
+ * broken chunk). The chunks and then their copy into one array are held together for a moment,
+ * so the peak is about twice the cap plus the chunk that crosses it; nothing past that is kept.
  */
-async function readCapped(body: ReadableStream<Uint8Array>, maxBytes: number) {
+async function readCapped(body: ReadableStream<Uint8Array>, maxBytes: number): Promise<Capped> {
   const reader = body.getReader();
   const chunks: Uint8Array[] = [];
   let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > maxBytes) {
-      // The answer does not wait for the client to stop sending.
-      reader.cancel().catch(() => {});
-      return null;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > maxBytes) {
+        // The answer does not wait for the client to stop sending.
+        reader.cancel().catch(() => {});
+        return { ok: false, reason: "too_large" };
+      }
+      chunks.push(value);
     }
-    chunks.push(value);
+  } catch {
+    return { ok: false, reason: "unreadable" };
   }
   const bytes = new Uint8Array(size);
   let at = 0;
@@ -40,26 +52,39 @@ async function readCapped(body: ReadableStream<Uint8Array>, maxBytes: number) {
     bytes.set(chunk, at);
     at += chunk.byteLength;
   }
-  return bytes;
+  return { ok: true, bytes };
+}
+
+function refusal(status: 400 | 413, maxBytes: number): Response {
+  const body =
+    status === 413
+      ? { error: "payload_too_large", max_bytes: maxBytes }
+      : { error: "invalid_request" };
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
 }
 
 /**
  * Wraps `next` so that a request body over `maxBytes` is `413 {"error":"payload_too_large",
- * "max_bytes":N}`: refused by its `Content-Length` before it is read and, without one (a chunked
- * upload), counted as it arrives and then handed on in full. Under HTTP/1.1, `Transfer-Encoding`
- * overrides `Content-Length` (RFC 9112, section 6.3), so a request with both is counted.
+ * "max_bytes":N}`. A declared `Content-Length` over the cap is refused before anything is read,
+ * and every body is counted as it streams whatever length it declares, since in a Worker this is
+ * the only cap and a `Request` built in code can declare one length and carry another. A body
+ * that fails part way through is `400 {"error":"invalid_request"}`. A body within the cap is
+ * handed on in full, read once.
  * A `GET` or `HEAD` body is left alone: the app never reads one, Bun hands none to it, and a
  * request with that method cannot be rebuilt with a body.
  */
-export function withBodyCap(next: FetchHandler, maxBytes: number, log: Logger): FetchHandler {
-  const refuse = (request: Request, started: number): Response => {
-    log.info("request", {
+export function withBodyCap(next: FetchHandler, opts: BodyCapOptions): FetchHandler {
+  const refuse = (request: Request, status: 400 | 413, started: number): Response => {
+    opts.log.info("request", {
       method: request.method,
-      path: new URL(request.url).pathname,
-      status: 413,
+      path: opts.getPath(request),
+      status,
       ms: Math.round((performance.now() - started) * 10) / 10,
     });
-    return tooLarge(maxBytes);
+    return refusal(status, opts.maxBytes);
   };
   return async (request, env, executionCtx) => {
     if (request.body === null || request.method === "GET" || request.method === "HEAD") {
@@ -67,14 +92,11 @@ export function withBodyCap(next: FetchHandler, maxBytes: number, log: Logger): 
     }
     const started = performance.now();
     const declared = request.headers.get("content-length");
-    const counted = request.headers.has("transfer-encoding") || !/^\d+$/.test(declared ?? "");
-    if (!counted) {
-      return Number(declared) > maxBytes
-        ? refuse(request, started)
-        : next(request, env, executionCtx);
+    if (declared !== null && /^\d+$/.test(declared) && Number(declared) > opts.maxBytes) {
+      return refuse(request, 413, started);
     }
-    const bytes = await readCapped(request.body, maxBytes);
-    if (bytes === null) return refuse(request, started);
-    return next(new Request(request, { body: bytes }), env, executionCtx);
+    const read = await readCapped(request.body, opts.maxBytes);
+    if (!read.ok) return refuse(request, read.reason === "too_large" ? 413 : 400, started);
+    return next(new Request(request, { body: read.bytes }), env, executionCtx);
   };
 }

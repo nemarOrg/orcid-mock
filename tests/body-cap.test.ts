@@ -1,14 +1,19 @@
 // The portable request-body cap (ADR 0014): `createMockApp` takes it as a code option, 8 MiB by
 // default, and its `fetch` refuses a larger body with 413 {"error":"payload_too_large",
-// "max_bytes":N}, by `Content-Length` before reading it, or by counting a chunked upload, for every
-// path, routed or not. These tests build the app with a 1,024-byte cap and serve it with
-// `Bun.serve` on a free port, as an entry does, so every request is real HTTP.
+// "max_bytes":N}, by a declared `Content-Length` before reading it, and by counting every body as
+// it streams, for every path, routed or not. These tests build the app with a 1,024-byte cap and
+// serve it with `Bun.serve` on a free port, as an entry does, so the requests are real HTTP.
+// Two cases call the app's `fetch` in this process instead, because no HTTP client can produce
+// them through Bun: a body longer than its `Content-Length` (Bun frames the body by that header,
+// and refuses one with `Transfer-Encoding` too), and a body that fails part way (Bun answers a
+// broken chunk itself). A Worker entry hands the app `Request` objects in the same way.
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
-import { createMockApp, DEFAULT_MAX_REQUEST_BODY_BYTES } from "../src/bootstrap";
+import { connect } from "node:net";
+import { createMockApp, DEFAULT_MAX_REQUEST_BODY_BYTES, type MockApp } from "../src/bootstrap";
 import type { CoreConfig } from "../src/config";
 import { STARTER_USERS_FILE } from "../src/fixtures/starter";
-import { silentLogger } from "../src/log";
-import { MAX_REQUEST_BODY_BYTES } from "../src/server";
+import { type LogFields, type Logger, silentLogger } from "../src/log";
+import { MAX_REQUEST_BODY_BYTES, startServer } from "../src/server";
 import { CLIENTS } from "./helpers/oauth";
 
 const CAP = 1024;
@@ -16,14 +21,22 @@ const TOO_LARGE = { error: "payload_too_large", max_bytes: CAP };
 
 let server: ReturnType<typeof Bun.serve>;
 let baseUrl: string;
+let mock: MockApp;
+
+/** The lines a real Logger would write, kept instead of printed. */
+const logged: Array<{ event: string } & LogFields> = [];
+const keep = (event: string, fields?: LogFields): void => {
+  logged.push({ event, ...fields });
+};
+const keepingLogger: Logger = { debug: keep, info: keep, warn: keep, error: keep };
 
 beforeAll(async () => {
   const config: CoreConfig = { publicBaseUrl: "", logLevel: "error" };
-  const mock = await createMockApp({
+  mock = await createMockApp({
     users: STARTER_USERS_FILE,
     config,
     nowMs: Date.now(),
-    log: silentLogger,
+    log: keepingLogger,
     maxRequestBodyBytes: CAP,
   });
   server = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: mock.fetch });
@@ -42,7 +55,7 @@ const TOKEN_FORM = new URLSearchParams({
 }).toString();
 
 /** A valid client-credentials form of exactly `size` bytes, padded with one more parameter. */
-function tokenForm(size: number): Uint8Array {
+function tokenForm(size: number): Uint8Array<ArrayBuffer> {
   const prefix = `${TOKEN_FORM}&padding=`;
   return new TextEncoder().encode(prefix + "a".repeat(size - prefix.length));
 }
@@ -144,6 +157,100 @@ describe("a body over the cap is a 413 before the app reads it", () => {
     expect(await health.json()).toEqual({ status: "ok", users: 3, clients: 2 });
   });
 
+  test("a declared Content-Length over the cap is answered before the body arrives", async () => {
+    // Over a raw socket: the headers declare 2,048 bytes, ten follow, and the client then waits.
+    // Only a refusal by the header can answer while the body is still missing.
+    const head = [
+      "POST /oauth/token HTTP/1.1",
+      `Host: 127.0.0.1:${server.port}`,
+      `Content-Type: ${FORM}`,
+      `Content-Length: ${2 * CAP}`,
+      "",
+      "",
+    ].join("\r\n");
+    const reply = await new Promise<string>((resolve) => {
+      const socket = connect(server.port ?? 0, "127.0.0.1", () =>
+        socket.write(`${head}grant_type`),
+      );
+      let text = "";
+      const timer = setTimeout(() => {
+        socket.destroy();
+        resolve(`${text} [no answer within 2 s]`);
+      }, 2_000);
+      socket.on("data", (data) => {
+        text += data.toString("latin1");
+        if (text.includes("\r\n\r\n") && text.includes("}")) {
+          clearTimeout(timer);
+          socket.destroy();
+          resolve(text);
+        }
+      });
+    });
+    expect(reply).toStartWith("HTTP/1.1 413");
+    expect(reply).toContain(JSON.stringify(TOO_LARGE));
+  });
+
+  test("a body is counted whatever Content-Length it declares", async () => {
+    const declarations: Array<Record<string, string>> = [
+      { "content-length": "10" },
+      { "content-length": "10", "transfer-encoding": "chunked" },
+      { "content-length": "not a number" },
+    ];
+    for (const headers of declarations) {
+      const response = await mock.fetch(
+        new Request(`${baseUrl}/oauth/token`, {
+          method: "POST",
+          headers: { "content-type": FORM, ...headers },
+          body: tokenForm(2 * CAP),
+        }),
+      );
+      expect([headers, response.status, await response.json()]).toEqual([headers, 413, TOO_LARGE]);
+    }
+  });
+
+  test("a body that fails part way is 400 invalid_request, logged like a refusal", async () => {
+    logged.length = 0;
+    const failing = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode("grant_type="));
+        controller.error(new Error("the client went away"));
+      },
+    });
+    const response = await mock.fetch(
+      new Request(`${baseUrl}/%6Fauth/token`, {
+        method: "POST",
+        headers: { "content-type": FORM },
+        body: failing,
+        duplex: "half",
+      } as RequestInit),
+    );
+    expect([response.status, await response.json()]).toEqual([400, { error: "invalid_request" }]);
+    // The path as the app decodes it, as its own request log would have it.
+    expect(logged).toEqual([
+      {
+        event: "request",
+        method: "POST",
+        path: "/oauth/token",
+        status: 400,
+        ms: expect.any(Number),
+      },
+    ]);
+  });
+
+  test("a refusal by size is logged with the decoded path", async () => {
+    logged.length = 0;
+    expect((await post("/%6Fauth/token", tokenForm(CAP + 1), FORM)).status).toBe(413);
+    expect(logged).toEqual([
+      {
+        event: "request",
+        method: "POST",
+        path: "/oauth/token",
+        status: 413,
+        ms: expect.any(Number),
+      },
+    ]);
+  });
+
   test("the cap is a non-negative integer", async () => {
     const opts = {
       users: STARTER_USERS_FILE,
@@ -155,6 +262,33 @@ describe("a body over the cap is a 413 before the app reads it", () => {
       await expect(createMockApp({ ...opts, maxRequestBodyBytes: bad })).rejects.toThrow(
         "maxRequestBodyBytes must be a non-negative integer",
       );
+    }
+  });
+});
+
+describe("the Bun entry serves the capped app", () => {
+  test("startServer with maxRequestBodyBytes refuses a 2 KB chunked body with the app's 413", async () => {
+    // The socket allows 8 MiB, so only the app's own cap can refuse this: the entry must serve
+    // `fetch` from createMockApp, not `app.fetch`.
+    const entry = await startServer({ port: 0, quiet: true, maxRequestBodyBytes: CAP });
+    try {
+      for (const body of [chunked(tokenForm(2 * CAP)), tokenForm(2 * CAP)]) {
+        const response = await fetch(`http://127.0.0.1:${entry.port}/oauth/token`, {
+          method: "POST",
+          headers: { "content-type": FORM },
+          body,
+          ...(body instanceof ReadableStream ? { duplex: "half" } : {}),
+        } as RequestInit);
+        expect([response.status, await response.json()]).toEqual([413, TOO_LARGE]);
+      }
+      const under = await fetch(`http://127.0.0.1:${entry.port}/oauth/token`, {
+        method: "POST",
+        headers: { "content-type": FORM },
+        body: tokenForm(CAP),
+      });
+      expect(under.status).toBe(200);
+    } finally {
+      await entry.stop();
     }
   });
 });
