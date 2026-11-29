@@ -65,7 +65,7 @@ export class MemoryStore implements Store {
     for (const [access, token] of this.#tokens) {
       if (token.orcid !== orcid) continue;
       this.#tokens.delete(access);
-      this.#refreshIndex.delete(token.refresh_token);
+      this.#forgetRefresh(token);
     }
     for (const [id, session] of this.#sessions) {
       if (session.orcid === orcid) this.#sessions.delete(id);
@@ -202,9 +202,19 @@ export class MemoryStore implements Store {
 
   #insertToken(token: TokenRecord): void {
     const replaced = this.#tokens.get(token.access_token);
-    if (replaced) this.#refreshIndex.delete(replaced.refresh_token);
+    if (replaced) this.#forgetRefresh(replaced);
     this.#tokens.set(token.access_token, token);
     this.#refreshIndex.set(token.refresh_token, token.access_token);
+  }
+
+  /**
+   * Drops a token's refresh token from the index while the index still points at that token;
+   * a later token stored with the same refresh token keeps it, as in DurableObjectStore.
+   */
+  #forgetRefresh(token: TokenRecord): void {
+    if (this.#refreshIndex.get(token.refresh_token) === token.access_token) {
+      this.#refreshIndex.delete(token.refresh_token);
+    }
   }
 
   #byRefresh(refreshToken: string): TokenRecord | undefined {
