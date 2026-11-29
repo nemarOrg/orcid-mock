@@ -394,6 +394,17 @@ export function runStoreContract(name: string, makeStore: () => Store | Promise<
         expect((await store.getRefreshToken("r2"))?.access_token).toBe("a1");
       });
 
+      test("a refresh token stored again finds the later token, and replacing that token drops it", async () => {
+        const store = await fresh();
+        await store.putTokens(token("a1", "r1"));
+        await store.putTokens(token("a2", "r1"));
+        expect((await store.getRefreshToken("r1"))?.access_token).toBe("a2");
+        await store.putTokens(token("a2", "r2"));
+        // The earlier token that carried r1 is not found by it again; it keeps its access token.
+        expect(await store.getRefreshToken("r1")).toBeNull();
+        expect((await store.getAccessToken("a1"))?.refresh_token).toBe("r1");
+      });
+
       test("clones in and out", async () => {
         const store = await fresh();
         const passedIn = token("a1", "r1");

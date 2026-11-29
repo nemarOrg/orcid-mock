@@ -23,7 +23,11 @@ A row holds at most 8 MB, so the baseline is split across `meta` rows (one per u
 **Storage is versioned, and migrations only move forward.**
 Opening the store reads `schema_version` (absent means 0) and applies every migration above it, in order, inside one `transactionSync` that also writes the new version; migration 1 creates the schema.
 Code that finds a version newer than it knows refuses to open the store with a clear error instead of guessing.
-Records are read tolerantly: unknown fields are ignored and missing optional fields take their defaults, so a release that adds a field needs no migration.
+Records are read tolerantly, so a release that adds a field needs no migration:
+a field the code does not know never fails a read, and a missing optional field takes its default.
+A client, code, token, or session is rebuilt from the fields the code knows.
+A user is returned as written once its required `orcid` and `name` are checked: its absent optional sections stay absent, and a field the code does not know passes through untouched,
+because stripping it would need a copy of the fixture schema inside the store, which would drift from the loader's.
 
 **No method awaits between its reads and its writes.**
 Every method that runs more than one statement, or reads before it writes, runs them inside one `ctx.storage.transactionSync`, which rolls back if its callback throws.
