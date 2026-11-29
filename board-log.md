@@ -33,3 +33,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-28T15:45-08:00 | P0 merged by manager under owner decision; #69 regular merge |
 | 2026-11-28T15:48-08:00 | Epic A #70 with sub-issues #71-#84 and #17; Epic B #85 with #86-#94; epic branch feature/issue-85-epic-worker cut at 873ffc1; dispatched impl-A1.1 (#71) and impl-B1 (#86) |
 | 2026-11-28T16:01-08:00 | A1.1 worker stopped: PR #95 draft, bumps and guard tests green; unbounded fixture arrays cause 500 on large bodies; lead called (a1-1-bounds) |
+| 2026-11-28T16:05-08:00 | B1 reported PR #96 (ADRs 0011-0014), verified; r1 reviewer dispatched; patch notes saved for the lead |

@@ -47,7 +47,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 
 | Item | Limit | Used | Resets | Notes |
 |---|---|---|---|---|
-| Agents today | 30 | 6 | daily | proposed for owner approval (template 40); about 4 steps x 6 agents + a lead call, seam, or advisor; below the agent-fanout hard cap of 40 |
+| Agents today | 30 | 7 | daily | proposed for owner approval (template 40); about 4 steps x 6 agents + a lead call, seam, or advisor; below the agent-fanout hard cap of 40 |
 | Agents this wave | 15 | 0 | wave | template default; no named waves in this plan (D13); applies only if a checkpoint names one |
 | Advisor consults | 10 | 0 | never | whole plan; lead tier, or Fable on the plan's frontier triggers (section 0.6); each also spends Agents today |
 
@@ -77,7 +77,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | A5.3 | [Release cut 1.0.0](../orcid-mock-plan/.context/plans/production/cards/A5.3.md) | - | worker-light | network | - | todo | A5.2 | - | - | - | 2h | issue #83 |
 | A5.4 | [Owner: tag v1.0.0, post-release checks](../orcid-mock-plan/.context/plans/production/cards/A5.4.md) | - | - | owner | - | todo | A5.3 | - | - | - | 1d | issue #84 |
 | A6 | [Adopt orcid-mock in nemar-cli (#17)](../orcid-mock-plan/.context/plans/production/cards/A6.md) | - | worker | network | - | outline | A5.4 | - | - | - | - | outline: lead completes at CP2; owner merges in nemar-cli |
-| B1 | [Design records ADRs 0011 to 0014](../orcid-mock-plan/.context/plans/production/cards/B1.md) | - | lead | network | claude-opus | active | P0 | - | - | 2026-11-28T15:48-08:00 | 1d | issue #86 |
+| B1 | [Design records ADRs 0011 to 0014](../orcid-mock-plan/.context/plans/production/cards/B1.md) | - | lead | network | claude-opus | review | P0 | 96 | - | 2026-11-28T15:48-08:00 | 1d | r1 review; lead question queued: migrations vs exports |
 | B2.1 | [Admin token and gate, baseline, body cap, cookie](../orcid-mock-plan/.context/plans/production/cards/B2.1.md) | - | worker-hard | network | - | todo | B1 | - | - | - | 2d | issue #87 |
 | B3 | [Versioned Durable Object store, contract in workerd](../orcid-mock-plan/.context/plans/production/cards/B3.md) | - | worker-hard | network | - | todo | B1 | - | - | - | 2d | issue #88 |
 | B2.2 | [Helpers and conformance send the token](../orcid-mock-plan/.context/plans/production/cards/B2.2.md) | - | worker | network | - | todo | B2.1 | - | - | - | 1d | issue #89 |
@@ -119,4 +119,5 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | rev-P0 | reviewer | claude-worker | opus medium | P0 | 14:46 | done |
 | rev-P0-r2 | reviewer |  | opus medium | P0 | 15:10 | done |
 | impl-A1.1 | implementer | claude-worker | opus xhigh | A1.1 | 15:50 | waiting |
-| impl-B1 | implementer | claude-opus | opus xhigh | B1 | 15:50 | running |
+| impl-B1 | implementer | claude-opus | opus xhigh | B1 | 15:50 | waiting |
+| rev-B1 | reviewer |  | opus medium | B1 | 16:25 | running |
