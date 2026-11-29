@@ -49,3 +49,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-28T19:26-08:00 | epic sync redone on origin epic tip: 467485b, gates green, pushed (first attempt was on a stale local tip; dropped unpushed) |
 | 2026-11-28T19:26-08:00 | dispatched impl-A1.2 (#72, Haiku max); B3 and A1.4 told their bases moved |
 | 2026-11-28T19:32-08:00 | B3 reported PR #98 (DurableObjectStore), verified (scope, checks, store test 50 pass on d90057d); r1 panel code, tests+errors, types dispatched; lead b3-limits called (2 MiB value limit vs ADR 8 MB; unknown user fields) |
+| 2026-11-28T19:33-08:00 | B3 r1 types: 2 important (unchecked casts on wrong-typed rows; unguarded JSON.parse), 2 suggestions; waiting on code and tests lenses and lead |

@@ -132,4 +132,4 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | impl-A1.2 | implementer | claude-worker | haiku max | A1.2 | 20:30 | running |
 | rev-B3-code | reviewer |  | opus medium | B3 | 20:00 | running |
 | rev-B3-tests | reviewer |  | opus medium | B3 | 20:00 | running |
-| rev-B3-types | reviewer |  | opus medium | B3 | 20:00 | running |
+| rev-B3-types | reviewer |  | opus medium | B3 | 20:00 | done |
