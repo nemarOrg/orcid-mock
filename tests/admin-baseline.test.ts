@@ -14,7 +14,14 @@ import { MAX_ISSUES, MAX_RECORD_VALUES } from "../src/fixtures/schema";
 import { STARTER_USERS_FILE } from "../src/fixtures/starter";
 import { MAX_REQUEST_BODY_BYTES } from "../src/server";
 import { startTestServer, type TestServer } from "./harness";
-import { clientCredentials } from "./helpers/oauth";
+import {
+  authorizeAs,
+  authorizeUrl,
+  CLIENTS,
+  clientCredentials,
+  exchangeCode,
+  REDIRECT_URI,
+} from "./helpers/oauth";
 
 // Two cases send bodies of several megabytes; each must still answer within five seconds.
 setDefaultTimeout(60_000);
@@ -131,6 +138,36 @@ describe("a valid users file", () => {
     expect(await readWith(String(fresh.json?.access_token))).toBe(200);
   });
 
+  test("ends sessions and authorization codes too", async () => {
+    const sameClients = { clients: STARTER_USERS_FILE.clients, users: UPLOADED.users };
+    expect((await upload(sameClients)).status).toBe(200);
+    const josiah = "0000-0002-1825-0097";
+    const signedIn = await authorizeAs(server, { orcid: josiah, scope: "openid" });
+    const silent = () =>
+      fetch(
+        authorizeUrl(server.baseUrl, {
+          client_id: CLIENTS.public.client_id,
+          response_type: "code",
+          scope: "openid",
+          redirect_uri: REDIRECT_URI,
+          prompt: "none",
+        }),
+        { redirect: "manual", headers: { cookie: signedIn.cookie ?? "" } },
+      );
+    // Before the upload, the session signs in silently.
+    const before = await silent();
+    expect(new URL(before.headers.get("location") ?? "").searchParams.get("code")).not.toBeNull();
+
+    expect((await upload(sameClients)).status).toBe(200);
+    const after = await silent();
+    expect([after.status, after.headers.get("location")]).toEqual([
+      302,
+      `${REDIRECT_URI}#login_required`,
+    ]);
+    const exchanged = await exchangeCode(server, { code: signedIn.code });
+    expect([exchanged.status, exchanged.json?.error]).toEqual([400, "invalid_grant"]);
+  });
+
   test("a later reset returns to the uploaded baseline, not the starter", async () => {
     expect((await upload(UPLOADED)).status).toBe(200);
     expect(
@@ -151,6 +188,12 @@ describe("a valid users file", () => {
 });
 
 describe("an invalid users file changes nothing", () => {
+  // The uploaded baseline, not the starter, so that a refused upload that fell back to the
+  // starter would show.
+  const UPLOADED_COUNTS = { status: "ok", users: 2, clients: 1 };
+  beforeEach(async () => {
+    expect((await upload(UPLOADED)).body).toEqual(UPLOADED_COUNTS);
+  });
   test("a fixture error is 400 invalid_fixture with its issues, and live state stays", async () => {
     expect(
       (
@@ -166,9 +209,9 @@ describe("an invalid users file changes nothing", () => {
     expect(answer.status).toBe(400);
     expect(answer.body.error).toBe("invalid_fixture");
     expect(answer.body.issues).toEqual([{ path: "users[0].orcid", message: expect.any(String) }]);
-    expect(await givenNames()).toEqual(["Alder", "Sennet", "Briar", "Kept"]);
-    // The baseline is still the starter.
-    expect((await server.admin("POST", "/reset")).body).toEqual(STARTER_COUNTS);
+    expect(await givenNames()).toEqual(["Rowan", "Josiah", "Kept"]);
+    // The baseline is still the one uploaded before.
+    expect((await server.admin("POST", "/reset")).body).toEqual(UPLOADED_COUNTS);
   });
 
   test("a body that is not JSON, or not sent as JSON, is 400 invalid_request", async () => {
@@ -190,7 +233,7 @@ describe("an invalid users file changes nothing", () => {
       400,
       "invalid_request",
     ]);
-    expect((await server.admin("GET", "/health")).body).toEqual(STARTER_COUNTS);
+    expect((await server.admin("GET", "/health")).body).toEqual(UPLOADED_COUNTS);
   });
 
   test("a file that is not an object, or has an unknown key, is an invalid fixture", async () => {
@@ -202,7 +245,8 @@ describe("an invalid users file changes nothing", () => {
         "invalid_fixture",
       ]);
     }
-    expect((await server.admin("GET", "/health")).body).toEqual(STARTER_COUNTS);
+    expect((await server.admin("GET", "/health")).body).toEqual(UPLOADED_COUNTS);
+    expect((await server.admin("POST", "/reset")).body).toEqual(UPLOADED_COUNTS);
   });
 
   /** `n` zeros separated by commas: the elements of a JSON array of `n` numbers. */
@@ -217,7 +261,7 @@ describe("an invalid users file changes nothing", () => {
       `Validation stopped after ${MAX_ISSUES} issues`,
     );
     expect(answer.ms).toBeLessThan(FIVE_SECONDS);
-    expect(await server.admin("GET", "/health")).toEqual({ status: 200, body: STARTER_COUNTS });
+    expect(await server.admin("GET", "/health")).toEqual({ status: 200, body: UPLOADED_COUNTS });
   });
 
   test(`one user of more than ${MAX_RECORD_VALUES} values is one issue, quickly`, async () => {
@@ -231,6 +275,6 @@ describe("an invalid users file changes nothing", () => {
       { path: "users[0]", message: expect.stringContaining("5,000") },
     ]);
     expect(answer.ms).toBeLessThan(FIVE_SECONDS);
-    expect(await server.admin("GET", "/health")).toEqual({ status: 200, body: STARTER_COUNTS });
+    expect(await server.admin("GET", "/health")).toEqual({ status: 200, body: UPLOADED_COUNTS });
   });
 });
