@@ -1,24 +1,92 @@
 // Turns a parsed users file into a Snapshot, and a single user (admin API) into a StoredUser.
 // Explicit iDs are reserved first, the rest are minted from a hash of the user's identity so that
 // adding a user never changes anyone else's iD, and every missing put-code comes from one counter.
+// Validation is bounded (ADR 0016): a record over MAX_RECORD_VALUES never reaches Zod, and a
+// validation stops collecting at MAX_ISSUES.
+import type { z } from "zod";
 import { isValidOrcidId, mintOrcidId } from "../orcid-id";
 import type { Snapshot, Store, StoredClient, StoredUser } from "../store/types";
 import {
+  crossRecordIssues,
   crossUserIssues,
   deprecationIssues,
-  type FixtureClient,
+  FixtureClient,
   type FixtureUser,
   FixtureUser as FixtureUserSchema,
+  formatCount,
   formatPath,
   type Issue,
+  MAX_ISSUES,
+  MAX_RECORD_VALUES,
+  type PathSegment,
   PUT_CODE_SECTIONS,
+  type RawIssue,
   UsersFile,
+  type UsersFileData,
+  UsersFileEnvelope,
 } from "./schema";
 
 /** The first put-code assigned when no fixture put-code is higher. */
 export const MIN_PUT_CODE = 1000;
 
-/** A users file that failed validation; the message lists every issue, one per line. */
+/**
+ * The number of JSON values in `value`: every object, array, string, number, boolean, and null,
+ * `value` itself included. It walks without recursion and returns as soon as the count passes
+ * `stopAbove`, so it takes about that many steps on any input, however deep, and ends on a cyclic
+ * object too; a result above `stopAbove` means only "more".
+ */
+export function countJsonValues(value: unknown, stopAbove = MAX_RECORD_VALUES): number {
+  let count = 1;
+  const pending = [value];
+  while (pending.length > 0) {
+    const next = pending.pop();
+    if (next === null || typeof next !== "object") continue;
+    // Each child is counted when its parent is opened, so an array or object that is too large
+    // is refused from its length alone, before any of its children is visited.
+    const children: ReadonlyArray<unknown> = Array.isArray(next) ? next : Object.values(next);
+    count += children.length;
+    if (count > stopAbove) return count;
+    for (const child of children) pending.push(child);
+  }
+  return count;
+}
+
+/**
+ * The one issue for a record over MAX_RECORD_VALUES, at the record's own path, or undefined when
+ * the record is within the limit and may go to Zod.
+ */
+function sizeIssue(record: unknown, kind: "user" | "client", at: PathSegment[]): Issue | undefined {
+  if (countJsonValues(record) <= MAX_RECORD_VALUES) return undefined;
+  return {
+    path: formatPath(at),
+    message: `A ${kind} holds at most ${formatCount(MAX_RECORD_VALUES)} JSON values (objects, arrays, strings, numbers, booleans, and nulls); this one holds more`,
+  };
+}
+
+/**
+ * The list a validation reports: unchanged below MAX_ISSUES; otherwise the first MAX_ISSUES, then
+ * one root issue saying validation stopped. Applying it twice changes nothing.
+ */
+export function boundIssues(issues: Issue[]): Issue[] {
+  if (issues.length < MAX_ISSUES) return issues;
+  return [
+    ...issues.slice(0, MAX_ISSUES),
+    {
+      path: "",
+      message: `Validation stopped after ${formatCount(MAX_ISSUES)} issues; fix these to see any others`,
+    },
+  ];
+}
+
+function toIssue(issue: RawIssue): Issue {
+  return { path: formatPath(issue.path), message: issue.message };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+/** A users file that failed validation; the message lists its issues, one per line. */
 export class FixtureError extends Error {
   override name = "FixtureError";
   constructor(
@@ -127,14 +195,94 @@ export function normalizeClient(client: FixtureClient): StoredClient {
   };
 }
 
+export type ClientResult = { ok: true; client: StoredClient } | { ok: false; issues: Issue[] };
+
+/**
+ * Validates the body of `PUT /__admin/clients/{client_id}` by the users file's client rules, with
+ * the path's client_id filled in, and fills the client's defaults.
+ */
+export function prepareClient(input: unknown, clientId: string): ClientResult {
+  // Counted as sent, before the copy that adds the path's client_id.
+  const tooLarge = sizeIssue(input, "client", []);
+  if (tooLarge) return { ok: false, issues: [tooLarge] };
+  const parsed = FixtureClient.safeParse(
+    isRecord(input) ? { ...input, client_id: clientId } : input,
+  );
+  if (!parsed.success) return { ok: false, issues: boundIssues(zodIssues(parsed.error)) };
+  return { ok: true, client: normalizeClient(parsed.data) };
+}
+
+type FileResult = { ok: true; file: UsersFileData } | { ok: false; issues: Issue[] };
+
+/**
+ * Validates a users file within both limits: the envelope first, then each record in file order
+ * (clients, then users), stopping after the record that brings the issues to MAX_ISSUES; a record
+ * over MAX_RECORD_VALUES gets one issue and never reaches Zod.
+ * Below both limits the answer is exactly what `UsersFile` gives, issues and order included.
+ */
+function validateUsersFile(input: unknown): FileResult {
+  const envelope = UsersFileEnvelope.safeParse(input);
+  const issues: Issue[] = envelope.success ? [] : zodIssues(envelope.error);
+  const top = isRecord(input) ? input : {};
+  let oversized = false;
+
+  const checkRecords = <T>(
+    key: "clients" | "users",
+    kind: "user" | "client",
+    schema: z.ZodType<T>,
+  ): T[] => {
+    const valid: T[] = [];
+    const records = top[key];
+    if (!Array.isArray(records)) return valid;
+    for (let i = 0; i < records.length && issues.length < MAX_ISSUES; i++) {
+      const tooLarge = sizeIssue(records[i], kind, [key, i]);
+      if (tooLarge) {
+        oversized = true;
+        issues.push(tooLarge);
+        continue;
+      }
+      const parsed = schema.safeParse(records[i]);
+      if (parsed.success) {
+        valid.push(parsed.data);
+        continue;
+      }
+      // One record can hold a few issues per value; keep only what the list still has room for.
+      for (const issue of parsed.error.issues) {
+        if (issues.length >= MAX_ISSUES) break;
+        issues.push({ path: formatPath([key, i, ...issue.path]), message: issue.message });
+      }
+    }
+    return valid;
+  };
+  const clients = checkRecords("clients", "client", FixtureClient);
+  const users = checkRecords("users", "user", FixtureUserSchema);
+
+  if (oversized || issues.length >= MAX_ISSUES) return { ok: false, issues: boundIssues(issues) };
+  if (!envelope.success || issues.length > 0) {
+    // Every record is within the value limit and fewer than MAX_ISSUES issues were found, so the
+    // whole file can go through Zod, which reports what it reported before the limits, in the
+    // same order, with the cross-record rules wherever Zod runs them (it skips them after a type
+    // error).
+    const parsed = UsersFile.safeParse(input);
+    return parsed.success
+      ? { ok: true, file: parsed.data }
+      : { ok: false, issues: boundIssues(zodIssues(parsed.error)) };
+  }
+  // Every record is valid: the cross-record rules, exactly as `UsersFile` runs them.
+  const file = { ...envelope.data, clients, users };
+  const cross = crossRecordIssues(file);
+  if (cross.length > 0) return { ok: false, issues: boundIssues(cross.map(toIssue)) };
+  return { ok: true, file };
+}
+
 /**
  * Validates a users file and builds the Snapshot: explicit iDs reserved, the rest minted in file
  * order, put-codes assigned from a counter that starts above the largest fixture put-code.
  */
 export function parseUsersFile(input: unknown, nowMs: number): LoadResult {
-  const parsed = UsersFile.safeParse(input);
-  if (!parsed.success) return { ok: false, issues: zodIssues(parsed.error) };
-  const file = parsed.data;
+  const validated = validateUsersFile(input);
+  if (!validated.ok) return validated;
+  const file = validated.file;
 
   const taken = new Set<string>();
   for (const user of file.users) {
@@ -156,15 +304,7 @@ export function parseUsersFile(input: unknown, nowMs: number): LoadResult {
       deprecated_to: user.deprecated_to,
     })),
   );
-  if (deprecation.length > 0) {
-    return {
-      ok: false,
-      issues: deprecation.map((issue) => ({
-        path: formatPath(issue.path),
-        message: issue.message,
-      })),
-    };
-  }
+  if (deprecation.length > 0) return { ok: false, issues: boundIssues(deprecation.map(toIssue)) };
 
   let highest = MIN_PUT_CODE - 1;
   for (const user of file.users) {
@@ -213,8 +353,12 @@ export async function prepareUser(
       issues: [{ path: "orcid", message: `The path ${pathOrcid} is not a valid ORCID iD` }],
     };
   }
+  const tooLarge = sizeIssue(input, "user", []);
+  if (tooLarge) return { ok: false, kind: "invalid", issues: [tooLarge] };
   const parsed = FixtureUserSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, kind: "invalid", issues: zodIssues(parsed.error) };
+  if (!parsed.success) {
+    return { ok: false, kind: "invalid", issues: boundIssues(zodIssues(parsed.error)) };
+  }
   const user = parsed.data;
   if (pathOrcid !== undefined && user.orcid && user.orcid !== pathOrcid) {
     return {
@@ -235,13 +379,14 @@ export async function prepareUser(
     return { ok: false, kind: "conflict" };
   }
 
-  // The same rules as the file, with the new user placed after every other user in the store.
+  // The same rules as the file, with the new user placed after every other user in the store,
+  // reporting only the new user's issues.
   const others = existing.filter((other) => other.orcid !== pathOrcid);
   const candidate = { ...user, orcid: pathOrcid ?? user.orcid };
-  const issues = crossUserIssues([...others, candidate])
-    .filter((issue) => issue.path[1] === others.length && issue.path[2] !== "orcid")
+  const issues = crossUserIssues([...others, candidate], { from: others.length })
+    .filter((issue) => issue.path[2] !== "orcid")
     .map((issue) => ({ path: formatPath(issue.path.slice(2)), message: issue.message }));
-  if (issues.length > 0) return { ok: false, kind: "invalid", issues };
+  if (issues.length > 0) return { ok: false, kind: "invalid", issues: boundIssues(issues) };
 
   let orcid = pathOrcid ?? user.orcid ?? "";
   if (orcid === "") {
@@ -252,10 +397,10 @@ export async function prepareUser(
   }
 
   // The deprecation rules on the resolved iD (the path's, the body's, or a minted one), against
-  // every other user the store holds.
-  const deprecation = deprecationIssues([...others, { orcid, deprecated_to: user.deprecated_to }])
-    .filter((issue) => issue.path[1] === others.length)
-    .map((issue) => ({ path: formatPath(issue.path.slice(2)), message: issue.message }));
+  // every other user the store holds; at most one issue, the new user's.
+  const deprecation = deprecationIssues([...others, { orcid, deprecated_to: user.deprecated_to }], {
+    from: others.length,
+  }).map((issue) => ({ path: formatPath(issue.path.slice(2)), message: issue.message }));
   if (deprecation.length > 0) return { ok: false, kind: "invalid", issues: deprecation };
 
   // Draw one put-code per missing one, skipping any already used by an explicit put-code.
