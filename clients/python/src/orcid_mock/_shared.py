@@ -1,4 +1,4 @@
-"""What every helper agrees on: which image to run and when to use a running instance instead."""
+"""What every helper agrees on: which image to run, when to use a running instance, the token."""
 
 from __future__ import annotations
 
@@ -53,3 +53,17 @@ def resolve_image(option: str | None = None) -> str:
 def url_from_env() -> str | None:
     """The address of a running instance from ``ORCID_MOCK_URL`` (the GitHub Action sets it)."""
     return os.environ.get("ORCID_MOCK_URL") or None
+
+
+ADMIN_TOKEN_VARIABLE = "ORCID_MOCK_ADMIN_TOKEN"  # noqa: S105 (a variable name, not a token)
+"""The variable a helper reads the admin token from when no option names one."""
+
+
+def resolve_admin_token(option: str | None = None) -> str | None:
+    """An explicit, non-empty token wins over ``ORCID_MOCK_ADMIN_TOKEN``; an empty one is none.
+
+    ``None`` means the admin calls carry no token, which a mock started without one expects.
+    """
+    if option:
+        return option
+    return os.environ.get(ADMIN_TOKEN_VARIABLE) or None
