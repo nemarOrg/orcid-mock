@@ -25,9 +25,11 @@ Opening the store reads `schema_version` (absent means 0) and applies every migr
 Code that finds a version newer than it knows refuses to open the store with a clear error instead of guessing.
 Records are read tolerantly: unknown fields are ignored and missing optional fields take their defaults, so a release that adds a field needs no migration.
 
-**Every check-then-write is one synchronous transaction.**
-`consumeCode`, `rotateRefresh`, `putSigningKeyIfAbsent`, `insertUser`, `deleteUser`, `setBaseline`, and `reset` each run their reads and writes inside one `ctx.storage.transactionSync`, which rolls back if its callback throws.
-The callback must be synchronous, so these methods never `await` inside it, and every cursor is read to its end (`toArray()`) before the next `await`, as Cloudflare advises.
+**No method awaits between its reads and its writes.**
+Every method that runs more than one statement, or reads before it writes, runs them inside one `ctx.storage.transactionSync`, which rolls back if its callback throws.
+That covers the check-then-write methods of ADR 0002 (`consumeCode`, `rotateRefresh`, `putSigningKeyIfAbsent`), the methods that answer `created`, `replaced`, or `conflict` (`insertUser`, `upsertUser`, `upsertClient`),
+the counters (`nextPutCode`, `nextMintSeq`), `advanceClock`, `revoke`, `deleteUser`, `setBaseline`, and `reset`; a later method that reads and writes joins the list by the same rule.
+The callback must be synchronous, so nothing inside it awaits, and every cursor is read to its end (`toArray()`) before the next `await`, as Cloudflare advises.
 
 **The class name `OrcidMockTenant` is frozen.**
 A namespace's objects and their storage belong to its class name, so renaming the class needs an explicit migration in the Wrangler configuration.
