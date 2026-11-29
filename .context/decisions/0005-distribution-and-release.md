@@ -1,6 +1,6 @@
 # Architecture Decision Record (ADR) 0005: Distribution and release
 
-**Status:** accepted; amended by [ADR 0008](0008-client-helpers.md), which added the Python Package Index (PyPI) as a channel, published through trusted publishing from a `pypi` environment, and made one version number cover five artifacts
+**Status:** accepted; amended by [ADR 0008](0008-client-helpers.md), which added the Python Package Index (PyPI) as a channel, published through trusted publishing from a `pypi` environment, and made one version number cover five artifacts; amended by [ADR 0011](0011-cloudflare-durable-objects-hosting.md), which turns the Worker entry from a smoke test with a memory store per isolate into the self-hosted mode (path 3), backed by one Durable Object
 **Date:** 2026-10-01
 **Owner:** Seyed Yahya Shirazi
 
