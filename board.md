@@ -47,7 +47,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 
 | Item | Limit | Used | Resets | Notes |
 |---|---|---|---|---|
-| Agents today | 30 | 10 | daily | proposed for owner approval (template 40); about 4 steps x 6 agents + a lead call, seam, or advisor; below the agent-fanout hard cap of 40 |
+| Agents today | 30 | 12 | daily | proposed for owner approval (template 40); about 4 steps x 6 agents + a lead call, seam, or advisor; below the agent-fanout hard cap of 40 |
 | Agents this wave | 15 | 0 | wave | template default; no named waves in this plan (D13); applies only if a checkpoint names one |
 | Advisor consults | 10 | 0 | never | whole plan; lead tier, or Fable on the plan's frontier triggers (section 0.6); each also spends Agents today |
 
@@ -61,7 +61,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | ID | Title | Wave | Tier | Needs | Slot | State | Depends | PR | Review | Started | Timebox | Next |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | P0 | [Pack PR: review, owner merges](../orcid-mock-plan/.context/plans/production/cards/P0.md) | - | reviewer | network | claude-worker | done | - | 69 | r1 code+comments 7 fixed; r2 clean | 2026-11-28T14:44-08:00 | 2h | merged 2026-11-28 (regular merge) |
-| A1.1 | [Security bumps and admin-guard tests](../orcid-mock-plan/.context/plans/production/cards/A1.1.md) | - | worker-hard | network | claude-worker | active | P0 | 95 | - | 2026-11-28T15:47-08:00 | 1d | finish per revised card (D16), PR #95 |
+| A1.1 | [Security bumps and admin-guard tests](../orcid-mock-plan/.context/plans/production/cards/A1.1.md) | - | worker-hard | network | claude-worker | review | P0 | 95 | - | 2026-11-28T15:47-08:00 | 1d | r1 panel code+tests |
 | A1.2 | [Bun five pins and Actions pins](../orcid-mock-plan/.context/plans/production/cards/A1.2.md) | - | worker-light | network | - | todo | A1.1 | - | - | - | 4h | issue #72 |
 | A4.1 | [Trusted publishing for npm (ADR 0010)](../orcid-mock-plan/.context/plans/production/cards/A4.1.md) | - | worker-hard | network | - | todo | A1.2 | - | - | - | 1d | issue #73 |
 | A1.3 | [Tool bumps](../orcid-mock-plan/.context/plans/production/cards/A1.3.md) | - | worker | network | - | todo | A1.2 | - | - | - | 1d | issue #74 |
@@ -112,6 +112,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 
 | ID | Time | Proposal | Why | State |
 |---|---|---|---|---|
+| P1 | 2026-11-28T19:13-08:00 | lead: tell workers to keep scratch files in a scratchpad subdirectory named after their card (shared scratchpad collided between A1.1 and B1) | A1.1 worker patch note 2026-11-28 | open |
 
 ## Agents
 
@@ -119,9 +120,11 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 |---|---|---|---|---|---|---|
 | rev-P0 | reviewer | claude-worker | opus medium | P0 | 14:46 | done |
 | rev-P0-r2 | reviewer |  | opus medium | P0 | 15:10 | done |
-| impl-A1.1 | implementer | claude-worker | opus xhigh | A1.1 | 15:50 | running |
+| impl-A1.1 | implementer | claude-worker | opus xhigh | A1.1 | 15:50 | waiting |
 | impl-B1 | implementer | claude-opus | opus xhigh | B1 | 15:50 | done |
 | rev-B1 | reviewer |  | opus medium | B1 | 16:25 | done |
 | rev-B1-r2 | reviewer |  | opus medium | B1 | 16:45 | done |
 | impl-B3 | implementer | claude-worker | opus xhigh | B3 | 19:15 | running |
 | impl-A1.4 | implementer | claude-worker | opus xhigh | A1.4 | 19:15 | running |
+| rev-A1.1-code | reviewer |  | opus medium | A1.1 | 19:25 | running |
+| rev-A1.1-tests | reviewer |  | opus medium | A1.1 | 19:25 | running |
