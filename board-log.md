@@ -87,3 +87,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-29T00:10-08:00 | B2.1 r1 security lens: no bypass; 2 important (Worker entry ungated until B4; empty --admin-token-file silently leaves admin open), 4 suggestions; forwarded to lead |
 | 2026-11-29T00:12-08:00 | A4.1 worker stopped before r1 fixes (needs new script and test outside Scope); added to the running lead call |
 | 2026-11-29T00:19-08:00 | lead b2-1-scope merged (bc8c851); fix rounds sent to B2.1 and A4.1 |
+| 2026-11-29T00:33-08:00 | A4.1 r1 fixes pushed (c999b89, dry run green, npm-tags 32 tests); r2 delta to the security reviewer. B2.1 r1 fixes pushed (8982ed0, 998 tests, 26 revert checks); r2 delta to code and security reviewers |
