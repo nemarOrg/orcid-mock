@@ -170,6 +170,8 @@ Dependabot PRs that open during the loop wait for the weekly checkpoint, where t
 npm targets about January 2027 to stop direct publishing with tokens that bypass two-factor authentication (2FA), leaving trusted publishing (OpenID Connect (OIDC)) and staged publishing with a human approval (GitHub changelogs of 2026-07-08 and 2026-09-18, read 2026-11-28).
 `bun publish` has no OIDC and no staged publishing, so every automated route needs the npm command line;
 ADR 0010 records that single, scoped exception to the Bun-only rule: `npm publish` of tarballs that `bun pm pack` built in jobs without credentials, with automatic provenance; the `npm` job needs npm 11.21.0 or later so it may also move the `next` dist-tag (npm's documentation, read 2026-11-28).
+No Node release at least seven days old bundles that npm yet (Node 24.22.3 bundles 11.19.1, `nodejs.org/dist/index.json`, read 2026-11-28), so the job installs npm itself at an exact version, 11.21.3, with the same seven-day rule as every other pin (the lead's ruling of 2026-11-28 when A4.1 stopped; the owner's moving `next` by hand after each stable release, and waiting for a Node release that bundles it, are the rejected alternatives that ADR 0010 records).
+The workflow re-sets `next` right after each trusted publish of a prerelease, so the dist-tag permission is proven at rc.2 rather than first used at `1.0.0` (risk R22).
 The owner approved the exception on 2026-11-28 (question Q3).
 Precedent in the same organization: nemarOrg/nemar-cli already publishes its `nemar-cli` package with the npm command line through trusted publishing (`.github/workflows/npm-publish.yml`: `npm publish` with `id-token: write` in an `npm` environment; its published versions carry provenance attestations, checked 2026-11-28).
 
@@ -218,7 +220,7 @@ the wrapper compares SHA-256 digests in constant time, so a hosted tenant can st
 both Worker entries refuse to serve without a token of at least 32 characters;
 the helpers and the conformance round trip send `ORCID_MOCK_ADMIN_TOKEN` when it is set;
 `PUT /__admin/baseline` replaces the baseline users file and resets to it, since a Worker has no `USERS_FILE`;
-and the portable layer enforces a request-body cap of 8 MiB (the Bun server's own cap) as a code option of `createMockApp`, not a user setting, which the hosted mode lowers.
+and the portable layer enforces a request-body cap of 8 MiB (the Bun server's own cap) as a code option of `createMockApp`, not a user setting, which the Worker entries lower: to 2 MiB on path 3 (B4, recorded in ADR 0014), because A1.4 measured about 94 MB of memory to parse an 8 MiB users file and a Worker isolate has 128 MB, and the hosted mode to ADR 0015's value, at most that (the lead added this on 2026-11-28).
 Public exports change only additively.
 ADR 0014 amends ADRs 0008 and 0009.
 
@@ -339,7 +341,7 @@ Gate: `curl -s https://registry.npmjs.org/@nemarorg%2forcid-mock/1.0.0-rc.2 | jq
 **A5.1 README: which way to run it, versioning; supported versions** · host `claude` · tier worker · depends A3.2 · [card](cards/A5.1.md)
 Goal: the README opens with a table of the four paths, has a "Versioning" section naming the public surface, every install command works against rc.1, and `SECURITY.md` says which versions get fixes.
 Gate: `grep -c '^## Which way to run it' README.md` and `grep -c '^## Versioning' README.md` each print `1`; each command the card lists prints what it says, quoted in the report.
-Owns: `README.md` (except Contributing), `SECURITY.md` (one supported-versions line).
+Owns: `README.md` (except Contributing), `SECURITY.md` (one supported-versions line), the Bun version in the header comment of `clients/node/src/client.ts`.
 
 **A5.2 Seam review of Track A before `1.0.0`** · host `claude` · tier reviewer · depends A4.3, A5.1, A2.2, A1.3 · [card](cards/A5.2.md)
 Goal: a `project:pr-review-toolkit` seam review of everything merged to `main` since `15ea4b4` finds every Track A goal met.
@@ -382,7 +384,7 @@ Owns: `clients/node/**`, `clients/python/**`, `conformance/round-trip.test.ts`, 
 **B4 Self-hosted Worker entry with a Durable Object** · host `claude` · tier worker-hard · depends B2.2, B3, A5.1 · [card](cards/B4.md)
 Goal: `wrangler deploy` from the repository gives a durable, admin-gated, single-tenant mock, proven in workerd, documented with an "Upgrading to 1.1.0" note, with a persisted-storage fixture for later releases.
 Gate: `SERVER_GATES`; `bun test tests/worker.test.ts tests/worker-persistence.test.ts` passes; `bun x wrangler deploy --dry-run --outdir dist/worker` succeeds.
-Owns: `src/worker.ts`, `src/bootstrap.ts` (only to accept a caller-built store), `wrangler.toml`, `tests/worker.test.ts`, `tests/worker-persistence.test.ts` (new), `tests/fixtures/do-storage-v1/` (new), the Worker section, path 3's row, and the Versioning section's upgrade note in `README.md`, a self-hosted section of `SECURITY.md`, and the stored-value bounds: the two length checks in `src/oauth/authorize.ts`, `tests/oauth-stored-bounds.test.ts` (new), the long-nonce case of `tests/oidc.test.ts`, a paragraph of ADR 0012, and the status line of ADR 0004.
+Owns: `src/worker.ts`, `src/bootstrap.ts` (only to accept a caller-built store), `wrangler.toml`, `tests/worker.test.ts`, `tests/worker-persistence.test.ts` (new), `tests/fixtures/do-storage-v1/` (new), the Worker section, path 3's row, and the Versioning section's upgrade note in `README.md`, a self-hosted section of `SECURITY.md`, and the stored-value bounds: the two length checks in `src/oauth/authorize.ts`, `tests/oauth-stored-bounds.test.ts` (new), the long-nonce case of `tests/oidc.test.ts`, a paragraph of ADR 0012, and the status line of ADR 0004; one sentence of ADR 0014 (the Worker's 2 MiB body cap); `.memory/miniflare5-dispatchfetch-under-bun.md` and its index row.
 
 **B5 Owner: deploy the epic branch to a scratch Cloudflare account** · host `owner` · depends B4 · [card](cards/B5.md)
 Goal: path 3's definition of done (section 1) holds on a real Cloudflare account, deployed with the current Wrangler 4 rather than the test harness's pin, and the Worker's CPU time per request is measured for decision D7's revisit trigger.
