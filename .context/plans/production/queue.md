@@ -36,9 +36,10 @@ Every pair of steps that could touch the same files, with the rule.
 | A3.1, A4.2, A5.3, B7, C8 | the three `version` fields and `clients/python/uv.lock` | serial by Depends; each is one commit |
 | A4.1, A5.1 | `README.md` (A4.1 the Contributing sentence, A5.1 the top sections and Versioning) | serial in practice (A5.1 after A3.2, which is after A4.1); if both are open, the second to merge takes `main` in and reruns its gate |
 | A2.3, A5.1 | `README.md` ("where ORCID is undocumented or unobserved" tables, if A2.3 changes them) | the second to merge takes `main` in and reruns its gate |
+| A2.3, B4 | `src/oauth/authorize.ts`, `tests/oidc.test.ts`, ADR 0004 (if A2.3's failing surface is the authorization endpoint; B4 adds the stored-value bounds) | different branches; the epic sync brings A2.3 into the epic branch, and B4 takes the epic branch in and reruns its gates; a conflict gets a lead-written sync card |
 | A5.1, B4 | `README.md` ("Which way to run it" path 3 row, Versioning), `SECURITY.md` | B4 after A5.1 (Depends), with the epic sync in between |
 | Track A, Epic B | `package.json`, lockfiles, `.github/workflows/`, `README.md`, `SECURITY.md` | different branches; the epic sync after every merge into `main` (runbook section 3); a conflict gets a lead-written sync card |
-| B1, B2.1 to B4 | `.context/decisions/` | B2.1 and B3 after B1 (Depends); later steps cite the Architecture Decision Records, never edit them |
+| B1, B2.1 to B4 | `.context/decisions/` | B2.1 and B3 after B1 (Depends); later steps cite the Architecture Decision Records, never edit them, except the edits a card's Scope names (B3: the tolerant-read sentence of ADR 0012; B4, after B3: a paragraph of ADR 0012 and the status line of ADR 0004) |
 | B2.1, B3 | none expected: B2.1 owns the admin routes, the admin gate, configuration, session, and its tests; B3 owns `src/store/durable-object.ts` and its tests | may run together; a card that needs the other's files stops (both cards say so) |
 | B2.1, B2.2 | `README.md` (admin section and helpers section) | B2.2 after B2.1 (Depends) |
 | B2.2, B4 | `README.md`, `SECURITY.md` | B4 after B2.2 (Depends) |
