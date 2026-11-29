@@ -36,3 +36,5 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-28T16:05-08:00 | B1 reported PR #96 (ADRs 0011-0014), verified; r1 reviewer dispatched; patch notes saved for the lead |
 | 2026-11-28T16:08-08:00 | B1 r1: 3 important + 4 suggestions (ADR wording); fix round to impl-B1 |
 | 2026-11-28T16:17-08:00 | B1 r1 fixes pushed (c0ffc95, checks green); r2 delta review dispatched |
+| 2026-11-28T16:18-08:00 | B1 merged into feature/issue-85-epic-worker (c044996, squash) |
+| 2026-11-28T16:18-08:00 | paused: usage limit reached; B2.1 and B3 ready but not dispatched; lead a1-1-bounds may still be running in /Users/yahya/Documents/git/nemar/orcid-mock-lead (merge its branch on resume) |
