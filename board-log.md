@@ -61,3 +61,5 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-28T19:46-08:00 | lead b3-limits merged (270f211); B3 fix round with lead decisions sent; lead a4-1-npm called |
 | 2026-11-28T19:48-08:00 | A1.3 reported PR #101 (7 tool bumps), verified (scope, 16 checks green); r1 reviewer dispatched; Biome markdown-formatter question queued for the lead |
 | 2026-11-28T19:50-08:00 | A1.3 r1: 1 moderate (Playwright 1.65.1 eligible); fix round sent |
+| 2026-11-28T19:56-08:00 | A1.3 merged (c989f9f); 14 superseded Dependabot PRs closed; #50 and #56 to the lead; open alerts 0 (A1.1 check met) |
+| 2026-11-28T19:56-08:00 | epic sync 1e0ab81 green (848 pass, Biome 2.6.8), pushed |
