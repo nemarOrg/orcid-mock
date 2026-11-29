@@ -12,7 +12,7 @@ import httpx
 import pytest
 from docker.errors import NotFound
 
-from orcid_mock import OrcidMockContainer, OrcidMockStartError
+from orcid_mock import OrcidMockClient, OrcidMockContainer, OrcidMockError, OrcidMockStartError
 from orcid_mock._shared import resolve_image
 
 
@@ -49,6 +49,43 @@ def test_the_mock_believes_it_is_at_the_published_address(container: OrcidMockCo
     )
     assert page.status_code == 200
     assert f'action="{container.base_url}/oauth/authorize"' in page.text
+
+
+def test_an_admin_token_is_required_by_the_container_and_sent_by_its_client(
+    admin_token: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("ORCID_MOCK_ADMIN_TOKEN", raising=False)
+    with OrcidMockContainer(admin_token=admin_token) as guarded:
+        assert guarded.client.reset() == {"status": "ok", "users": 3, "clients": 2}
+        alder = guarded.client.users()[0]
+        assert guarded.client.sign_in(alder["orcid"])["orcid"] == alder["orcid"]
+        with OrcidMockClient(guarded.base_url) as bare, pytest.raises(OrcidMockError) as refused:
+            bare.users()
+        assert refused.value.status == 401
+        assert "ORCID_MOCK_ADMIN_TOKEN" in str(refused.value)
+
+
+def test_the_container_takes_the_admin_token_from_the_environment(
+    admin_token: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("ORCID_MOCK_ADMIN_TOKEN", admin_token)
+    # An empty token counts as not given, here as everywhere, so the variable still applies.
+    with OrcidMockContainer().with_admin_token("") as guarded:
+        assert len(guarded.client.users()) == 3
+        monkeypatch.delenv("ORCID_MOCK_ADMIN_TOKEN")
+        with OrcidMockClient(guarded.base_url) as bare, pytest.raises(OrcidMockError) as refused:
+            bare.users()
+        assert refused.value.status == 401
+
+
+def test_a_container_token_with_whitespace_is_refused_without_the_token(
+    admin_token: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("ORCID_MOCK_ADMIN_TOKEN", raising=False)
+    with pytest.raises(OrcidMockStartError) as refused:
+        OrcidMockContainer(admin_token=f"{admin_token}\n")
+    assert "ORCID_MOCK_ADMIN_TOKEN" in str(refused.value)
+    assert admin_token not in str(refused.value)
 
 
 def test_the_base_url_is_unavailable_before_start() -> None:

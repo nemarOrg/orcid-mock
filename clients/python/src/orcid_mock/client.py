@@ -7,10 +7,14 @@ from urllib.parse import parse_qs, quote, urlsplit
 
 import httpx
 
+from ._shared import ADMIN_TOKEN_VARIABLE, admin_token_problem, resolve_admin_token
+
 STARTER_CLIENT_ID = "APP-ORCIDMOCK000001"
 """The starter users file's public client, which ``sign_in`` uses unless told otherwise."""
 STARTER_CLIENT_SECRET = "orcid-mock-secret"  # noqa: S105 (the starter fixture's published secret)
 STARTER_REDIRECT_URI = "http://localhost:3000/callback"
+
+_ADMIN_PREFIX = "/__admin"
 
 User = dict[str, Any]
 """A user in the users-file form (``fixtures/users.schema.json``); the server validates it."""
@@ -56,10 +60,21 @@ class OrcidMockClient:
 
     ``base_url`` is the address the test reaches it at, and for a container the same as its
     ``PUBLIC_BASE_URL``. Every non-2xx answer raises ``OrcidMockError`` with its status and body.
+
+    ``admin_token`` is the admin API's bearer token, for a mock started with ``ADMIN_TOKEN`` or
+    ``--admin-token-file``; the default is ``ORCID_MOCK_ADMIN_TOKEN``, and with neither no
+    ``Authorization`` header is sent. Only the admin calls carry it. An empty string counts as
+    not given, and a token that is not all visible ASCII raises ``OrcidMockError``.
     """
 
-    def __init__(self, base_url: str, *, timeout: float = 30.0) -> None:
+    def __init__(
+        self, base_url: str, *, timeout: float = 30.0, admin_token: str | None = None
+    ) -> None:
         self.base_url = base_url.rstrip("/")
+        self._admin_token = resolve_admin_token(admin_token)
+        problem = admin_token_problem(self._admin_token)
+        if problem is not None:
+            raise OrcidMockError(problem)
         # trust_env=False: a proxy named by HTTP_PROXY or ALL_PROXY must not capture the traffic to
         # a mock on localhost, and a netrc entry or SSL_CERT_FILE has no business here either.
         self._http = httpx.Client(base_url=self.base_url, timeout=timeout, trust_env=False)
@@ -173,7 +188,25 @@ class OrcidMockClient:
         return token.json()
 
     def _request(self, method: str, path: str, body: object = None) -> httpx.Response:
-        response = self._http.request(method, path, json=body)
+        admin = _is_admin_path(path)
+        headers = {}
+        if admin and self._admin_token is not None:
+            headers["authorization"] = f"Bearer {self._admin_token}"
+        response = self._http.request(method, path, json=body, headers=headers)
+        if admin and response.status_code == httpx.codes.UNAUTHORIZED:
+            # The server's body is {"error":"unauthorized"}; the token itself is never repeated.
+            if self._admin_token is None:
+                hint = (
+                    f"the mock requires an admin token: set {ADMIN_TOKEN_VARIABLE} "
+                    "(or the admin_token option) to the token it was started with"
+                )
+            else:
+                hint = (
+                    f"the mock refused the admin token: check that {ADMIN_TOKEN_VARIABLE} "
+                    "(or the admin_token option) is the token it was started with"
+                )
+            message = f"{method} {path} answered 401: {hint}"
+            raise OrcidMockError(message, response.status_code, response.text)
         if response.is_error:
             message = f"{method} {path} answered {response.status_code}: {response.text}"
             raise OrcidMockError(message, response.status_code, response.text)
@@ -181,3 +214,8 @@ class OrcidMockClient:
 
     def _json(self, method: str, path: str, body: object = None) -> Any:  # noqa: ANN401
         return self._request(method, path, body).json()
+
+
+def _is_admin_path(path: str) -> bool:
+    """``/__admin`` itself or a path under it, which is what the server guards with the token."""
+    return path == _ADMIN_PREFIX or path.startswith(f"{_ADMIN_PREFIX}/")

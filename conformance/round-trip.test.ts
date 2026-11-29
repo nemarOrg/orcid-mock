@@ -28,13 +28,18 @@ async function step<T>(label: string, run: () => Promise<T>): Promise<T> {
   }
 }
 
-/** A JSON call to the admin API. */
+/**
+ * A JSON call to the admin API, with `ORCID_MOCK_ADMIN_TOKEN` as its bearer token when that is set
+ * (a mock started with `ADMIN_TOKEN` refuses an admin call without it).
+ */
 function admin(method: string, path: string, body?: unknown) {
+  const headers: Record<string, string> = {};
+  if (target.adminToken !== undefined) headers.authorization = `Bearer ${target.adminToken}`;
+  if (body !== undefined) headers["content-type"] = "application/json";
   return client.request(`${target.apiBase}/__admin${path}`, {
     method,
-    ...(body === undefined
-      ? {}
-      : { headers: { "content-type": "application/json" }, body: JSON.stringify(body) }),
+    headers,
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
 }
 

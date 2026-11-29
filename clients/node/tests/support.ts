@@ -16,10 +16,10 @@ export interface RepoServer {
 /**
  * Runs `bun run src/main.ts serve --port 0` from the repository and resolves with the URL it
  * reports on its readiness line (its public base URL, which `publicBaseUrl` sets). The child gets
- * no inherited ORCID-mock settings.
+ * no inherited ORCID-mock settings; `adminToken` starts it with `ADMIN_TOKEN`.
  */
 export async function startRepoServer(
-  opts: { publicBaseUrl?: string; port?: number } = {},
+  opts: { publicBaseUrl?: string; port?: number; adminToken?: string } = {},
 ): Promise<RepoServer> {
   const child = Bun.spawn(
     [
@@ -33,7 +33,11 @@ export async function startRepoServer(
     ],
     {
       cwd: REPO_ROOT,
-      env: { PATH: process.env.PATH ?? "", HOME: process.env.HOME ?? "" },
+      env: {
+        PATH: process.env.PATH ?? "",
+        HOME: process.env.HOME ?? "",
+        ...(opts.adminToken === undefined ? {} : { ADMIN_TOKEN: opts.adminToken }),
+      },
       stdout: "pipe",
       stderr: "ignore",
       stdin: "ignore",
@@ -85,4 +89,10 @@ export async function withEnv<T>(
     if (before === undefined) delete process.env[name];
     else process.env[name] = before;
   }
+}
+
+/** A token the server accepts: 64 hexadecimal characters, as `openssl rand -hex 32` prints. */
+export function newAdminToken(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }

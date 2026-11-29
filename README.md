@@ -295,6 +295,14 @@ They are separate packages in this repository, [`clients/node`](clients/node) (`
   Handing them a users file is an error then, because a running instance's users cannot be set from outside: load them where it starts.
   The container classes themselves (`OrcidMockContainer`) always start a container.
   The mock's admin API refuses a `Host` that is neither a loopback name nor the host of its own `PUBLIC_BASE_URL` (`403 forbidden_host`), so the address in `ORCID_MOCK_URL` must be one of those, and a mock reached by another name needs `PUBLIC_BASE_URL` set to it ([The admin API](#the-admin-api)).
+- **`ORCID_MOCK_ADMIN_TOKEN`.**
+  A mock started with an admin token (`ADMIN_TOKEN` or `--admin-token-file`) refuses every admin call but `GET /__admin/health` without it.
+  The clients, the container classes, `startOrConnect`, and the fixtures take the token from an explicit option (`adminToken` in Node, `admin_token` in Python) or else from this variable (the pytest fixtures read only the variable, so a token never lands on a command line), and send it as `Authorization: Bearer <token>` on the admin calls only, never to the OAuth or record endpoints.
+  A container a helper starts with a token set gets it as `ADMIN_TOKEN`.
+  A refusal (`401`) raises the helper's `OrcidMockError` with a message that names `ORCID_MOCK_ADMIN_TOKEN` and never the token.
+  An empty value counts as not given everywhere, so the variable still applies; with neither the option nor the variable set, the helpers send no token, as before.
+  A token with a character the mock never accepts (a space, a trailing newline) is refused before any request, with the same kind of message.
+  With `ORCID_MOCK_URL` set, `startOrConnect` and the pytest fixtures make one admin call after the health check, so a missing or wrong token fails at setup.
 - **`ORCID_MOCK_IMAGE`.**
   Otherwise a helper starts a container from this image, and the default is `ghcr.io/nemarorg/orcid-mock:<the helper's version>`.
   An explicit option (a constructor argument, `withImage`, `--orcid-mock-image`) wins over the variable, which wins over the default.
@@ -735,6 +743,7 @@ The target comes from the environment, and a missing or malformed variable stops
 | `CONFORMANCE_ANONYMOUS_ONLY` | `1` runs only the cases that need no registered client (groups `A` and `E`) and skips `T` and `B` with a message in the output. |
 | `CONFORMANCE_REQUIRE_ITEMS` | `1` fails a run whose works, employments, or email container is empty, so a record with nothing in it cannot pass as full coverage. |
 | `CONFORMANCE_DELAY_MS` | The least time between two requests; the default is 400 for the sandbox and 0 for the mock. |
+| `ORCID_MOCK_ADMIN_TOKEN` | The admin token of a mock started with `ADMIN_TOKEN` or `--admin-token-file`; the round trip sends it as `Authorization: Bearer <token>` on its admin calls. Unset for a mock without a token and for the sandbox. |
 
 Every read prints how many items it checked, for example `A4 works: 3 groups, 4 summaries checked`, so the output shows what a pass covered.
 The client retries a request once after a 429, 502, 503, or 504, waiting for `Retry-After` (at most 30 seconds), and says so when it does.

@@ -15,9 +15,11 @@
 //                                 record with nothing in it cannot pass as full coverage
 //   CONFORMANCE_DELAY_MS          the least time between two requests, in milliseconds (the
 //                                 defaults are 400 for the sandbox and 0 for the mock)
+//   ORCID_MOCK_ADMIN_TOKEN        the admin token of a mock started with ADMIN_TOKEN or
+//                                 --admin-token-file, sent by the round trip's admin calls
 //
 // A missing or malformed variable stops the run with one message that names it; no message here
-// ever contains a variable's value, because two of them are credentials.
+// ever contains a variable's value, because three of them are credentials.
 
 export type TargetName = "mock" | "sandbox";
 
@@ -38,6 +40,8 @@ export interface Target {
   requireItems: boolean;
   /** The least time between two requests, so a run stays far below ORCID's anonymous limits. */
   requestDelayMs: number;
+  /** The mock's admin token, or undefined when the mock requires none (or the target is ORCID). */
+  adminToken: string | undefined;
 }
 
 /**
@@ -127,5 +131,6 @@ export function loadTarget(env: Env = process.env): Target {
     anonymousOnly,
     requireItems: flag(env, "CONFORMANCE_REQUIRE_ITEMS"),
     requestDelayMs: delayMs(env.CONFORMANCE_DELAY_MS, name === "sandbox" ? SANDBOX_DELAY_MS : 0),
+    adminToken: read("ORCID_MOCK_ADMIN_TOKEN") || undefined,
   };
 }

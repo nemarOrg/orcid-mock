@@ -3,7 +3,7 @@
 The mock never derives its own address from the request (its ``PUBLIC_BASE_URL`` fixes the issuer
 and every URL it emits), so the host port is chosen before the container starts and the base URL
 handed to it. The port is bound explicitly, on the loopback interface only: the admin API has no
-authentication.
+authentication unless an admin token is set (``admin_token`` or ``ORCID_MOCK_ADMIN_TOKEN``).
 """
 
 from __future__ import annotations
@@ -21,7 +21,13 @@ from docker.errors import NotFound
 from testcontainers.core.container import DockerContainer
 from testcontainers.core.wait_strategies import LogMessageWaitStrategy
 
-from ._shared import CONTAINER_PORT, CONTAINER_USERS_PATH, resolve_image
+from ._shared import (
+    CONTAINER_PORT,
+    CONTAINER_USERS_PATH,
+    admin_token_problem,
+    resolve_admin_token,
+    resolve_image,
+)
 from .client import OrcidMockClient
 
 UsersInput = str | PathLike[str] | Mapping[str, Any]
@@ -62,17 +68,48 @@ class OrcidMockContainer(DockerContainer):
     The image is the ``image`` argument, else ``ORCID_MOCK_IMAGE``, else the image that matches
     this package's version. The Docker daemon must be on the machine that runs the tests, since the
     base URL is ``http://localhost:<port>``.
+
+    When ``admin_token`` (or ``with_admin_token``) names a token, or else ``ORCID_MOCK_ADMIN_TOKEN``
+    does, the container starts with it as ``ADMIN_TOKEN`` and ``client`` sends it on every admin
+    call.
     """
 
-    def __init__(self, image: str | None = None, *, users: UsersInput | None = None) -> None:
+    def __init__(
+        self,
+        image: str | None = None,
+        *,
+        users: UsersInput | None = None,
+        admin_token: str | None = None,
+    ) -> None:
         super().__init__(resolve_image(image))
         # Every interface inside the container; the host side of the port is bound to loopback.
         self.with_env("HOST", "0.0.0.0")  # noqa: S104
         self.waiting_for(LogMessageWaitStrategy(_READY).with_startup_timeout(60))
         self._base_url: str | None = None
         self._client: OrcidMockClient | None = None
+        self._admin_token: str | None = None
+        self.with_admin_token(admin_token or "")
         if users is not None:
             self.with_users(users)
+
+    def with_admin_token(self, token: str) -> Self:
+        """Require this admin token, and give it to ``client``.
+
+        The container gets it as ``ADMIN_TOKEN``, which the server requires to be at least 32
+        visible characters (``openssl rand -hex 32`` prints one). It replaces whatever
+        ``ORCID_MOCK_ADMIN_TOKEN`` or the constructor said; an empty string counts as not given,
+        so the variable applies, as it does for every other entry point.
+        """
+        resolved = resolve_admin_token(token)
+        problem = admin_token_problem(resolved)
+        if problem is not None:
+            raise OrcidMockStartError(problem)
+        self._admin_token = resolved
+        if resolved is None:
+            self.env.pop("ADMIN_TOKEN", None)
+        else:
+            self.with_env("ADMIN_TOKEN", resolved)
+        return self
 
     def with_users(self, users: UsersInput) -> Self:
         """Serve this users file instead of the bundled starter users.
@@ -110,7 +147,7 @@ class OrcidMockContainer(DockerContainer):
     def client(self) -> OrcidMockClient:
         """A client for the admin API and the headless sign-in."""
         if self._client is None:
-            self._client = OrcidMockClient(self.base_url)
+            self._client = OrcidMockClient(self.base_url, admin_token=self._admin_token)
         return self._client
 
     def start(self) -> Self:
