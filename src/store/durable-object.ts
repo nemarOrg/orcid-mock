@@ -53,8 +53,10 @@ type Sql = DurableObjectSqlStorage["sql"];
  * an earlier release migrated has already run it.
  */
 const MIGRATIONS: ReadonlyArray<(sql: Sql) => void> = [
-  // 1: the schema of the first release with this store. `users`, `clients`, and `tokens` have an
-  // INTEGER PRIMARY KEY, which SQLite keeps stable, so ordering by it gives insertion order.
+  // 1: the schema of the first release with this store. `users` and `clients` have an INTEGER
+  // PRIMARY KEY, which SQLite keeps stable, so ordering by it gives insertion order.
+  // `tokens.refresh_token` is the refresh-token index: it is set on the one token that a refresh
+  // token finds and null on any other (see #insertToken), which the unique index enforces.
   (sql) => {
     for (const statement of [
       "CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)",
@@ -62,8 +64,8 @@ const MIGRATIONS: ReadonlyArray<(sql: Sql) => void> = [
       "CREATE TABLE clients (seq INTEGER PRIMARY KEY, client_id TEXT NOT NULL UNIQUE, record TEXT NOT NULL)",
       "CREATE TABLE codes (code TEXT PRIMARY KEY, orcid TEXT NOT NULL, record TEXT NOT NULL)",
       "CREATE INDEX codes_by_orcid ON codes (orcid)",
-      "CREATE TABLE tokens (seq INTEGER PRIMARY KEY, access_token TEXT NOT NULL UNIQUE, refresh_token TEXT NOT NULL, orcid TEXT, record TEXT NOT NULL)",
-      "CREATE INDEX tokens_by_refresh_token ON tokens (refresh_token)",
+      "CREATE TABLE tokens (access_token TEXT PRIMARY KEY, refresh_token TEXT, orcid TEXT, record TEXT NOT NULL)",
+      "CREATE UNIQUE INDEX tokens_by_refresh_token ON tokens (refresh_token)",
       "CREATE INDEX tokens_by_orcid ON tokens (orcid)",
       "CREATE TABLE sessions (id TEXT PRIMARY KEY, orcid TEXT NOT NULL, record TEXT NOT NULL)",
       "CREATE INDEX sessions_by_orcid ON sessions (orcid)",
@@ -230,7 +232,7 @@ interface RecordRow extends Record<string, SqlStorageValue> {
   record: string;
 }
 interface TokenRow extends RecordRow {
-  seq: number;
+  access_token: string;
 }
 interface ValueRow extends Record<string, SqlStorageValue> {
   value: string;
@@ -313,6 +315,7 @@ export class DurableObjectStore implements Store {
       const existed = this.#hasUser(orcid);
       this.#all("DELETE FROM users WHERE orcid = ?", orcid);
       this.#all("DELETE FROM codes WHERE orcid = ?", orcid);
+      // A deleted token takes its refresh-token index entry with it.
       this.#all("DELETE FROM tokens WHERE orcid = ?", orcid);
       this.#all("DELETE FROM sessions WHERE orcid = ?", orcid);
       return existed;
@@ -363,7 +366,7 @@ export class DurableObjectStore implements Store {
   }
 
   async putTokens(token: TokenRecord): Promise<void> {
-    this.#insertToken(JSON.stringify(token), token);
+    this.#storage.transactionSync(() => this.#insertToken(JSON.stringify(token), token));
   }
 
   async getAccessToken(accessToken: string): Promise<TokenRecord | null> {
@@ -389,7 +392,7 @@ export class DurableObjectStore implements Store {
       if (!row) return null;
       const old = readToken(row.record);
       if (old.revoked) return null;
-      if (revokeOld) this.#markRevoked(row.seq, old);
+      if (revokeOld) this.#markRevoked(row.access_token, old);
       const text = JSON.stringify(next);
       this.#insertToken(text, next);
       return readToken(text);
@@ -399,12 +402,12 @@ export class DurableObjectStore implements Store {
   async revoke(token: string): Promise<boolean> {
     return this.#storage.transactionSync(() => {
       const [byAccess] = this.#all<TokenRow>(
-        "SELECT seq, record FROM tokens WHERE access_token = ?",
+        "SELECT access_token, record FROM tokens WHERE access_token = ?",
         token,
       );
       const row = byAccess ?? this.#byRefresh(token);
       if (!row) return false;
-      this.#markRevoked(row.seq, readToken(row.record));
+      this.#markRevoked(row.access_token, readToken(row.record));
       return true;
     });
   }
@@ -540,23 +543,32 @@ export class DurableObjectStore implements Store {
     return version;
   }
 
-  /** The newest token stored with this refresh token, as MemoryStore's index points at it. */
+  /** The token that this refresh token finds, as MemoryStore's refresh index points at it. */
   #byRefresh(refreshToken: string): TokenRow | undefined {
     const [row] = this.#all<TokenRow>(
-      "SELECT seq, record FROM tokens WHERE refresh_token = ? ORDER BY seq DESC LIMIT 1",
+      "SELECT access_token, record FROM tokens WHERE refresh_token = ?",
       refreshToken,
     );
     return row;
   }
 
   /**
-   * Stores a token as the newest row; one stored under the same access token is replaced, and
-   * with it the refresh token it had.
+   * Stores a token under its access token, as MemoryStore's #insertToken does: the refresh token
+   * now finds this token alone, so it is cleared from any token that held it, and a token stored
+   * before under the same access token is replaced, its refresh token with it.
+   * MemoryStore also forgets a refresh token when a token that once carried it, and has since
+   * lost it to a later token, is replaced or deleted; here that later token keeps it.
+   * Runs inside the caller's transaction.
    */
   #insertToken(text: string, token: TokenRecord): void {
     this.#all(
-      "INSERT OR REPLACE INTO tokens (access_token, refresh_token, orcid, record) " +
-        "VALUES (?, ?, ?, ?)",
+      "UPDATE tokens SET refresh_token = NULL WHERE refresh_token = ?",
+      token.refresh_token,
+    );
+    this.#all(
+      "INSERT INTO tokens (access_token, refresh_token, orcid, record) VALUES (?, ?, ?, ?) " +
+        "ON CONFLICT (access_token) DO UPDATE SET refresh_token = excluded.refresh_token, " +
+        "orcid = excluded.orcid, record = excluded.record",
       token.access_token,
       token.refresh_token,
       token.orcid,
@@ -564,11 +576,11 @@ export class DurableObjectStore implements Store {
     );
   }
 
-  #markRevoked(seq: number, token: TokenRecord): void {
+  #markRevoked(accessToken: string, token: TokenRecord): void {
     this.#all(
-      "UPDATE tokens SET record = ? WHERE seq = ?",
+      "UPDATE tokens SET record = ? WHERE access_token = ?",
       JSON.stringify({ ...token, revoked: true }),
-      seq,
+      accessToken,
     );
   }
 
