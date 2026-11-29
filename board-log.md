@@ -82,3 +82,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-29T00:08-08:00 | A4.1 r1 security: 1 important (maintenance releases fail npm publish without --tag), 1 moderate (prerelease can rewind next), 2 suggestions; waiting on code lens |
 | 2026-11-29T00:09-08:00 | A4.1 r1 complete (security + code): fix round sent |
 | 2026-11-29T00:09-08:00 | B2.1 r1 code lens: 2 important (SECURITY.md overclaims until B4; cookie Path injection via ';' in PUBLIC_BASE_URL), 6 suggestions; forwarded to lead b2-1-scope; waiting on tests and security lenses |
+| 2026-11-29T00:10-08:00 | B2.1 r1 tests lens: 2 important (each gate layer lacks its own failing test; Bun entry wiring untested), 6 suggestions; waiting on security lens and lead |
