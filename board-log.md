@@ -44,3 +44,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-28T19:13-08:00 | proposal P1 opened: lead: tell workers to keep scratch files in a scratchpad subdirectory named after their card (shared scratchpad collided between A1.1 and B1) |
 | 2026-11-28T19:13-08:00 | A1.1 r2 report verified (PR #95 ready, 16 checks green, scope ok); r1 review panel code+tests dispatched |
 | 2026-11-28T19:15-08:00 | A1.1 r1 code lens: approve, no findings; waiting on tests lens |
+| 2026-11-28T19:15-08:00 | A1.1 r1 tests lens: 2 important (404 accepted hides bypasses; missing dot/;/backslash/%2F variants), 2 suggestions; fix round to impl-A1.1 |
