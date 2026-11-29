@@ -77,7 +77,7 @@ Adoption in nemar-cli follows the first release, in #17.
 ## Second minimum viable product (MVP2)
 
 - Member-API writes: `POST` and `PUT` for works and employments with put-code assignment, `DELETE`, 409 on duplicates.
-- Hosted service: multi-tenant, a tenant per token with an isolated user set and a time-to-live, deployed as a Cloudflare Worker with Durable Objects (or on nemar infrastructure), with a small page to create a tenant and upload a fixture, so anyone can point a staging system at it without running anything.
+- Hosted service: multi-tenant, a tenant per token with an isolated user set and a time-to-live, deployed as a Cloudflare Worker with Durable Objects ([ADR 0011](decisions/0011-cloudflare-durable-objects-hosting.md), which names when it would move to nemar infrastructure instead), with a small page to create a tenant and upload a fixture, so anyone can point a staging system at it without running anything.
 - XML representation, webhooks, rate-limit and 503 emulation, rotation of the JSON Web Key Set (JWKS).
 
 Sequencing (production plan, decisions D1, D7, and D11): the self-hosted Worker ships first as `1.1.0` and the hosted service as `1.2.0`; member-API writes, XML, webhooks, rate-limit emulation, and JWKS rotation follow after them.
@@ -121,7 +121,7 @@ MVP2:
 2. Staging keeps the real ORCID app for realism; whether a CI-only configuration of the dev worker may point `ORCID_API_BASE` at this server is a separate decision.
 3. Whether the legacy password-plus-typed-ORCID sign-up route in nemar-cli (still live, no command-line caller) is worth supporting or should be removed first.
 4. Hosting: Cloudflare Worker with Durable Objects versus a container on nemar infrastructure; the portable HTTP layer keeps both open.
-   The owner chose Cloudflare Workers with SQLite-backed Durable Objects on 2026-11-28 (production plan, decision D7, question Q4), to be recorded as ADR 0011, with a revisit at the plan's checkpoint CP2: a container on nemar infrastructure for the hosted mode if CPU time or cost per request turns out high.
+   Settled by [ADR 0011](decisions/0011-cloudflare-durable-objects-hosting.md): the owner chose Cloudflare Workers with SQLite-backed Durable Objects on 2026-11-28 (production plan, decision D7, question Q4), with a revisit at the plan's checkpoint CP2: a container on nemar infrastructure for the hosted mode if central processing unit (CPU) time or cost per request turns out high.
 5. npm publishing after January 2027: npm ends publishing with tokens that bypass two-factor authentication (2FA) then, and its trusted publishing needs the npm command-line tool, which the Bun-only rule excludes (`bun publish` has no OpenID Connect support yet); ADR 0005 records the constraint, and the choice is the owner's before that date.
    The owner chose the npm command line in the Release workflow's `npm` job only, with trusted publishing, on 2026-11-28 (production plan, decision D4, question Q3), as nemar-cli already does, to be recorded as ADR 0010 in the plan's step A4.1.
 
