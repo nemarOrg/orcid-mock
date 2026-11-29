@@ -1,12 +1,14 @@
 // The Bun entry: loads the users file, builds the store and the app, and binds a real socket.
 // The readiness line and signal handling live in main.ts so tests can start servers quietly.
 
+import { digestAdminToken } from "./admin-gate";
 import { createMockApp } from "./bootstrap";
 import {
   ConfigError,
   type CoreConfig,
   DEFAULT_HOST,
   DEFAULT_PORT,
+  parseAdminToken,
   parsePublicBaseUrl,
 } from "./config";
 import { FixtureError } from "./fixtures/load";
@@ -36,6 +38,11 @@ export interface StartOptions {
   logLevel?: LogLevel;
   /** Writes no log lines. */
   quiet?: boolean;
+  /**
+   * The admin API's bearer token, at least 32 characters (ADR 0014); null, empty, or absent leaves
+   * the admin API without one. Only its SHA-256 digest is kept.
+   */
+  adminToken?: string | null;
 }
 
 export interface RunningServer {
@@ -101,16 +108,21 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
   const logLevel = opts.logLevel ?? "info";
   const log = opts.quiet ? silentLogger : createLogger(logLevel);
   const explicitUrl = opts.publicBaseUrl ? parsePublicBaseUrl(opts.publicBaseUrl) : null;
+  const adminTokenDigest = opts.adminToken
+    ? await digestAdminToken(parseAdminToken(opts.adminToken))
+    : null;
 
   // The app keeps this object by reference; the real base URL is set once the port is bound,
   // and no request can arrive before then because nothing awaits in between.
   const config: CoreConfig = { publicBaseUrl: explicitUrl ?? "", logLevel };
-  const { app } = await createMockApp({
+  // `mock.fetch` is the app behind the admin gate and the body cap, which every entry serves.
+  const mock = await createMockApp({
     users: await readUsers(opts),
     config,
     nowMs: Date.now(),
     log,
     source: opts.usersFile ? `users file ${opts.usersFile}` : "users file",
+    adminTokenDigest,
   });
 
   const server = Bun.serve({
@@ -118,7 +130,7 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     hostname: host,
     maxRequestBodySize: MAX_REQUEST_BODY_BYTES,
     fetch: (request, bunServer) =>
-      app.fetch(withStableUrl(request, config.publicBaseUrl), bunServer),
+      mock.fetch(withStableUrl(request, config.publicBaseUrl), bunServer),
   });
   const port = server.port ?? 0;
   config.publicBaseUrl = explicitUrl ?? boundUrl(host, port);

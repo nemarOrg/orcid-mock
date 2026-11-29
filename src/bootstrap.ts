@@ -1,12 +1,15 @@
 // The portable composition root: a users file in, a mock app and its store out.
 // server.ts uses it, and so will the Worker entry, so both build the app the same way.
 import type { Hono } from "hono";
+import { ADMIN_TOKEN_DIGEST_BYTES, type FetchHandler, withAdminGate } from "./admin-gate";
 import { type AppEnv, createApp } from "./app";
 import type { CoreConfig } from "./config";
 import { FixtureError, parseUsersFile } from "./fixtures/load";
 import { createLogger, type Logger } from "./log";
 import { MemoryStore } from "./store/memory";
 import type { Store } from "./store/types";
+
+export { digestAdminToken, type FetchHandler } from "./admin-gate";
 
 export interface MockOptions {
   /** A users file already parsed from JSON. */
@@ -22,20 +25,45 @@ export interface MockOptions {
   log?: Logger;
   /** What the users came from, for the error message (a file path, say). */
   source?: string;
+  /**
+   * The SHA-256 digest of the admin API's bearer token (`digestAdminToken`), or null or absent for
+   * none (ADR 0014). The app keeps only the digest, so a caller that stored one need not keep the
+   * token.
+   */
+  adminTokenDigest?: Uint8Array | null;
+}
+
+export interface MockApp {
+  /**
+   * What an entry serves: the app behind the admin gate. Serving `app.fetch` directly skips it,
+   * leaving only the admin router's own middleware.
+   */
+  fetch: FetchHandler;
+  app: Hono<AppEnv>;
+  store: Store;
 }
 
 /** Validates the users, loads them into a fresh MemoryStore as its baseline, and builds the app. */
-export async function createMockApp(
-  opts: MockOptions,
-): Promise<{ app: Hono<AppEnv>; store: Store }> {
+export async function createMockApp(opts: MockOptions): Promise<MockApp> {
+  const digest = opts.adminTokenDigest ?? null;
+  if (digest !== null && digest.length !== ADMIN_TOKEN_DIGEST_BYTES) {
+    throw new TypeError(
+      `adminTokenDigest must be a ${ADMIN_TOKEN_DIGEST_BYTES}-byte SHA-256 digest`,
+    );
+  }
   const loaded = parseUsersFile(opts.users, opts.nowMs);
   if (!loaded.ok) throw new FixtureError(loaded.issues, opts.source);
   const store = new MemoryStore();
   await store.setBaseline(loaded.snapshot);
-  const app = createApp({
+  const log = opts.log ?? createLogger(opts.config.logLevel);
+  // A copy, so that a caller who reuses its array cannot change the token afterwards.
+  const tokenDigest = digest === null ? null : new Uint8Array(digest);
+  const app = createApp({ config: opts.config, store, log, adminTokenDigest: tokenDigest });
+  const fetch = withAdminGate(app.fetch, {
+    getPath: (request) => app.getPath(request),
     config: opts.config,
-    store,
-    log: opts.log ?? createLogger(opts.config.logLevel),
+    tokenDigest,
+    log,
   });
-  return { app, store };
+  return { fetch, app, store };
 }

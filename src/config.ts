@@ -16,10 +16,17 @@ export interface ServerConfig {
   host: string;
   /** Path to a users file, or null for the bundled starter. */
   usersFile: string | null;
+  /**
+   * The admin API's bearer token from ADMIN_TOKEN, validated (ADR 0014); absent when there is none
+   * or when `adminTokenFile` is set, which wins.
+   */
+  adminToken?: string;
+  /** `--admin-token-file`: a file whose contents are the token, read by the caller. */
+  adminTokenFile?: string;
 }
 
 export type ConfigFlags = Partial<
-  Record<"base-url" | "port" | "host" | "users" | "log-level", string>
+  Record<"base-url" | "port" | "host" | "users" | "log-level" | "admin-token-file", string>
 >;
 
 export interface ResolvedConfig {
@@ -35,6 +42,12 @@ export class ConfigError extends Error {
 
 export const DEFAULT_PORT = 9700;
 export const DEFAULT_HOST = "127.0.0.1";
+
+/** The shortest admin token accepted (ADR 0014). */
+export const MIN_ADMIN_TOKEN_LENGTH = 32;
+
+/** Where a token read from `--admin-token-file` is said to come from in an error. */
+export const ADMIN_TOKEN_FILE_SOURCE = "ADMIN_TOKEN (--admin-token-file)";
 
 /** Flags win over the environment; an empty value counts as unset in both. */
 function pick(
@@ -77,6 +90,35 @@ export function parsePublicBaseUrl(raw: string, source = "PUBLIC_BASE_URL"): str
   return `${url.origin}${path}`;
 }
 
+/**
+ * Validates an admin token: at least 32 characters, all of them visible ASCII (no space, control
+ * character, or non-ASCII letter), since an HTTP client strips surrounding whitespace from a header
+ * value and cannot send a control character, so such a token could never be presented. The value
+ * is never echoed: it is a secret.
+ */
+export function parseAdminToken(raw: string, source = "ADMIN_TOKEN"): string {
+  if (raw.length < MIN_ADMIN_TOKEN_LENGTH) {
+    throw new ConfigError(
+      `${source}: must be at least ${MIN_ADMIN_TOKEN_LENGTH} characters (the value is not shown)`,
+    );
+  }
+  if (!/^[\x21-\x7e]+$/.test(raw)) {
+    throw new ConfigError(
+      `${source}: must be visible ASCII characters, with no space or control character (the value is not shown)`,
+    );
+  }
+  return raw;
+}
+
+/**
+ * The token in the text of an `--admin-token-file`: the contents with one trailing line ending
+ * (`\n` or `\r\n`) removed, as an editor or `echo` leaves it, then validated. An empty file is too
+ * short, not "unset": a token file that was meant to hold a secret must not leave the admin API open.
+ */
+export function adminTokenFromFile(text: string): string {
+  return parseAdminToken(text.replace(/\r?\n$/, ""), ADMIN_TOKEN_FILE_SOURCE);
+}
+
 export function parsePort(raw: string, source: string): number {
   if (!/^\d+$/.test(raw) || Number(raw) > 65535) {
     throw new ConfigError(
@@ -105,6 +147,14 @@ export function resolveConfig(
   const host = pick(env, flags, "HOST", "host");
   const users = pick(env, flags, "USERS_FILE", "users");
   const level = pick(env, flags, "LOG_LEVEL", "log-level");
+  // The flag names a file rather than holding the token, so `pick` does not apply; it still wins.
+  const tokenFile = flags["admin-token-file"];
+  const envToken = env.ADMIN_TOKEN;
+  let adminToken: Pick<ServerConfig, "adminToken" | "adminTokenFile"> = {};
+  if (tokenFile !== undefined && tokenFile !== "") adminToken = { adminTokenFile: tokenFile };
+  else if (envToken !== undefined && envToken !== "") {
+    adminToken = { adminToken: parseAdminToken(envToken, "ADMIN_TOKEN") };
+  }
   return {
     core: {
       publicBaseUrl:
@@ -115,6 +165,7 @@ export function resolveConfig(
       port: port.value === undefined ? DEFAULT_PORT : parsePort(port.value, port.source),
       host: host.value ?? DEFAULT_HOST,
       usersFile: users.value ?? null,
+      ...adminToken,
     },
   };
 }

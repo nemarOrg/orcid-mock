@@ -3,7 +3,15 @@
 // argv parsing lives here and nowhere else; resolveConfig only ever sees parsed flags.
 import { parseArgs } from "node:util";
 import pkg from "../package.json";
-import { ConfigError, type ConfigFlags, DEFAULT_PORT, parsePort, resolveConfig } from "./config";
+import {
+  ADMIN_TOKEN_FILE_SOURCE,
+  adminTokenFromFile,
+  ConfigError,
+  type ConfigFlags,
+  DEFAULT_PORT,
+  parsePort,
+  resolveConfig,
+} from "./config";
 import { FixtureError } from "./fixtures/load";
 import { USERS_SCHEMA_ID, usersFileJsonSchemaText } from "./fixtures/schema";
 import { starterFixtureJson } from "./fixtures/starter";
@@ -25,6 +33,9 @@ serve options (each overrides its environment variable):
   --host HOST       HOST             default 127.0.0.1
   --users FILE      USERS_FILE       default: the bundled starter
   --log-level LVL   LOG_LEVEL        debug, info, warn, or error; default info
+  --admin-token-file FILE
+                    ADMIN_TOKEN      the admin API's bearer token, at least 32 characters, read
+                                     from FILE (the flag) or the variable; default: none
 
   -h, --help        show this help
   -v, --version     print the version
@@ -32,7 +43,7 @@ serve options (each overrides its environment variable):
 
 /** The options each command accepts; anything else is a usage error. */
 const FLAGS_BY_COMMAND: Record<string, readonly string[]> = {
-  serve: ["base-url", "port", "host", "users", "log-level"],
+  serve: ["base-url", "port", "host", "users", "log-level", "admin-token-file"],
   id: ["n"],
   fixture: ["out"],
   schema: ["out"],
@@ -41,7 +52,7 @@ const FLAGS_BY_COMMAND: Record<string, readonly string[]> = {
 
 const COMMAND_USAGE: Record<string, string> = {
   serve:
-    "orcid-mock [serve] [--base-url URL] [--port N] [--host HOST] [--users FILE] [--log-level LVL]",
+    "orcid-mock [serve] [--base-url URL] [--port N] [--host HOST] [--users FILE] [--log-level LVL] [--admin-token-file FILE]",
   id: "orcid-mock id [-n N]",
   fixture: "orcid-mock fixture [--out FILE]",
   schema: "orcid-mock schema [--out FILE]",
@@ -53,8 +64,26 @@ function fail(message: string, code = 2): never {
   process.exit(code);
 }
 
+/** The admin token in an `--admin-token-file`; an unreadable file is a configuration error. */
+async function readAdminTokenFile(path: string): Promise<string> {
+  let text: string;
+  try {
+    text = await Bun.file(path).text();
+  } catch (error) {
+    const reason = (error instanceof Error ? error.message : String(error)).split("\n")[0];
+    throw new ConfigError(
+      `${ADMIN_TOKEN_FILE_SOURCE}: cannot read ${JSON.stringify(path)}: ${reason}`,
+    );
+  }
+  return adminTokenFromFile(text);
+}
+
 async function serve(flags: ConfigFlags): Promise<void> {
   const { core, server: serverConfig } = resolveConfig(process.env, flags);
+  const adminToken =
+    serverConfig.adminTokenFile === undefined
+      ? (serverConfig.adminToken ?? null)
+      : await readAdminTokenFile(serverConfig.adminTokenFile);
   // The handlers go in before the server starts, which can take a while on a large users file: a
   // signal that arrives first would otherwise kill the process with 143 instead of 0. One that
   // arrives before there is a server has nothing to stop, so the process just exits 0.
@@ -71,6 +100,7 @@ async function serve(flags: ConfigFlags): Promise<void> {
     usersFile: serverConfig.usersFile,
     publicBaseUrl: core.publicBaseUrl,
     logLevel: core.logLevel,
+    adminToken,
   });
   // The readiness line is the only thing on stdout; logs go to stderr.
   console.log(JSON.stringify({ event: "listening", url: server.url, port: server.port }));
@@ -154,7 +184,14 @@ async function main(): Promise<void> {
     }
   }
   const flags: ConfigFlags = {};
-  for (const name of ["base-url", "port", "host", "users", "log-level"] as const) {
+  for (const name of [
+    "base-url",
+    "port",
+    "host",
+    "users",
+    "log-level",
+    "admin-token-file",
+  ] as const) {
     const value = values[name];
     if (value !== undefined) flags[name] = value;
   }
@@ -188,6 +225,7 @@ function parseCli(args: string[]) {
       host: { type: "string" },
       users: { type: "string" },
       "log-level": { type: "string" },
+      "admin-token-file": { type: "string" },
       out: { type: "string" },
       url: { type: "string" },
       n: { type: "string", short: "n" },
