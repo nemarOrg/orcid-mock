@@ -47,7 +47,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 
 | Item | Limit | Used | Resets | Notes |
 |---|---|---|---|---|
-| Agents today | 30 | 18 | daily | proposed for owner approval (template 40); about 4 steps x 6 agents + a lead call, seam, or advisor; below the agent-fanout hard cap of 40 |
+| Agents today | 30 | 22 | daily | proposed for owner approval (template 40); about 4 steps x 6 agents + a lead call, seam, or advisor; below the agent-fanout hard cap of 40 |
 | Agents this wave | 15 | 0 | wave | template default; no named waves in this plan (D13); applies only if a checkpoint names one |
 | Advisor consults | 10 | 0 | never | whole plan; lead tier, or Fable on the plan's frontier triggers (section 0.6); each also spends Agents today |
 
@@ -62,7 +62,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | P0 | [Pack PR: review, owner merges](../orcid-mock-plan/.context/plans/production/cards/P0.md) | - | reviewer | network | claude-worker | done | - | 69 | r1 code+comments 7 fixed; r2 clean | 2026-11-28T14:44-08:00 | 2h | merged 2026-11-28 (regular merge) |
 | A1.1 | [Security bumps and admin-guard tests](../orcid-mock-plan/.context/plans/production/cards/A1.1.md) | - | worker-hard | network | claude-worker | done | P0 | 95 | r1 code clean, tests 4 fixed; r2 clean | 2026-11-28T15:47-08:00 | 1d | merged to main |
-| A1.2 | [Bun five pins and Actions pins](../orcid-mock-plan/.context/plans/production/cards/A1.2.md) | - | worker-light | network | claude-worker | active | A1.1 | - | - | 2026-11-28T19:26-08:00 | 4h | issue #72 |
+| A1.2 | [Bun five pins and Actions pins](../orcid-mock-plan/.context/plans/production/cards/A1.2.md) | - | worker-light | network | claude-worker | review | A1.1 | 99 | - | 2026-11-28T19:26-08:00 | 4h | r1 code lens |
 | A4.1 | [Trusted publishing for npm (ADR 0010)](../orcid-mock-plan/.context/plans/production/cards/A4.1.md) | - | worker-hard | network | - | todo | A1.2 | - | - | - | 1d | issue #73 |
 | A1.3 | [Tool bumps](../orcid-mock-plan/.context/plans/production/cards/A1.3.md) | - | worker | network | - | todo | A1.2 | - | - | - | 1d | issue #74 |
 | A2.1 | [Owner: npm scope, OIDC check, PyPI, public packages](../orcid-mock-plan/.context/plans/production/cards/A2.1.md) | - | - | owner | - | owner | - | - | - | - | 1d | issue #75 |
@@ -95,7 +95,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | C7 | [Epic C final PR: seam review](../orcid-mock-plan/.context/plans/production/cards/C7.md) | - | reviewer | network | - | todo | C4, C6 | - | - | - | 3h | CP4 and CP5 add fix cards to Depends; owner merges (regular) |
 | C8 | [Release cut 1.2.0](../orcid-mock-plan/.context/plans/production/cards/C8.md) | - | worker-light | network | - | todo | C7 | - | - | - | 2h | owner merges in C9; the tag starts the production deploy |
 | C9 | [Owner: tag v1.2.0, production deploy](../orcid-mock-plan/.context/plans/production/cards/C9.md) | - | - | owner | - | outline | C8 | - | - | - | - | outline: lead completes at CP4; needs CP5 go |
-| A1.4 | [Bounded fixture validation (ADR 0016)](../orcid-mock-plan/.context/plans/production/cards/A1.4.md) | - | worker-hard | network | claude-worker | active | P0 | - | - | 2026-11-28T19:11-08:00 | 1d | issue #97 |
+| A1.4 | [Bounded fixture validation (ADR 0016)](../orcid-mock-plan/.context/plans/production/cards/A1.4.md) | - | worker-hard | network | claude-worker | review | P0 | 100 | - | 2026-11-28T19:11-08:00 | 1d | r1 panel code+comments/tests/errors; lead question queued: cubic deprecation chain |
 
 ## Questions
 
@@ -125,11 +125,15 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | rev-B1 | reviewer |  | opus medium | B1 | 16:25 | done |
 | rev-B1-r2 | reviewer |  | opus medium | B1 | 16:45 | done |
 | impl-B3 | implementer | claude-worker | opus xhigh | B3 | 19:15 | waiting |
-| impl-A1.4 | implementer | claude-worker | opus xhigh | A1.4 | 19:15 | running |
+| impl-A1.4 | implementer | claude-worker | opus xhigh | A1.4 | 19:15 | waiting |
 | rev-A1.1-code | reviewer |  | opus medium | A1.1 | 19:25 | done |
 | rev-A1.1-tests | reviewer |  | opus medium | A1.1 | 19:25 | done |
 | rev-A1.1-r2 | reviewer |  | opus medium | A1.1 | 19:55 | done |
-| impl-A1.2 | implementer | claude-worker | haiku max | A1.2 | 20:30 | running |
+| impl-A1.2 | implementer | claude-worker | haiku max | A1.2 | 20:30 | waiting |
 | rev-B3-code | reviewer |  | opus medium | B3 | 20:00 | done |
 | rev-B3-tests | reviewer |  | opus medium | B3 | 20:00 | done |
 | rev-B3-types | reviewer |  | opus medium | B3 | 20:00 | done |
+| rev-A1.4-code | reviewer |  | opus medium | A1.4 | 20:30 | running |
+| rev-A1.4-tests | reviewer |  | opus medium | A1.4 | 20:30 | running |
+| rev-A1.4-errors | reviewer |  | opus medium | A1.4 | 20:30 | running |
+| rev-A1.2 | reviewer |  | opus medium | A1.2 | 20:40 | running |

@@ -52,3 +52,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-28T19:33-08:00 | B3 r1 types: 2 important (unchecked casts on wrong-typed rows; unguarded JSON.parse), 2 suggestions; waiting on code and tests lenses and lead |
 | 2026-11-28T19:33-08:00 | B3 r1 code: 1 important (2 MiB vs ADR 8 MB), 3 suggestions + putTokens refresh-index divergence; waiting on tests lens and lead |
 | 2026-11-28T19:34-08:00 | B3 r1 tests+errors: 1 important (rollback untested for reset, rotateRefresh, migration), 4 suggestions overlapping types/code; panel complete, waiting on lead b3-limits before the fix round |
+| 2026-11-28T19:37-08:00 | A1.4 reported PR #100, verified (21 pass on e68e99b); r1 panel code+comments/tests/errors; A1.2 reported PR #99 (Bun 1.4.5, Action hashes), verified; r1 reviewer dispatched; lead items queued in scratchpad lead-queue.md |
