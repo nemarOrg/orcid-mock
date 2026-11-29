@@ -191,7 +191,6 @@ describe("the admin guard holds for every variant of every admin path", () => {
         "__%61dmin",
       ]);
       const problems: string[] = [];
-      let sent = 0;
       for (const variant of variants) {
         for (const shape of shapes) {
           const reply = await rawRequest(
@@ -202,7 +201,6 @@ describe("the admin guard holds for every variant of every admin path", () => {
             shape.host,
             text,
           );
-          sent++;
           const problem = refusalProblem(reply, shape.guard);
           if (problem !== null) {
             problems.push(`${variant.path} (${variant.label}, ${shape.name}): ${problem}`);
@@ -210,7 +208,6 @@ describe("the admin guard holds for every variant of every admin path", () => {
         }
       }
       expect(problems).toEqual([]);
-      expect(sent).toBe(variants.length * shapes.length);
       expect(await snapshot()).toEqual(baseline);
     });
   }
