@@ -300,7 +300,9 @@ They are separate packages in this repository, [`clients/node`](clients/node) (`
   The clients, the container classes, `startOrConnect`, and the fixtures take the token from an explicit option (`adminToken` in Node, `admin_token` in Python) or else from this variable (the pytest fixtures read only the variable, so a token never lands on a command line), and send it as `Authorization: Bearer <token>` on the admin calls only, never to the OAuth or record endpoints.
   A container a helper starts with a token set gets it as `ADMIN_TOKEN`.
   A refusal (`401`) raises the helper's `OrcidMockError` with a message that names `ORCID_MOCK_ADMIN_TOKEN` and never the token.
-  With neither the option nor the variable set, the helpers send no token, as before.
+  An empty value counts as not given everywhere, so the variable still applies; with neither the option nor the variable set, the helpers send no token, as before.
+  A token with a character the mock never accepts (a space, a trailing newline) is refused before any request, with the same kind of message.
+  With `ORCID_MOCK_URL` set, `startOrConnect` and the pytest fixtures make one admin call after the health check, so a missing or wrong token fails at setup.
 - **`ORCID_MOCK_IMAGE`.**
   Otherwise a helper starts a container from this image, and the default is `ghcr.io/nemarorg/orcid-mock:<the helper's version>`.
   An explicit option (a constructor argument, `withImage`, `--orcid-mock-image`) wins over the variable, which wins over the default.
