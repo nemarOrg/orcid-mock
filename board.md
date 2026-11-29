@@ -68,8 +68,8 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | A2.1 | [Owner: npm scope, OIDC check, PyPI, public packages](../orcid-mock-plan/.context/plans/production/cards/A2.1.md) | - | - | owner | - | owner | - | - | - | - | 1d | issue #75 |
 | A2.2 | [Owner: sandbox client and a green sandbox run](../orcid-mock-plan/.context/plans/production/cards/A2.2.md) | - | - | owner | - | owner | - | - | - | - | 1d | issue #76 |
 | A2.3 | [Sandbox conformance fixes](../orcid-mock-plan/.context/plans/production/cards/A2.3.md) | - | worker-hard | network | - | outline | - | - | - | - | - | outline: lead completes at CP-S; dropped if A2.2 goes green |
-| A3.1 | [Release cut 1.0.0-rc.1](../orcid-mock-plan/.context/plans/production/cards/A3.1.md) | - | worker-light | network | claude-worker | review | A4.1, A1.4 | 106 | - | 2026-11-29T00:46-08:00 | 2h | r1 code lens |
-| A3.2 | [Owner: merge, OIDC or hand creation, tag rc.1](../orcid-mock-plan/.context/plans/production/cards/A3.2.md) | - | - | owner | - | todo | A3.1, A2.1 | - | - | - | 1d | issue #78 |
+| A3.1 | [Release cut 1.0.0-rc.1](../orcid-mock-plan/.context/plans/production/cards/A3.1.md) | - | worker-light | network | claude-worker | done | A4.1, A1.4 | 106 | r1 code clean | 2026-11-29T00:46-08:00 | 2h | merged to main (owner rule 2026-11-28) |
+| A3.2 | [Owner: merge, OIDC or hand creation, tag rc.1](../orcid-mock-plan/.context/plans/production/cards/A3.2.md) | - | - | owner | - | todo | A3.1, A2.1 | - | - | - | 1d | ready once A2.1 is done: owner tags v1.0.0-rc.1 (card A3.2; path O or H per A2.1); note hand publish must use --tag next |
 | A4.2 | [Release cut 1.0.0-rc.2](../orcid-mock-plan/.context/plans/production/cards/A4.2.md) | - | worker-light | network | - | blocked | A3.2 | - | - | - | 2h | issue #79 |
 | A4.3 | [Owner: trusted publishers, tag rc.2, lock publishing](../orcid-mock-plan/.context/plans/production/cards/A4.3.md) | - | - | owner | - | todo | A4.2 | - | - | - | 1d | issue #80 |
 | A5.1 | [README: paths, Versioning; supported versions](../orcid-mock-plan/.context/plans/production/cards/A5.1.md) | - | worker | network | - | todo | A3.2 | - | - | - | 4h | issue #81 |
@@ -152,8 +152,8 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | rev-B2.1-tests | reviewer |  | opus medium | B2.1 | 00:06 | done |
 | rev-B2.1-sec | reviewer |  | opus medium | B2.1 | 00:06 | done |
 | impl-B2.2 | implementer | claude-worker | opus medium | B2.2 | 00:40 | redispatched |
-| impl-A3.1 | implementer | claude-worker | haiku max | A3.1 | 00:50 | waiting |
+| impl-A3.1 | implementer | claude-worker | haiku max | A3.1 | 00:50 | done |
 | impl-B2.2-r | implementer | claude-worker | opus medium | B2.2 | 00:50 | waiting |
-| rev-A3.1 | reviewer |  | opus medium | A3.1 | 01:00 | running |
-| rev-B2.2-code | reviewer |  | opus medium | B2.2 | 01:05 | running |
+| rev-A3.1 | reviewer |  | opus medium | A3.1 | 01:00 | done |
+| rev-B2.2-code | reviewer |  | opus medium | B2.2 | 01:05 | done |
 | rev-B2.2-tests | reviewer |  | opus medium | B2.2 | 01:05 | running |
