@@ -165,6 +165,28 @@ describe("npmTags: prereleases", () => {
     const registry = packument({ "1.0.0": trusted }, { latest: "1.0.0", next: "1.0.0" });
     expect(npmTags("1.0.0-rc.3", registry)).toMatchObject({ tag: "pre-1.0", next: false });
   });
+
+  // A hand `bun publish` without --tag leaves latest on a prerelease and no next at all: next
+  // then follows latest, so a prerelease below it must not take next, and one above it must.
+  test("with latest on a prerelease and no next, a prerelease below latest takes pre-", () => {
+    const registry = packument({ "1.0.0-rc.2": byHand }, { latest: "1.0.0-rc.2" });
+    expect(npmTags("1.0.0-rc.1", registry)).toEqual({
+      publish: true,
+      tag: "pre-1.0",
+      next: false,
+      notice: null,
+      warning: null,
+    });
+  });
+
+  test("with latest on a prerelease and no next, a prerelease above latest takes next", () => {
+    const registry = packument({ "1.0.0-rc.2": byHand }, { latest: "1.0.0-rc.2" });
+    expect(npmTags("1.0.0-rc.3", registry)).toMatchObject({
+      publish: true,
+      tag: "next",
+      next: true,
+    });
+  });
 });
 
 describe("npmTags: re-runs and versions that already exist", () => {
