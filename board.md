@@ -19,8 +19,8 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | Manager id | mba-claude-opus |
 | State | running |
 | Cadence | 30m with workers running, 60m waiting on people |
-| Last tick | 2026-11-28T19:26-08:00 |
-| Next tick | 2026-11-28T19:56-08:00 |
+| Last tick | 2026-11-28T19:39-08:00 |
+| Next tick | 2026-11-28T20:09-08:00 |
 | Stop when | every step done, or all remaining work waits on the owner |
 | Created | 2026-11-28T14:33-08:00 |
 
@@ -47,7 +47,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 
 | Item | Limit | Used | Resets | Notes |
 |---|---|---|---|---|
-| Agents today | 30 | 22 | daily | proposed for owner approval (template 40); about 4 steps x 6 agents + a lead call, seam, or advisor; below the agent-fanout hard cap of 40 |
+| Agents today | 30 | 23 | daily | proposed for owner approval (template 40); about 4 steps x 6 agents + a lead call, seam, or advisor; below the agent-fanout hard cap of 40 |
 | Agents this wave | 15 | 0 | wave | template default; no named waves in this plan (D13); applies only if a checkpoint names one |
 | Advisor consults | 10 | 0 | never | whole plan; lead tier, or Fable on the plan's frontier triggers (section 0.6); each also spends Agents today |
 
@@ -62,8 +62,8 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | P0 | [Pack PR: review, owner merges](../orcid-mock-plan/.context/plans/production/cards/P0.md) | - | reviewer | network | claude-worker | done | - | 69 | r1 code+comments 7 fixed; r2 clean | 2026-11-28T14:44-08:00 | 2h | merged 2026-11-28 (regular merge) |
 | A1.1 | [Security bumps and admin-guard tests](../orcid-mock-plan/.context/plans/production/cards/A1.1.md) | - | worker-hard | network | claude-worker | done | P0 | 95 | r1 code clean, tests 4 fixed; r2 clean | 2026-11-28T15:47-08:00 | 1d | merged to main |
-| A1.2 | [Bun five pins and Actions pins](../orcid-mock-plan/.context/plans/production/cards/A1.2.md) | - | worker-light | network | claude-worker | review | A1.1 | 99 | - | 2026-11-28T19:26-08:00 | 4h | r1 code lens |
-| A4.1 | [Trusted publishing for npm (ADR 0010)](../orcid-mock-plan/.context/plans/production/cards/A4.1.md) | - | worker-hard | network | - | todo | A1.2 | - | - | - | 1d | issue #73 |
+| A1.2 | [Bun five pins and Actions pins](../orcid-mock-plan/.context/plans/production/cards/A1.2.md) | - | worker-light | network | claude-worker | done | A1.1 | 99 | r1 code clean | 2026-11-28T19:26-08:00 | 4h | merged to main |
+| A4.1 | [Trusted publishing for npm (ADR 0010)](../orcid-mock-plan/.context/plans/production/cards/A4.1.md) | - | worker-hard | network | claude-worker | active | A1.2 | - | - | 2026-11-28T19:39-08:00 | 1d | issue #73 |
 | A1.3 | [Tool bumps](../orcid-mock-plan/.context/plans/production/cards/A1.3.md) | - | worker | network | - | todo | A1.2 | - | - | - | 1d | issue #74 |
 | A2.1 | [Owner: npm scope, OIDC check, PyPI, public packages](../orcid-mock-plan/.context/plans/production/cards/A2.1.md) | - | - | owner | - | owner | - | - | - | - | 1d | issue #75 |
 | A2.2 | [Owner: sandbox client and a green sandbox run](../orcid-mock-plan/.context/plans/production/cards/A2.2.md) | - | - | owner | - | owner | - | - | - | - | 1d | issue #76 |
@@ -129,11 +129,12 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | rev-A1.1-code | reviewer |  | opus medium | A1.1 | 19:25 | done |
 | rev-A1.1-tests | reviewer |  | opus medium | A1.1 | 19:25 | done |
 | rev-A1.1-r2 | reviewer |  | opus medium | A1.1 | 19:55 | done |
-| impl-A1.2 | implementer | claude-worker | haiku max | A1.2 | 20:30 | waiting |
+| impl-A1.2 | implementer | claude-worker | haiku max | A1.2 | 20:30 | done |
 | rev-B3-code | reviewer |  | opus medium | B3 | 20:00 | done |
 | rev-B3-tests | reviewer |  | opus medium | B3 | 20:00 | done |
 | rev-B3-types | reviewer |  | opus medium | B3 | 20:00 | done |
-| rev-A1.4-code | reviewer |  | opus medium | A1.4 | 20:30 | running |
-| rev-A1.4-tests | reviewer |  | opus medium | A1.4 | 20:30 | running |
+| rev-A1.4-code | reviewer |  | opus medium | A1.4 | 20:30 | done |
+| rev-A1.4-tests | reviewer |  | opus medium | A1.4 | 20:30 | done |
 | rev-A1.4-errors | reviewer |  | opus medium | A1.4 | 20:30 | running |
-| rev-A1.2 | reviewer |  | opus medium | A1.2 | 20:40 | running |
+| rev-A1.2 | reviewer |  | opus medium | A1.2 | 20:40 | done |
+| impl-A4.1 | implementer | claude-worker | opus xhigh | A4.1 | 20:45 | running |
