@@ -22,10 +22,30 @@ The first release is `1.0.0`, and [the owner checklist](#owner-checklist-for-100
    it publishes the two npm tarballs, `@nemarorg/orcid-mock` and `@nemarorg/orcid-mock-testing`, through npm trusted publishing, each unless that version is already there, and `orcid-mock-testing` to PyPI through trusted publishing (the `pypi` job only uploads the files the earlier job built, and skips a file the index already has);
    it creates the GitHub Release if it does not exist and uploads the binaries and `SHA256SUMS` (replacing any earlier upload);
    and last it moves `latest`, `1`, and `1.2`, and the `v1` tag that `uses: nemarOrg/orcid-mock@v1` follows.
-   The `npm` job is the one place the npm command line runs ([ADR 0010](.context/decisions/0010-npm-trusted-publishing.md)): it installs npm at the version in `NPM_VERSION` ([Pins](#pins)), holds no token, and gets provenance from npm.
-   A prerelease is published under the `next` dist-tag, and the job sets `next` again right after, which proves the trusted publisher may manage dist-tags at the first release that uses it.
-   A stable release that is the highest stable version moves `next` to itself too, whoever published it, unless `next` already points at it or above, so `next` never stays behind `latest`; the log says `next moved: NAME@VERSION` for each move.
+   The `npm` job is the one place the npm command line runs ([ADR 0010](.context/decisions/0010-npm-trusted-publishing.md)): it installs the npm that `NPM_VERSION` and `NPM_INTEGRITY` pin ([Pins](#pins)), holds no token, and gets provenance from npm.
+   Which dist-tag each publish names, and whether `next` moves, follows [npm dist-tags](#npm-dist-tags).
 4. A real release asks the `release` environment's reviewer once, before the npm publish, and it asks the `pypi` environment's reviewers, if it has any, before the PyPI publish.
+
+### npm dist-tags
+
+Before it publishes a package, the `npm` job reads the package's packument (the registry's document for it) without credentials, and [`scripts/npm-tags.ts`](scripts/npm-tags.ts) decides from it whether to publish, which dist-tag the publish names, and whether `next` moves.
+Every run decides again from the registry, so a re-run after a failure anywhere converges.
+Every publish names its tag, because npm refuses to apply `latest` to a version below its highest:
+
+| The version being released | Its tag |
+|---|---|
+| a stable version above every other stable version that is not deprecated, and at or above `latest` | `latest` |
+| any other stable version, such as a patch for an older line | `maint-MAJOR.MINOR` |
+| a prerelease at or above `next` and `latest`, and above the highest stable version | `next` |
+| any other prerelease, such as one for an older line or one below a newer prerelease | `pre-MAJOR.MINOR` |
+
+So `latest` and `next` only move forward; none of the four tags parses as a semver range, which npm refuses as a tag name.
+The job also points `next` at the version, with `npm dist-tag add`, when `next` belongs there (the version takes `next`, or it takes `latest` and is at or above `next`) and the version was published by trusted publishing: by this run, or earlier with a provenance attestation.
+After a prerelease, that sets `next` again where the publish has just put it, which proves at the first trusted publish that the trusted publisher may manage dist-tags; after a failed move, a re-run of the failed jobs tries it again.
+The log says `next moved: NAME@VERSION` for each move, and a dry run prints the move it would make.
+A version created by hand (item 4 of [the checklist](#owner-checklist-for-100)) has no trusted publisher behind it, so the job leaves `next` alone and prints a notice with the `npm dist-tag add` command to run by hand, unless `next` is already on that version.
+A `maint-` or `pre-` tag follows the version just published in its line, so it moves backwards in one case only: a lower patch of a minor released after a higher one, which this procedure never does; the job then prints a warning that names the tag and the version it left, and carries on, since the image is already public by then.
+A dist-tag on the registry that is not a version stops the job with a message that names it.
 
 ### Floating tags
 
@@ -52,7 +72,7 @@ To rehearse, run the workflow by hand (Actions, Release, Run workflow) with "dry
 GitHub offers that button only for a workflow that is on `main`, so a rehearsal is possible once `release.yml` has been merged there; "Use workflow from" picks the branch to rehearse.
 A dry run does every build and check, and does not push the image, publish, create the release, or move a tag.
 It does not use the `release` or `pypi` environments, so it cannot check the npm or PyPI trusted publishers, and says so in a notice.
-Its `npm` job installs the pinned npm, runs `npm publish --dry-run` on both tarballs without asking for an OpenID Connect token, and prints each `next` move it would make.
+Its `npm` job installs the pinned npm after checking its integrity, decides the dist-tags from the registry as a real run would, runs `npm publish --dry-run` on both tarballs with the tag it chose and without asking for an OpenID Connect token, and prints each `next` move it would make.
 Its `server-dist` and `node-dist` artifacts are the two npm tarballs, kept for 30 days; a hand publish (item 4 of [the checklist](#owner-checklist-for-100)) takes them from the dry run of the release-cut commit.
 
 ## Which binaries CI executes
@@ -102,7 +122,7 @@ For the Docker Hub images (every pinned image except distroless), `curl -s https
 | Bun | `packageManager` and `@types/bun` in `package.json` and in `clients/node/package.json`; the `oven/bun` tag and digest in `Dockerfile` | These five move together, in one pull request: when Dependabot proposes `@types/bun`, add the rest to its branch (or bump all five by hand), then run `bun install` in both directories to refresh the lockfiles. The workflows read the version from `package.json`. |
 | `setup-uv` `version` (uv itself) | every `astral-sh/setup-uv` step in `ci.yml` and `release.yml` | Change them all to the same release (`grep -n 'version: "0' .github/workflows/*.yml` finds them), and run `uv lock --check` in `clients/python`. |
 | Node | the two `node-version` lines of `actions/setup-node` in `ci.yml` (24 and 22), and the one in the `npm` job of `release.yml` (24) | Take the newest release of each line from <https://nodejs.org/dist/index.json> that is at least seven days old. The Node 24 value in `release.yml` moves with `ci.yml`'s, in the same pull request. The helper's `engines.node` (`>=22`) is the range it supports, not a pin. |
-| npm (`NPM_VERSION`) | `release.yml`, the `npm` job | Take the newest npm 11 release that is at least seven days old (`curl -s https://registry.npmjs.org/npm \| jq -r '.time \| to_entries[] \| select(.key \| test("^11\\.[0-9]+\\.[0-9]+$")) \| "\(.value) \(.key)"' \| sort \| tail -3`), never below 11.21.0, which managing dist-tags under OpenID Connect (OIDC) needs; check that its `engines.node` admits the pinned Node 24, and that a release dry run's `npm` job prints the new version. |
+| npm (`NPM_VERSION`) and its integrity (`NPM_INTEGRITY`, `5Cf+jE+XctbhH/zjOOqXC+ity7eec/Tkk4Ql38tf6w+1htp2wYPHmE4c1R1Es3DY227Ac14+SLrlYJwkBicbTg==` for 11.21.3) | `release.yml`, the `npm` job | Take the newest npm 11 release that is at least seven days old (`curl -s https://registry.npmjs.org/npm \| jq -r '.time \| to_entries[] \| select(.key \| test("^11\\.[0-9]+\\.[0-9]+$")) \| "\(.value) \(.key)"' \| sort \| tail -3`), never below 11.21.0, which managing dist-tags under OpenID Connect (OIDC) needs; set `NPM_INTEGRITY` to its `dist.integrity` in the same commit (`curl -s https://registry.npmjs.org/npm/VERSION \| jq -r .dist.integrity`, without the `sha512-` prefix), and the integrity in this row with it; check that its `engines.node` admits the pinned Node 24, and that a release dry run's `npm` job prints the new version and that its tarball matches `NPM_INTEGRITY`. |
 | zizmor | `uvx zizmor@<version>` in `ci.yml`, and the comment in `.github/zizmor.yml` | Change both, run `uvx zizmor@<version> --offline .github/workflows action.yml`, and fix or document any new finding. |
 
 ## Owner checklist for 1.0.0
@@ -119,17 +139,22 @@ Do them in this order.
    Actions, Release, Run workflow, from `main`, with "dry-run" on.
    Expect green, with notices that the npm and PyPI trusted publishers were not checked ([Dry run](#dry-run)).
 4. **npm trusted publishing.**
-   The `@nemarorg` scope must exist, owned by the npm account that publishes nemar-cli.
+   The `@nemarorg` scope must exist, owned by the npm account that publishes nemar-cli (the owner's answer to question Q1 of the production plan, 2026-11-28).
    No npm token is created or stored for the workflow: the `npm` job publishes through trusted publishing ([npm's documentation](https://docs.npmjs.com/trusted-publishers), [ADR 0010](.context/decisions/0010-npm-trusted-publishing.md)).
    For each of `@nemarorg/orcid-mock` and `@nemarorg/orcid-mock-testing`, add a trusted publisher on npmjs.com: the package's Settings, "Trusted Publisher", GitHub Actions;
    organization `nemarOrg`, repository `orcid-mock`, workflow `release.yml`, environment `release`;
-   allow direct `npm publish`, and turn on "Allow npm dist-tag", because the `npm` job also moves the `next` dist-tag.
+   allow direct `npm publish`, and turn on "Allow npm dist-tag", because the `npm` job also moves the `next` dist-tag ([npm dist-tags](#npm-dist-tags)).
+   The environment `release` is what limits publishing to runs that the `release` environment's reviewer approved, from `v*.*.*` tags: a trusted publisher saved without it lets any run of `release.yml`, on any branch, publish.
    A new trusted publisher expires unless its first publish succeeds within two days, so add both on the day of the first tag that should use them, not before.
    That is the first tag, such as `v1.0.0-rc.1`, if npm lets you add a trusted publisher before the package exists.
    If it does not, create both packages first with a minimal hand publish, on the day of the first tag and before pushing it:
    download the tarballs from the dry run of the release-cut commit (item 3) with `gh run download RUN --repo nemarOrg/orcid-mock -n server-dist -n node-dist -D DIR`, check that both file names carry the version being released,
-   and publish each with `bun publish TARBALL --access public --tag next`, where `TARBALL` is an absolute path or starts with `./` (the npm command line reads a bare `dir/file.tgz` as a GitHub repository), approving its interactive two-factor authentication prompt (`bun publish` signs in with a short-lived granular token that does not bypass two-factor authentication, passed only through the `NPM_CONFIG_TOKEN` variable and deleted right after);
-   the first tag's Release run then skips npm, because both versions exist, and the trusted publishers follow on the day of the next tag, such as `v1.0.0-rc.2`, whose run is their first publish.
+   then create a granular access token on npmjs.com that does not bypass two-factor authentication, with read and write permission on the whole `@nemarorg` scope (the packages do not exist yet, so they cannot be named),
+   export it as `NPM_CONFIG_TOKEN` without it reaching your shell history or the screen (`read -rs NPM_CONFIG_TOKEN && export NPM_CONFIG_TOKEN`),
+   and, from your checkout of this repository (`bun publish` needs a `package.json` in the current directory even when it is given a tarball), publish each with `bun publish TARBALL --access public --tag next`, approving the interactive two-factor authentication prompt;
+   then `unset NPM_CONFIG_TOKEN`, and delete the token on npmjs.com right after.
+   Any path to the tarball works for `bun publish`; the npm command line, if you use it instead, needs a path that is absolute or starts with `./`, because it reads a bare `dir/file.tgz` as a GitHub repository.
+   The first tag's Release run then skips npm, because both versions exist, and the trusted publishers follow on the day of the next tag, such as `v1.0.0-rc.2`, whose run is their first publish.
    npm does not check a configuration when it is saved, so a typo surfaces only when the `npm` job runs, after the image is public; correct it and re-run the failed jobs within the two days.
    When a Release run has published both packages through their trusted publishers, set each package's Settings, "Publishing access", to "Require two-factor authentication and disallow tokens", and delete any npm token left from a hand publish.
 5. **GitHub environment `release`** (Settings, Environments, New environment), created before any run.
