@@ -39,5 +39,6 @@ Add new entries here as you create ADRs:
 - [ADR 0007](0007-record-api-fidelity-and-deviations.md): the record API's JSON-only 406 for Extensible Markup Language (XML), URIs from `PUBLIC_BASE_URL`, the limited view, ordering from source, and minimal normalization (amended by ADR 0009)
 - [ADR 0008](0008-client-helpers.md): the Node and Python client helpers, released in lockstep with the server, the start rules, `ORCID_MOCK_URL`, compiled JavaScript for the Node helper, and proxy variables ignored (amended by ADR 0009)
 - [ADR 0009](0009-admin-changes-and-live-state.md): the admin API's `Origin` and `Host` guard, and what admin changes do to live state: delete revokes, replace keeps tokens, lock and deactivate stop exchanges and refresh, and a client that loses membership loses limited reads
+- [ADR 0016](0016-fixture-size-limits.md): fixture size limits, at most 5,000 JSON values per user or client, counted before Zod parses it, and at most 100 issues per validation (amends ADR 0003)
 
 - ADR 0000 - template (do not edit)
