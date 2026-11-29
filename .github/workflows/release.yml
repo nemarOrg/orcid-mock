@@ -514,10 +514,12 @@ jobs:
       contents: read
       id-token: write
     env:
-      # An exact version, never a range or latest, bumped by hand (RELEASING.md, "Pins"). Managing
-      # dist-tags under OIDC needs npm 11.21.0 or later, and no Node release bundles that yet, so
-      # the job installs this one over the npm that Node bundles.
+      # An exact version, never a range or latest, and its tarball's sha512 (the registry's
+      # dist.integrity without "sha512-"), bumped together by hand (RELEASING.md, "Pins"). Managing
+      # dist-tags under OIDC needs npm 11.21.0 or later, and no stable Node release bundles that
+      # yet (only Node 27 alphas do), so the job installs this one over the npm that Node bundles.
       NPM_VERSION: "11.21.3"
+      NPM_INTEGRITY: "5Cf+jE+XctbhH/zjOOqXC+ity7eec/Tkk4Ql38tf6w+1htp2wYPHmE4c1R1Es3DY227Ac14+SLrlYJwkBicbTg=="
     steps:
       # For Bun's version (package.json) and Bun.semver below; nothing from the checkout runs.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -534,15 +536,23 @@ jobs:
           node-version: "24.21.0"
           package-manager-cache: false
       # npm is the one package installed outside a lockfile here, so zizmor's adhoc-packages
-      # finding is accepted inline: the version is exact and immutable on the registry, and its
-      # tarball bundles every dependency and runs no install script.
+      # finding is accepted inline: the tarball must match NPM_INTEGRITY before it is installed,
+      # it bundles every dependency, and it runs no install script.
       - name: Install npm at the pinned version
+        working-directory: ${{ runner.temp }}
         run: | # zizmor: ignore[adhoc-packages]
           set -euo pipefail
-          npm install --global --ignore-scripts --no-audit --no-fund "npm@${NPM_VERSION}"
+          curl --fail --silent --show-error --output "npm-${NPM_VERSION}.tgz" "https://registry.npmjs.org/npm/-/npm-${NPM_VERSION}.tgz"
+          actual="$(openssl dgst -sha512 -binary "npm-${NPM_VERSION}.tgz" | base64 --wrap=0)"
+          if [ "${actual}" != "${NPM_INTEGRITY}" ]; then
+            echo "::error title=npm::npm-${NPM_VERSION}.tgz from the registry has sha512 '${actual}', not NPM_INTEGRITY '${NPM_INTEGRITY}', so it is not installed."
+            exit 1
+          fi
+          echo "npm-${NPM_VERSION}.tgz matches NPM_INTEGRITY."
+          npm install --global --ignore-scripts --no-audit --no-fund "./npm-${NPM_VERSION}.tgz"
           actual="$(npm --version)"
           if [ "${actual}" != "${NPM_VERSION}" ]; then
-            echo "::error title=npm::npm --version prints '${actual}' after installing npm@${NPM_VERSION}. This job needs exactly ${NPM_VERSION}: managing dist-tags under OpenID Connect needs npm 11.21.0 or later."
+            echo "::error title=npm::npm --version prints '${actual}' after installing npm ${NPM_VERSION}. This job needs exactly ${NPM_VERSION}: managing dist-tags under OpenID Connect needs npm 11.21.0 or later."
             exit 1
           fi
           echo "npm ${actual} on Node $(node --version)"
