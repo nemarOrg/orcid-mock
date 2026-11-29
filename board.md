@@ -63,7 +63,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | P0 | [Pack PR: review, owner merges](../orcid-mock-plan/.context/plans/production/cards/P0.md) | - | reviewer | network | claude-worker | done | - | 69 | r1 code+comments 7 fixed; r2 clean | 2026-11-28T14:44-08:00 | 2h | merged 2026-11-28 (regular merge) |
 | A1.1 | [Security bumps and admin-guard tests](../orcid-mock-plan/.context/plans/production/cards/A1.1.md) | - | worker-hard | network | claude-worker | done | P0 | 95 | r1 code clean, tests 4 fixed; r2 clean | 2026-11-28T15:47-08:00 | 1d | merged to main |
 | A1.2 | [Bun five pins and Actions pins](../orcid-mock-plan/.context/plans/production/cards/A1.2.md) | - | worker-light | network | claude-worker | done | A1.1 | 99 | r1 code clean | 2026-11-28T19:26-08:00 | 4h | merged to main |
-| A4.1 | [Trusted publishing for npm (ADR 0010)](../orcid-mock-plan/.context/plans/production/cards/A4.1.md) | - | worker-hard | network | - | blocked | A1.2 | - | - | 2026-11-28T19:39-08:00 | 1d | lead ruled (a); waits on owner Q11 |
+| A4.1 | [Trusted publishing for npm (ADR 0010)](../orcid-mock-plan/.context/plans/production/cards/A4.1.md) | - | worker-hard | network | claude-worker | active | A1.2 | - | - | 2026-11-28T19:39-08:00 | 1d | finishing per lead ruling (a), Q11 accepted |
 | A1.3 | [Tool bumps](../orcid-mock-plan/.context/plans/production/cards/A1.3.md) | - | worker | network | claude-worker | done | A1.2 | 101 | r1 code 1 fixed (one-line bump, no r2) | 2026-11-28T19:41-08:00 | 1d | merged to main |
 | A2.1 | [Owner: npm scope, OIDC check, PyPI, public packages](../orcid-mock-plan/.context/plans/production/cards/A2.1.md) | - | - | owner | - | owner | - | - | - | - | 1d | issue #75 |
 | A2.2 | [Owner: sandbox client and a green sandbox run](../orcid-mock-plan/.context/plans/production/cards/A2.2.md) | - | - | owner | - | owner | - | - | - | - | 1d | issue #76 |
@@ -79,7 +79,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | A6 | [Adopt orcid-mock in nemar-cli (#17)](../orcid-mock-plan/.context/plans/production/cards/A6.md) | - | worker | network | - | outline | A5.4 | - | - | - | - | outline: lead completes at CP2; owner merges in nemar-cli |
 | B1 | [Design records ADRs 0011 to 0014](../orcid-mock-plan/.context/plans/production/cards/B1.md) | - | lead | network | claude-opus | done | P0 | 96 | r1 code+comments 7 fixed; r2 clean | 2026-11-28T15:48-08:00 | 1d | merged c044996 into epic branch |
 | B2.1 | [Admin token and gate, baseline, body cap, cookie](../orcid-mock-plan/.context/plans/production/cards/B2.1.md) | - | worker-hard | network | - | todo | B1, A1.4 | - | - | - | 2d | issue #87 |
-| B3 | [Versioned Durable Object store, contract in workerd](../orcid-mock-plan/.context/plans/production/cards/B3.md) | - | worker-hard | network | claude-worker | review | B1 | 98 | - | 2026-11-28T19:11-08:00 | 2d | r1 fix round + lead decisions sent |
+| B3 | [Versioned Durable Object store, contract in workerd](../orcid-mock-plan/.context/plans/production/cards/B3.md) | - | worker-hard | network | claude-worker | review | B1 | 98 | - | 2026-11-28T19:11-08:00 | 2d | r1 fixed at b6b66c6; r2 delta review running |
 | B2.2 | [Helpers and conformance send the token](../orcid-mock-plan/.context/plans/production/cards/B2.2.md) | - | worker | network | - | todo | B2.1 | - | - | - | 1d | issue #89 |
 | B4 | [Self-hosted Worker entry](../orcid-mock-plan/.context/plans/production/cards/B4.md) | - | worker-hard | network | - | todo | B2.2, B3, A5.1 | - | - | - | 2d | issue #90 |
 | B5 | [Owner: scratch Cloudflare deploy (wrangler@4)](../orcid-mock-plan/.context/plans/production/cards/B5.md) | - | - | owner | - | todo | B4 | - | - | - | 1d | issue #91 |
@@ -107,7 +107,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | Q3 | A4.1 | May the Release workflow's npm job use the npm CLI (publish, dist-tag), the one exception to Bun-only (ADR 0010)? | Yes, with trusted publishing (Recommended) / Stage-only tokens: npm stage publish plus your 2FA per release / Wait for bun OIDC (automated npm releases stop ~January 2027) | none | 2026-12-02T17:00 | closed | Yes: npm CLI with trusted publishing in the release npm job (ADR 0010) (owner, 2026-11-28T14:42-08:00) |
 | Q4 | B1 | Where do paths 3 and 4 run, and does Epic B start now (plan D2, D7)? | Cloudflare, start now: own branch, Track A first, nothing on main before v1.0.0 (Recommended) / Cloudflare, hold Epic B until v1.0.0 / A container on NEMAR infrastructure (lead re-plans) | none | 2026-11-30T17:00 | closed | Cloudflare, Epic B starts now, nothing on main before v1.0.0; NEMAR infra if CPU time is high (revisit at CP2) (owner, 2026-11-28T14:42-08:00) |
 | Q5 | A5.1 | What does 1.0.0 promise about change (plan D15)? | README Versioning names the public surface; additive changes and fidelity fixes are minors in release notes; latest minor gets security fixes (Recommended) / Same, but response-changing fidelity fixes are majors / No written policy | none | 2026-12-07T17:00 | closed | Minor for fixes (README Versioning; additive and fidelity fixes are minors; latest minor gets security fixes) (owner, 2026-11-28T14:42-08:00) |
-| Q11 | - | A4.1: may ADR 0010's npm exception also cover installing npm 11.21.3 (exact, immutable) in the release npm job, since no Node 24 release yet bundles npm 11.21 (needed to move dist-tags under trusted publishing)? | Accept exact npm 11.21.3 (Recommended) / Bundled npm, owner moves next by hand / Wait for a Node 24 bundling npm 11.21 | none | 2026-12-01 | open |  |
+| Q11 | - | A4.1: may ADR 0010's npm exception also cover installing npm 11.21.3 (exact, immutable) in the release npm job, since no Node 24 release yet bundles npm 11.21 (needed to move dist-tags under trusted publishing)? | Accept exact npm 11.21.3 (Recommended) / Bundled npm, owner moves next by hand / Wait for a Node 24 bundling npm 11.21 | none | 2026-12-01 | closed | Accept exact npm 11.21.3 (owner, 2026-11-28T22:53-08:00) |
 
 ## Proposals
 
@@ -125,20 +125,20 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | impl-B1 | implementer | claude-opus | opus xhigh | B1 | 15:50 | done |
 | rev-B1 | reviewer |  | opus medium | B1 | 16:25 | done |
 | rev-B1-r2 | reviewer |  | opus medium | B1 | 16:45 | done |
-| impl-B3 | implementer | claude-worker | opus xhigh | B3 | 19:15 | running |
+| impl-B3 | implementer | claude-worker | opus xhigh | B3 | 19:15 | waiting |
 | impl-A1.4 | implementer | claude-worker | opus xhigh | A1.4 | 19:15 | done |
 | rev-A1.1-code | reviewer |  | opus medium | A1.1 | 19:25 | done |
 | rev-A1.1-tests | reviewer |  | opus medium | A1.1 | 19:25 | done |
 | rev-A1.1-r2 | reviewer |  | opus medium | A1.1 | 19:55 | done |
 | impl-A1.2 | implementer | claude-worker | haiku max | A1.2 | 20:30 | done |
 | rev-B3-code | reviewer |  | opus medium | B3 | 20:00 | done |
-| rev-B3-tests | reviewer |  | opus medium | B3 | 20:00 | done |
+| rev-B3-tests | reviewer |  | opus medium | B3 | 20:00 | running |
 | rev-B3-types | reviewer |  | opus medium | B3 | 20:00 | done |
 | rev-A1.4-code | reviewer |  | opus medium | A1.4 | 20:30 | done |
 | rev-A1.4-tests | reviewer |  | opus medium | A1.4 | 20:30 | done |
 | rev-A1.4-errors | reviewer |  | opus medium | A1.4 | 20:30 | done |
 | rev-A1.2 | reviewer |  | opus medium | A1.2 | 20:40 | done |
-| impl-A4.1 | implementer | claude-worker | opus xhigh | A4.1 | 20:45 | waiting |
+| impl-A4.1 | implementer | claude-worker | opus xhigh | A4.1 | 20:45 | running |
 | impl-A1.3 | implementer | claude-worker | opus medium | A1.3 | 21:00 | done |
 | rev-A1.3 | reviewer |  | opus medium | A1.3 | 21:10 | done |
 | rev-A1.4-r2 | reviewer |  | opus medium | A1.4 | 21:20 | done |

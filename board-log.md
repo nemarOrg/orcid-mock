@@ -21,6 +21,7 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-28T16:18-08:00 | lead a1-1-bounds: A1.1 finishes without the oversized test; new step A1.4 bounded fixture validation (ADR 0016: 5000 values per record, 100-issue cap); A3.1 depends on A4.1 and A1.4; B2.1 depends on B1 and A1.4; patch notes routed (commit 3a89117) | lead |  |
 | 2026-11-28T19:45-08:00 | lead b3-limits: 2 MiB is the pinned Miniflare 4 workerd only (Cloudflare 8 MB, workerd 8 MiB+34 since v1.20260925.1); ADR 0012 figure stands; .memory entry in PR #98; users read as written accepted, ADR 0012 sentence clarified; B4 caps nonce and redirect_uri at 2,000 characters on the public authorize route (ORCID column widths), amends ADR 0012 and ADR 0004 (commit 270f211) | lead |  |
 | 2026-11-28T19:59-08:00 | lead a4-1-npm: option (a) npm 11.21.3 exact in the npm job on Node 24.21.0, next moved after prerelease publishes and stable releases; R22 dist-tag risk; Worker body cap 2 MiB (D10, B4); P1 accepted (scratch per card); patch notes routed; CP-W carried items (commit 20a3247) | lead |  |
+| 2026-11-28T22:53-08:00 | Owner 2026-11-28 Q11: ADR 0010's npm exception also covers installing exactly npm 11.21.3 in the release npm job (option a) | owner |  |
 
 ## Log
 
@@ -66,3 +67,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-28T19:56-08:00 | epic sync 1e0ab81 green (848 pass, Biome 2.6.8), pushed |
 | 2026-11-28T19:57-08:00 | A1.4 r1 fixes pushed (92d4881, CI green, 881 tests); r2 delta review dispatched (cycle-message deviation judged there) |
 | 2026-11-28T19:58-08:00 | A1.4 merged (18a9afe); epic sync conflict in .context/decisions/README.md, aborted, lead sync card queued; B2.1 held until the sync |
+| 2026-11-28T22:53-08:00 | owner Q11 accepted (exact npm 11.21.3); A4.1 resumed; B3 r1 fixes pushed (b6b66c6, CI green, 906 tests); r2 delta review sent to rev-B3-tests; B3's MemoryStore question queued for the lead |
