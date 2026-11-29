@@ -105,11 +105,16 @@ Issue and PR bodies keep each paragraph on one line; use only existing labels (`
 - **Epic sync.** After every merge into `main` while an epic branch exists, and before opening an epic's final PR:
   ```bash
   E=/Users/yahya/Documents/git/nemar/orcid-mock-worktrees/epic-SLUG
-  git -C "$E" fetch origin && git -C "$E" merge --no-ff origin/main -m "chore: merge main into the epic branch"
+  git -C "$E" fetch origin && git -C "$E" merge --ff-only origin/feature/issue-EPIC-epic-SLUG
+  git -C "$E" merge --no-ff origin/main -m "chore: merge main into the epic branch"
   (cd "$E" && bun install --frozen-lockfile && bun run lint && bun run typecheck && bun run test) && git -C "$E" push
   ```
-  On a merge conflict: `git -C "$E" merge --abort`, set the in-flight epic step's Next to `epic sync conflict`, and call the lead for a sync card.
-  On red gates after a clean merge: `git -C "$E" reset --hard origin/feature/issue-EPIC-epic-SLUG` (it drops only your unpushed merge), treat it as a red gate on the epic branch, and call the advisor; never push a red merge.
+  The `--ff-only` line takes in the phase PRs merged on GitHub since the last sync; if it fails, the local epic branch holds a commit that `origin` lacks: stop and call the lead.
+  On a merge conflict whose only conflicted path is `.context/decisions/README.md` (the ADR index), run `E="$E" zsh /Users/yahya/Documents/git/nemar/orcid-mock-plan/.context/plans/production/scripts/merge-adr-index.sh`.
+  If it prints `INDEX-OK`, run `git -C "$E" add .context/decisions/README.md && git -C "$E" commit --no-edit`, then the gates and push line above, and log the entries it names.
+  The lead decided on 2026-11-28 (sync-1) that this case needs no sync card: the script refuses everything except main adding whole index entries that the epic branch lacks.
+  On any other conflict, or a `STOP` line: `git -C "$E" merge --abort`, set the in-flight epic step's Next to `epic sync conflict`, and call the lead for a sync card.
+  On red gates after the merge, clean or resolved by the script: `git -C "$E" reset --hard origin/feature/issue-EPIC-epic-SLUG` (it drops only your unpushed merge), treat it as a red gate on the epic branch, and call the advisor; never push a red merge.
 - **Epic final PR** (B6, C7), after the epic sync and before dispatching the seam reviewer:
   ```bash
   gh pr create --repo nemarOrg/orcid-mock --base main --head feature/issue-EPIC-epic-SLUG \
