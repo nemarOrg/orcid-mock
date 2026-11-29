@@ -717,8 +717,6 @@ export class DurableObjectStore implements Store {
    * Stores a token under its access token, as MemoryStore's #insertToken does: the refresh token
    * now finds this token alone, so it is cleared from any token that held it, and a token stored
    * before under the same access token is replaced, its refresh token with it.
-   * MemoryStore also forgets a refresh token when a token that once carried it, and has since
-   * lost it to a later token, is replaced or deleted; here that later token keeps it.
    * Runs inside the caller's transaction.
    */
   #insertToken(text: string, token: TokenRecord): void {
