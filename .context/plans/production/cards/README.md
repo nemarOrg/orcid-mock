@@ -14,6 +14,7 @@ The plan pack is on `main` (step P0), so `.context/plans/production/` exists in 
 - Run every gate yourself and quote its last lines; a value you computed is never reported as measured.
 - Stop and report on any stop condition, or when the card seems wrong; do not redesign.
 - No computer use, no visible graphical runs, no secrets: never read, print, or paste a token, a secret, or a `.env` value.
+- Keep scratch files (downloads, logs, evidence) in a subdirectory of the session's scratchpad directory named after your card in lowercase with a hyphen for the dot (`a4-1/` for A4.1, `b2-1/` for B2.1), never in the worktree or `/tmp`; put each download in its own empty subdirectory there, and name evidence in your report by absolute path.
 - Your final message is the report, in the card's schema, at most 25 lines.
 
 ## Project rules that every card inherits
