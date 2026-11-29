@@ -35,3 +35,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-28T16:01-08:00 | A1.1 worker stopped: PR #95 draft, bumps and guard tests green; unbounded fixture arrays cause 500 on large bodies; lead called (a1-1-bounds) |
 | 2026-11-28T16:05-08:00 | B1 reported PR #96 (ADRs 0011-0014), verified; r1 reviewer dispatched; patch notes saved for the lead |
 | 2026-11-28T16:08-08:00 | B1 r1: 3 important + 4 suggestions (ADR wording); fix round to impl-B1 |
+| 2026-11-28T16:17-08:00 | B1 r1 fixes pushed (c0ffc95, checks green); r2 delta review dispatched |
