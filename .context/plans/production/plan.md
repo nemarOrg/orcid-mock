@@ -341,7 +341,7 @@ Gate: `curl -s https://registry.npmjs.org/@nemarorg%2forcid-mock/1.0.0-rc.2 | jq
 **A5.1 README: which way to run it, versioning; supported versions** · host `claude` · tier worker · depends A3.2 · [card](cards/A5.1.md)
 Goal: the README opens with a table of the four paths, has a "Versioning" section naming the public surface, every install command works against rc.1, and `SECURITY.md` says which versions get fixes.
 Gate: `grep -c '^## Which way to run it' README.md` and `grep -c '^## Versioning' README.md` each print `1`; each command the card lists prints what it says, quoted in the report.
-Owns: `README.md` (except Contributing), `SECURITY.md` (one supported-versions line), the Bun version in the header comment of `clients/node/src/client.ts`.
+Owns: `README.md` (except Contributing), `SECURITY.md` (one supported-versions line), the Bun version in the header comment of `clients/node/src/client.ts`, the status line of ADR 0010.
 
 **A5.2 Seam review of Track A before `1.0.0`** · host `claude` · tier reviewer · depends A4.3, A5.1, A2.2, A1.3 · [card](cards/A5.2.md)
 Goal: a `project:pr-review-toolkit` seam review of everything merged to `main` since `15ea4b4` finds every Track A goal met.
