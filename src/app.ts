@@ -24,6 +24,9 @@ export interface AppDeps {
 
 export type AppEnv = { Variables: { deps: AppDeps } };
 
+/** What every entry that serves the app calls, and what each wrapper around it returns. */
+export type FetchHandler = Hono<AppEnv>["fetch"];
+
 /** Which error shape a path answers in: ORCID's record API, OAuth, or the admin API. */
 function errorFamily(path: string): "record" | "oauth" | "admin" {
   if (path === "/v3.0" || path.startsWith("/v3.0/")) return "record";

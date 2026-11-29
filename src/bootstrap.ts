@@ -1,8 +1,8 @@
 // The portable composition root: a users file in, a mock app and its store out.
 // server.ts uses it, and so will the Worker entry, so both build the app the same way.
 import type { Hono } from "hono";
-import { ADMIN_TOKEN_DIGEST_BYTES, type FetchHandler, withAdminGate } from "./admin-gate";
-import { type AppEnv, createApp } from "./app";
+import { ADMIN_TOKEN_DIGEST_BYTES, withAdminGate } from "./admin-gate";
+import { type AppEnv, createApp, type FetchHandler } from "./app";
 import { DEFAULT_MAX_REQUEST_BODY_BYTES, withBodyCap } from "./body-cap";
 import type { CoreConfig } from "./config";
 import { FixtureError, parseUsersFile } from "./fixtures/load";
@@ -10,7 +10,8 @@ import { createLogger, type Logger } from "./log";
 import { MemoryStore } from "./store/memory";
 import type { Store } from "./store/types";
 
-export { digestAdminToken, type FetchHandler } from "./admin-gate";
+export { digestAdminToken } from "./admin-gate";
+export type { FetchHandler } from "./app";
 export { DEFAULT_MAX_REQUEST_BODY_BYTES } from "./body-cap";
 
 export interface MockOptions {

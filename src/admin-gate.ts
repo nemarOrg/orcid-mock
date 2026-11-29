@@ -4,13 +4,9 @@
 // route it, so neither a percent-encoded path nor a routing bug can skip it, and again in the admin
 // router's own middleware (`src/routes/admin.ts`) as a second layer. Both layers call
 // `adminRefusal`, so they cannot disagree.
-import type { Hono } from "hono";
-import type { AppEnv } from "./app";
+import type { FetchHandler } from "./app";
 import type { CoreConfig } from "./config";
 import type { Logger } from "./log";
-
-/** What every entry that serves the app calls: Hono's own `fetch` signature. */
-export type FetchHandler = Hono<AppEnv>["fetch"];
 
 /** The length of a SHA-256 digest, the only form in which the app holds the admin token. */
 export const ADMIN_TOKEN_DIGEST_BYTES = 32;

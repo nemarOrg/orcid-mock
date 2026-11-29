@@ -2,7 +2,7 @@
 // for every path, routed or not. The Bun server's socket has its own cap of the same default size
 // (`src/server.ts`); a Worker has only this one below what Cloudflare's plan allows.
 // orcid-mock's own rule, not ORCID's.
-import type { FetchHandler } from "./admin-gate";
+import type { FetchHandler } from "./app";
 import type { Logger } from "./log";
 
 /** The default cap: 8 MiB, the Bun server's own. */
