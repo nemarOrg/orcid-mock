@@ -17,7 +17,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createMockApp } from "../src/bootstrap";
 import { countJsonValues, FixtureError, parseUsersFile, zodIssues } from "../src/fixtures/load";
-import { MAX_ISSUES, MAX_RECORD_VALUES, UsersFile } from "../src/fixtures/schema";
+import {
+  crossRecordIssues,
+  crossUserIssues,
+  deprecationIssues,
+  MAX_ISSUES,
+  MAX_RECORD_VALUES,
+  UsersFile,
+} from "../src/fixtures/schema";
 import { mintOrcidId } from "../src/orcid-id";
 import { MAX_REQUEST_BODY_BYTES } from "../src/server";
 import { spawnCli, startTestServer, type TestServer } from "./harness";
@@ -375,6 +382,65 @@ function deprecatedUsers(ids: string[], to: (i: number) => number | undefined) {
     };
   });
 }
+
+describe("the rules that compare records stop at 100 issues", () => {
+  const email = {
+    email: "same@example.test",
+    primary: true,
+    verified: true,
+    visibility: "private",
+  };
+
+  test("crossUserIssues on 20,000 users who share one email", () => {
+    const users = Array.from({ length: 20_000 }, () => ({ emails: [email] }));
+    const issues = crossUserIssues(users);
+    expect(issues).toHaveLength(MAX_ISSUES);
+    expect(issues.at(-1)?.path).toEqual(["users", MAX_ISSUES, "emails", 0, "email"]);
+  });
+
+  test("crossUserIssues with `from` reports only the later users, against every earlier one", () => {
+    const users = Array.from({ length: 3 }, () => ({ emails: [email] }));
+    expect(crossUserIssues(users, { from: 2 })).toEqual([
+      {
+        path: ["users", 2, "emails", 0, "email"],
+        message: "Duplicate email same@example.test (first used by users[0], case-insensitive)",
+      },
+    ]);
+  });
+
+  test("crossRecordIssues on 150 copies of one client, and on clients then users", () => {
+    const client = { client_id: "APP-SAME" };
+    expect(crossRecordIssues({ clients: Array(150).fill(client), users: [] })).toHaveLength(
+      MAX_ISSUES,
+    );
+    // 59 duplicate clients leave room for 41 of the 59 duplicate emails.
+    const mixed = crossRecordIssues({
+      clients: Array(60).fill(client),
+      users: Array.from({ length: 60 }, () => ({ emails: [email] })),
+    });
+    expect(mixed).toHaveLength(MAX_ISSUES);
+    expect(mixed[58]?.path).toEqual(["clients", 59, "client_id"]);
+    expect(mixed.at(-1)?.path).toEqual(["users", 41, "emails", 0, "email"]);
+  });
+
+  test("deprecationIssues on 150 records deprecated to themselves", () => {
+    const users = distinctIds(150, "self").map((orcid) => ({ orcid, deprecated_to: orcid }));
+    const issues = deprecationIssues(users);
+    expect(issues).toHaveLength(MAX_ISSUES);
+    expect(issues.at(-1)?.path).toEqual(["users", MAX_ISSUES - 1, "deprecated_to"]);
+    expect(deprecationIssues(users, { from: 149 })).toHaveLength(1);
+  });
+
+  test("a users file of 75 two-record deprecation cycles reports 100 issues and the stop", () => {
+    const users = deprecatedUsers(distinctIds(150, "pairs"), (i) => i ^ 1);
+    const result = parseUsersFile({ clients: [], users }, 0);
+    expect(result.ok).toBe(false);
+    const issues = result.ok ? [] : result.issues;
+    expect(issues).toHaveLength(MAX_ISSUES + 1);
+    expect(issues[MAX_ISSUES - 1]?.path).toBe(`users[${MAX_ISSUES - 1}].deprecated_to`);
+    expect(issues[MAX_ISSUES]?.message.startsWith(STOP)).toBe(true);
+  });
+});
 
 describe("the deprecation rules are linear", () => {
   test("a valid chain of 50,000 deprecated records loads in under two seconds", () => {
