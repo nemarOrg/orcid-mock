@@ -4,7 +4,7 @@
 // The mock never derives its own address from the request (its `PUBLIC_BASE_URL` fixes the issuer
 // and every URL it emits), so the host port must be chosen before the container starts and the
 // base URL handed to it. The port is bound explicitly, on the loopback interface only: the admin
-// API has no authentication.
+// API has no authentication unless an admin token is set (`withAdminToken`).
 import { readFileSync } from "node:fs";
 import { createServer } from "node:net";
 import {
@@ -16,7 +16,7 @@ import {
   Wait,
 } from "testcontainers";
 import { OrcidMockClient } from "./client.js";
-import { CONTAINER_PORT, CONTAINER_USERS_PATH, resolveImage } from "./shared.js";
+import { CONTAINER_PORT, CONTAINER_USERS_PATH, resolveAdminToken, resolveImage } from "./shared.js";
 import { OrcidMockStartError, type UsersInput } from "./start.js";
 
 export { OrcidMockStartError, type UsersInput } from "./start.js";
@@ -76,10 +76,13 @@ export class StartedOrcidMockContainer extends AbstractStartedContainer {
   /** A client for the admin API and the headless sign-in. */
   readonly client: OrcidMockClient;
 
-  constructor(started: StartedTestContainer, baseUrl: string) {
+  constructor(started: StartedTestContainer, baseUrl: string, adminToken?: string) {
     super(started);
     this.baseUrl = baseUrl;
-    this.client = new OrcidMockClient(baseUrl);
+    this.client =
+      adminToken === undefined
+        ? new OrcidMockClient(baseUrl)
+        : new OrcidMockClient(baseUrl, { adminToken });
   }
 }
 
@@ -93,13 +96,18 @@ export class StartedOrcidMockContainer extends AbstractStartedContainer {
  * The image is the constructor argument, else `ORCID_MOCK_IMAGE`, else the image that matches
  * this package's version. The Docker daemon must be on the machine that runs the tests, since the
  * base URL is `http://localhost:<port>`.
+ *
+ * When `ORCID_MOCK_ADMIN_TOKEN` is set, or `withAdminToken` names a token, the container starts
+ * with it as `ADMIN_TOKEN` and the started client sends it on every admin call.
  */
 export class OrcidMockContainer extends GenericContainer {
   #containerId: string | undefined;
   #logTail = "";
+  #adminToken: string | undefined;
 
   constructor(image?: string) {
     super(resolveImage(image));
+    this.#setAdminToken(resolveAdminToken());
     this.withEnvironment({ HOST: "0.0.0.0" })
       .withWaitStrategy(Wait.forLogMessage(READY))
       .withStartupTimeout(60_000)
@@ -115,6 +123,22 @@ export class OrcidMockContainer extends GenericContainer {
   withImage(image: string): this {
     this.imageName = ImageName.fromString(image);
     return this;
+  }
+
+  /**
+   * Requires this admin token (`ADMIN_TOKEN` in the container, at least 32 visible characters, as
+   * `openssl rand -hex 32` prints) and gives it to the started client. It replaces whatever
+   * `ORCID_MOCK_ADMIN_TOKEN` said; an empty string means no token.
+   */
+  withAdminToken(token: string): this {
+    this.#setAdminToken(token === "" ? undefined : token);
+    return this;
+  }
+
+  #setAdminToken(token: string | undefined): void {
+    this.#adminToken = token;
+    if (token === undefined) delete this.environment.ADMIN_TOKEN;
+    else this.withEnvironment({ ADMIN_TOKEN: token });
   }
 
   /**
@@ -142,7 +166,11 @@ export class OrcidMockContainer extends GenericContainer {
       this.#containerId = undefined;
       this.#logTail = "";
       try {
-        const started = new StartedOrcidMockContainer(await super.start(), baseUrl);
+        const started = new StartedOrcidMockContainer(
+          await super.start(),
+          baseUrl,
+          this.#adminToken,
+        );
         await waitUntilReachable(started.client);
         return started;
       } catch (error) {

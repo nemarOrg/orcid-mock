@@ -34,3 +34,16 @@ export function urlFromEnv(): string | undefined {
   const url = process.env.ORCID_MOCK_URL;
   return url === undefined || url === "" ? undefined : url;
 }
+
+/** The variable a helper reads the admin token from when no option names one. */
+export const ADMIN_TOKEN_VARIABLE = "ORCID_MOCK_ADMIN_TOKEN";
+
+/**
+ * An explicit, non-empty token wins over `ORCID_MOCK_ADMIN_TOKEN`; an empty one counts as none.
+ * Undefined means the admin calls carry no token, which a mock started without one expects.
+ */
+export function resolveAdminToken(option?: string): string | undefined {
+  if (option !== undefined && option !== "") return option;
+  const fromEnv = process.env[ADMIN_TOKEN_VARIABLE];
+  return fromEnv !== undefined && fromEnv !== "" ? fromEnv : undefined;
+}

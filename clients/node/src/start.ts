@@ -17,6 +17,11 @@ export interface StartOrConnectOptions {
   image?: string;
   /** Users for a container. Connecting to a running instance cannot apply them, and throws. */
   users?: UsersInput;
+  /**
+   * The admin token. Default `ORCID_MOCK_ADMIN_TOKEN`. A running instance must have been started
+   * with it; a container is started with it as `ADMIN_TOKEN`. Unset: no token, as before.
+   */
+  adminToken?: string;
 }
 
 /** A mock the test can use, wherever it runs. */
@@ -49,7 +54,10 @@ export async function startOrConnect(options: StartOrConnectOptions = {}): Promi
         `ORCID_MOCK_URL is set (${url}), so a running orcid-mock is used and its users cannot be set here. Load them where it starts, or unset ORCID_MOCK_URL to start a container.`,
       );
     }
-    const client = new OrcidMockClient(url);
+    const client =
+      options.adminToken === undefined
+        ? new OrcidMockClient(url)
+        : new OrcidMockClient(url, { adminToken: options.adminToken });
     try {
       await client.health();
     } catch (error) {
@@ -76,6 +84,9 @@ export async function startOrConnect(options: StartOrConnectOptions = {}): Promi
   const { OrcidMockContainer } = await import("./testcontainers.js");
   const container = new OrcidMockContainer(options.image);
   if (options.users !== undefined) container.withUsers(options.users);
+  if (options.adminToken !== undefined && options.adminToken !== "") {
+    container.withAdminToken(options.adminToken);
+  }
   const started = await container.start();
   return {
     baseUrl: started.baseUrl,
