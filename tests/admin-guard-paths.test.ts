@@ -133,13 +133,29 @@ function leakIn(text: string): string | undefined {
   return leaks.find((leak) => text.includes(leak));
 }
 
-/** Null when the reply is the guard's 403 or a 404 and holds nothing it must not; else why not. */
-function refusalProblem(reply: RecordReply, guard: { error: string }): string | null {
+/**
+ * The path the app routes on: the target resolved as a URL, which removes dot segments and turns
+ * backslashes into slashes as Bun does (and `src/server.ts` when it rebuilds a request), then
+ * decoded with `decodeURI` as Hono's router decodes it. The target is appended to an origin as
+ * text, so a target such as `//x` stays a path instead of being read as protocol-relative.
+ */
+function routedPath(target: string): string {
+  return decodeURI(new URL(`http://127.0.0.1${target}`).pathname);
+}
+
+/**
+ * Null when the reply is the one the guard must give, else why not. A target that routes under
+ * /__admin/ reaches the admin router, whose guard runs for every path in it, so it must be the
+ * guard's 403; any other target never reaches that router and must be the app's 404.
+ */
+function guardProblem(reply: RecordReply, target: string, guard: { error: string }): string | null {
   const leak = leakIn(reply.text);
   if (leak !== undefined) return `${reply.status} with ${leak} in the body`;
-  if (reply.status === 404) return null;
-  if (reply.status === 403 && Bun.deepEquals(reply.json, guard)) return null;
-  return `${reply.status} ${reply.text.slice(0, 200)}`;
+  const expected = routedPath(target).startsWith("/__admin/")
+    ? { status: 403, json: guard }
+    : { status: 404, json: { error: "not_found" } };
+  if (reply.status === expected.status && Bun.deepEquals(reply.json, expected.json)) return null;
+  return `${reply.status} ${reply.text.slice(0, 200)} instead of ${expected.status} ${JSON.stringify(expected.json)}`;
 }
 
 function jsonHeaders(body: unknown): { headers: Record<string, string>; text: string } {
@@ -201,7 +217,7 @@ describe("the admin guard holds for every variant of every admin path", () => {
             shape.host,
             text,
           );
-          const problem = refusalProblem(reply, shape.guard);
+          const problem = guardProblem(reply, variant.path, shape.guard);
           if (problem !== null) {
             problems.push(`${variant.path} (${variant.label}, ${shape.name}): ${problem}`);
           }
@@ -211,22 +227,13 @@ describe("the admin guard holds for every variant of every admin path", () => {
       expect(await snapshot()).toEqual(baseline);
     });
   }
-
-  test("the plain path is the guard's 403 for both shapes, not a 404", async () => {
-    // A 404 is accepted for the variants that route nowhere; the plain path must meet the guard.
-    const path = "/__admin/users";
-    const host = await rawRequest(server, "GET", path, {}, FOREIGN_HOST);
-    const origin = await rawRequest(server, "GET", path, { Origin: FOREIGN_ORIGIN });
-    expect([host.status, host.json]).toEqual([403, { error: "forbidden_host" }]);
-    expect([origin.status, origin.json]).toEqual([403, { error: "forbidden_origin" }]);
-  });
 });
 
 describe("the record middleware runs for every variant of a record path", () => {
   // With no `Accept` header the record read is ORCID's 406 (tests/record-accept.test.ts). A variant
-  // that does not route to the read is a 404; none may be a 200. Every reply from a path that
-  // decodes to one under /v3.0/ carries the headers the record middleware sets, which shows that it
-  // ran.
+  // that does not route to the read is a 404; none may be a 200. Every reply from a target that
+  // routes under /v3.0/ (see `routedPath`) carries the headers the record middleware sets, which
+  // shows that it ran.
   test("no Accept header: the plain path is a 406, no variant is a 200", async () => {
     const id = userIds[0] ?? "";
     const variants = pathVariants("v3.0", `/${id}/record`, ["%763.0", "v3%2E0", "v3%2e0"]);
@@ -238,7 +245,7 @@ describe("the record middleware runs for every variant of a record path", () => 
         problems.push(`${variant.path} (${variant.label}): ${reply.status} ${reply.text}`);
         continue;
       }
-      if (decodeURI(variant.path).startsWith("/v3.0/")) {
+      if (routedPath(variant.path).startsWith("/v3.0/")) {
         const headers = Object.fromEntries(
           Object.keys(RECORD_HEADERS).map((name) => [name, reply.headers.get(name)]),
         );
