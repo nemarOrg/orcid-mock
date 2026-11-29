@@ -74,3 +74,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-28T23:07-08:00 | epic sync done: c30407c (main 18a9afe merged, index resolved by script, TREE-OK, 939 pass), pushed; B3.1 added (#103) |
 | 2026-11-28T23:08-08:00 | dispatched impl-B2.1 (#87) and impl-B3.1 (#103) on epic c30407c; Agents today 30/30, further dispatches wait for the daily reset |
 | 2026-11-28T23:13-08:00 | B3.1 reported PR #104 (MemoryStore refresh index), verified (scope, checks green, 943 tests); review held: Agents today at 30/30, resumes after the 00:00 reset |
+| 2026-11-28T23:13-08:00 | A4.1 reported PR #102 (ADR 0010, npm 11.21.3 OIDC publish job), dry run 46236595048 green; review held for the budget reset |

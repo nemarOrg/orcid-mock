@@ -63,7 +63,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | P0 | [Pack PR: review, owner merges](../orcid-mock-plan/.context/plans/production/cards/P0.md) | - | reviewer | network | claude-worker | done | - | 69 | r1 code+comments 7 fixed; r2 clean | 2026-11-28T14:44-08:00 | 2h | merged 2026-11-28 (regular merge) |
 | A1.1 | [Security bumps and admin-guard tests](../orcid-mock-plan/.context/plans/production/cards/A1.1.md) | - | worker-hard | network | claude-worker | done | P0 | 95 | r1 code clean, tests 4 fixed; r2 clean | 2026-11-28T15:47-08:00 | 1d | merged to main |
 | A1.2 | [Bun five pins and Actions pins](../orcid-mock-plan/.context/plans/production/cards/A1.2.md) | - | worker-light | network | claude-worker | done | A1.1 | 99 | r1 code clean | 2026-11-28T19:26-08:00 | 4h | merged to main |
-| A4.1 | [Trusted publishing for npm (ADR 0010)](../orcid-mock-plan/.context/plans/production/cards/A4.1.md) | - | worker-hard | network | claude-worker | active | A1.2 | - | - | 2026-11-28T19:39-08:00 | 1d | finishing per lead ruling (a), Q11 accepted |
+| A4.1 | [Trusted publishing for npm (ADR 0010)](../orcid-mock-plan/.context/plans/production/cards/A4.1.md) | - | worker-hard | network | claude-worker | review | A1.2 | 102 | - | 2026-11-28T19:39-08:00 | 1d | verified; review waits for the daily budget reset |
 | A1.3 | [Tool bumps](../orcid-mock-plan/.context/plans/production/cards/A1.3.md) | - | worker | network | claude-worker | done | A1.2 | 101 | r1 code 1 fixed (one-line bump, no r2) | 2026-11-28T19:41-08:00 | 1d | merged to main |
 | A2.1 | [Owner: npm scope, OIDC check, PyPI, public packages](../orcid-mock-plan/.context/plans/production/cards/A2.1.md) | - | - | owner | - | owner | - | - | - | - | 1d | issue #75 |
 | A2.2 | [Owner: sandbox client and a green sandbox run](../orcid-mock-plan/.context/plans/production/cards/A2.2.md) | - | - | owner | - | owner | - | - | - | - | 1d | issue #76 |
@@ -139,7 +139,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | rev-A1.4-tests | reviewer |  | opus medium | A1.4 | 20:30 | done |
 | rev-A1.4-errors | reviewer |  | opus medium | A1.4 | 20:30 | done |
 | rev-A1.2 | reviewer |  | opus medium | A1.2 | 20:40 | done |
-| impl-A4.1 | implementer | claude-worker | opus xhigh | A4.1 | 20:45 | running |
+| impl-A4.1 | implementer | claude-worker | opus xhigh | A4.1 | 20:45 | waiting |
 | impl-A1.3 | implementer | claude-worker | opus medium | A1.3 | 21:00 | done |
 | rev-A1.3 | reviewer |  | opus medium | A1.3 | 21:10 | done |
 | rev-A1.4-r2 | reviewer |  | opus medium | A1.4 | 21:20 | done |
