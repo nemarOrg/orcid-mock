@@ -7,9 +7,11 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } fr
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Hono } from "hono";
 import { getPath } from "hono/utils/url";
+import { withAdminGate } from "../src/admin-gate";
 import { createMockApp, digestAdminToken } from "../src/bootstrap";
-import { adminTokenFromFile, ConfigError, resolveConfig } from "../src/config";
+import { adminTokenFromFile, ConfigError, type CoreConfig, resolveConfig } from "../src/config";
 import { STARTER_USERS_FILE } from "../src/fixtures/starter";
 import { silentLogger } from "../src/log";
 import { startServer } from "../src/server";
@@ -294,9 +296,20 @@ describe("the gate judges the path that Hono's router routes", () => {
     return path === "/__admin" || path.startsWith("/__admin/");
   }
 
-  test("the targets include both kinds", () => {
-    expect(TARGETS.filter(routesToAdmin).length).toBeGreaterThan(10);
-    expect(TARGETS.filter((target) => !routesToAdmin(target)).length).toBeGreaterThan(5);
+  // The targets Hono routes nowhere under /__admin, so the app's 404 answers them.
+  const ROUTED_ELSEWHERE = [
+    "//__admin/users",
+    "//%5F%5Fadmin/users",
+    "/__ADMIN/users",
+    "/%5F%5FADMIN/users",
+    "/__admin%2Fusers",
+    "/__admin%0A/users",
+    "/__admin;x/users",
+    "/%2F__admin/users",
+  ];
+
+  test("Hono routes exactly the expected targets elsewhere", () => {
+    expect(TARGETS.filter((target) => !routesToAdmin(target))).toEqual(ROUTED_ELSEWHERE);
   });
 
   test("every target is refused without the token exactly when it routes under /__admin", async () => {
@@ -344,6 +357,116 @@ describe("the gate judges the path that Hono's router routes", () => {
       const reply = await rawRequest(guarded, "GET", target);
       expect([target, reply.status, reply.json]).toEqual([target, 401, UNAUTHORIZED]);
     }
+  });
+});
+
+describe("each layer refuses on its own", () => {
+  // ADR 0014 makes the wrapper the authoritative layer, and B4's Worker relies on it, so each layer
+  // is tested with the other absent: the wrapper in front of a Hono app that has no admin
+  // middleware at all, and the mock's own app served without the wrapper.
+  const ADMIN_TARGETS = [
+    "/__admin/users",
+    "/%5F%5Fadmin/users",
+    "/%5f%5fadmin/users",
+    "/__%61dmin/users",
+    "/__admin/users%0A",
+    "/__admin/users%E2%80%A8",
+    "/__admin",
+    "/__admin/",
+    "/x/../__admin/users",
+  ];
+  let gateOnly: ReturnType<typeof Bun.serve>;
+  let routerOnly: ReturnType<typeof Bun.serve>;
+  let ordered: ReturnType<typeof Bun.serve>;
+
+  beforeAll(async () => {
+    const digest = await digestAdminToken(TOKEN);
+    const config: CoreConfig = { publicBaseUrl: "http://127.0.0.1:1", logLevel: "error" };
+    const bare = new Hono().all("*", (c) => c.json({ reached: c.req.path }));
+    gateOnly = Bun.serve({
+      port: 0,
+      hostname: "127.0.0.1",
+      fetch: withAdminGate(bare.fetch, {
+        getPath: (request) => bare.getPath(request),
+        config,
+        tokenDigest: digest,
+        log: silentLogger,
+      }),
+    });
+    const opts = {
+      users: STARTER_USERS_FILE,
+      config,
+      nowMs: Date.now(),
+      log: silentLogger,
+      adminTokenDigest: digest,
+    };
+    routerOnly = Bun.serve({
+      port: 0,
+      hostname: "127.0.0.1",
+      fetch: (await createMockApp(opts)).app.fetch,
+    });
+    const capped = await createMockApp({ ...opts, maxRequestBodyBytes: 1024 });
+    ordered = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: capped.fetch });
+  });
+  afterAll(() => {
+    gateOnly.stop(true);
+    routerOnly.stop(true);
+    ordered.stop(true);
+  });
+
+  const at = (server: ReturnType<typeof Bun.serve>) => {
+    const baseUrl = `http://127.0.0.1:${server.port}`;
+    return { baseUrl, publicBaseUrl: baseUrl };
+  };
+
+  test("the wrapper alone refuses every spelling of an admin path, and lets the rest through", async () => {
+    for (const target of ADMIN_TARGETS) {
+      const reply = await rawRequest(at(gateOnly), "GET", target);
+      expect([target, reply.status, reply.headers.get("www-authenticate"), reply.json]).toEqual([
+        target,
+        401,
+        CHALLENGE,
+        UNAUTHORIZED,
+      ]);
+    }
+    for (const target of ["//__admin/users", "/__ADMIN/users", "/oauth/token"]) {
+      const reply = await rawRequest(at(gateOnly), "GET", target);
+      expect([target, reply.status]).toEqual([target, 200]);
+    }
+    const health = await rawRequest(at(gateOnly), "GET", "/__admin/health");
+    expect([health.status, health.json]).toEqual([200, { reached: "/__admin/health" }]);
+  });
+
+  test("the admin router's middleware alone refuses every spelling of an admin path", async () => {
+    for (const target of ADMIN_TARGETS) {
+      const reply = await rawRequest(at(routerOnly), "GET", target);
+      expect([target, reply.status, reply.headers.get("www-authenticate"), reply.json]).toEqual([
+        target,
+        401,
+        CHALLENGE,
+        UNAUTHORIZED,
+      ]);
+    }
+    const health = await rawRequest(at(routerOnly), "GET", "/__admin/health");
+    expect([health.status, health.json]).toEqual([200, { status: "ok", users: 3, clients: 2 }]);
+  });
+
+  test("the gate answers before the body cap reads an unauthenticated body", async () => {
+    // At a 1,024-byte cap, a 2 KB upload without the token is the gate's 401, not the cap's 413.
+    for (const body of ["x".repeat(2048), new TextEncoder().encode("x".repeat(2048))]) {
+      const response = await fetch(`http://127.0.0.1:${ordered.port}/__admin/baseline`, {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body,
+      });
+      expect([response.status, await response.json()]).toEqual([401, UNAUTHORIZED]);
+    }
+    const authorized = await fetch(`http://127.0.0.1:${ordered.port}/__admin/baseline`, {
+      method: "PUT",
+      headers: { "content-type": "application/json", authorization: `Bearer ${TOKEN}` },
+      body: "x".repeat(2048),
+    });
+    expect(authorized.status).toBe(413);
   });
 });
 
@@ -398,8 +521,16 @@ describe("configuring the token", () => {
     }
   });
 
-  test("a short ADMIN_TOKEN, or one with a space, is a configuration error that does not show it", () => {
-    for (const bad of [TOKEN.slice(0, 31), "x", `${TOKEN.slice(0, 20)} ${TOKEN.slice(0, 20)}`]) {
+  test("a short ADMIN_TOKEN, or one with a space, a control character, or a non-ASCII letter, is a configuration error that does not show it", () => {
+    for (const bad of [
+      TOKEN.slice(0, 31),
+      "x",
+      `${TOKEN.slice(0, 20)} ${TOKEN.slice(0, 20)}`,
+      `${TOKEN.slice(0, 20)}\t${TOKEN.slice(0, 20)}`,
+      `${TOKEN}\u0007`,
+      "\u00e9".repeat(40),
+      `${TOKEN}\u00e9`,
+    ]) {
       let error: unknown;
       try {
         resolveConfig({ ADMIN_TOKEN: bad });
