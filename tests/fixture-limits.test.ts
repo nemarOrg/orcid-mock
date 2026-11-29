@@ -18,6 +18,7 @@ import { join } from "node:path";
 import { createMockApp } from "../src/bootstrap";
 import { countJsonValues, FixtureError, parseUsersFile, zodIssues } from "../src/fixtures/load";
 import { MAX_ISSUES, MAX_RECORD_VALUES, UsersFile } from "../src/fixtures/schema";
+import { mintOrcidId } from "../src/orcid-id";
 import { MAX_REQUEST_BODY_BYTES } from "../src/server";
 import { spawnCli, startTestServer, type TestServer } from "./harness";
 
@@ -348,6 +349,77 @@ describe("a users file, validated directly", () => {
       if (parsed.success) continue;
       expect(failed(input)).toEqual(zodIssues(parsed.error));
     }
+  });
+});
+
+/** `count` distinct checksum-valid iDs, minted the way the loader mints them. */
+function distinctIds(count: number, seed: string): string[] {
+  const ids = new Set<string>();
+  for (let i = 0; ids.size < count; i++) {
+    let attempt = 0;
+    let id = mintOrcidId(`${seed}:${i}`, attempt);
+    while (ids.has(id)) id = mintOrcidId(`${seed}:${i}`, ++attempt);
+    ids.add(id);
+  }
+  return [...ids];
+}
+
+/** Users whose iDs are `ids`, the user at index i deprecated to `ids[to(i)]` when that is defined. */
+function deprecatedUsers(ids: string[], to: (i: number) => number | undefined) {
+  return ids.map((orcid, i) => {
+    const target = to(i);
+    return {
+      orcid,
+      name: { given_names: `D${i}`, visibility: "public" },
+      ...(target === undefined ? {} : { deprecated_to: ids[target] }),
+    };
+  });
+}
+
+describe("the deprecation rules are linear", () => {
+  test("a valid chain of 50,000 deprecated records loads in under two seconds", () => {
+    const ids = distinctIds(50_000, "chain");
+    const users = deprecatedUsers(ids, (i) => (i + 1 < ids.length ? i + 1 : undefined));
+    const started = performance.now();
+    const result = parseUsersFile({ clients: [], users }, 0);
+    expect(performance.now() - started).toBeLessThan(2_000);
+    expect(result.ok).toBe(true);
+  });
+
+  test("a chain of 1,500 that ends in a two-record cycle reports only the cycle", () => {
+    const ids = distinctIds(1_500, "tail");
+    const last = ids.length - 1;
+    const users = deprecatedUsers(ids, (i) => (i < last ? i + 1 : last - 1));
+    const result = parseUsersFile({ clients: [], users }, 0);
+    expect(result.ok ? [] : result.issues).toEqual([
+      {
+        path: `users[${last - 1}].deprecated_to`,
+        message: `Deprecation cycle: ${ids[last - 1]} -> ${ids[last]} -> ${ids[last - 1]}`,
+      },
+      {
+        path: `users[${last}].deprecated_to`,
+        message: `Deprecation cycle: ${ids[last]} -> ${ids[last - 1]} -> ${ids[last]}`,
+      },
+    ]);
+  });
+
+  test("a cycle of 10 records is listed in full, and a longer one by its first 10", () => {
+    const issuesOf = (ids: string[]) => {
+      const users = deprecatedUsers(ids, (i) => (i + 1) % ids.length);
+      const result = parseUsersFile({ clients: [], users }, 0);
+      return result.ok ? [] : result.issues;
+    };
+    const ten = distinctIds(10, "ten");
+    expect(issuesOf(ten)[3]?.message).toBe(
+      `Deprecation cycle: ${[...ten.slice(3), ...ten.slice(0, 4)].join(" -> ")}`,
+    );
+    const eleven = distinctIds(11, "eleven");
+    expect(issuesOf(eleven)[0]?.message).toBe(
+      `Deprecation cycle of 11 records: ${eleven.slice(0, 10).join(" -> ")} -> ...`,
+    );
+    const huge = issuesOf(distinctIds(50_000, "huge"));
+    expect(huge).toHaveLength(MAX_ISSUES + 1);
+    expect(Math.max(...huge.map((issue) => issue.message.length))).toBeLessThan(300);
   });
 });
 

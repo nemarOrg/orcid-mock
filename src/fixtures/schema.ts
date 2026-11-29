@@ -432,9 +432,19 @@ export function crossUserIssues(
 }
 
 /**
+ * The longest deprecation cycle whose message lists every record on it; the message for a longer
+ * one lists the first this many and its length, so no message grows with the file (ADR 0016).
+ */
+const CYCLE_IDS_LISTED = 10;
+
+/**
  * Deprecation rules, which need the resolved iDs (minted ones included): a record cannot be
  * deprecated to itself, and following `deprecated_to` from a record must not lead back to it.
- * Each issue's path is `users`, the index, `deprecated_to`.
+ * Each issue's path is `users`, the index, `deprecated_to`; only the users from `from` on are
+ * reported, and at most `limit` issues (see CheckScope).
+ * Linear in the number of users: each iD is classified by one walk, which stops at an iD an
+ * earlier walk classified, so a long chain costs one pass, not one pass per record on it.
+ * iDs are unique by the time this runs (the duplicate-iD rule runs first).
  */
 export function deprecationIssues(
   users: ReadonlyArray<{ orcid: string; deprecated_to?: string | undefined }>,
@@ -444,6 +454,25 @@ export function deprecationIssues(
   for (const user of users) {
     if (user.deprecated_to !== undefined) target.set(user.orcid, user.deprecated_to);
   }
+  // Every record points at most one way, so a walk from an iD either ends, reaches an iD already
+  // classified (then no iD of this walk is on a cycle), or comes back to an iD of this walk (then
+  // the iDs from there on form a cycle, and the ones before it only lead into it).
+  const cycleLength = new Map<string, number>();
+  const classified = new Set<string>();
+  const classify = (start: string): void => {
+    const position = new Map<string, number>();
+    let next: string | undefined = start;
+    while (next !== undefined && !classified.has(next) && !position.has(next)) {
+      position.set(next, position.size);
+      next = target.get(next);
+    }
+    const back = next === undefined ? undefined : position.get(next);
+    for (const [id, at] of position) {
+      if (back !== undefined && at >= back) cycleLength.set(id, position.size - back);
+      classified.add(id);
+    }
+  };
+
   const issues: RawIssue[] = [];
   for (let i = from; i < users.length && issues.length < limit; i++) {
     const user = users[i];
@@ -453,20 +482,28 @@ export function deprecationIssues(
       issues.push({ path, message: "A record cannot be deprecated to itself" });
       continue;
     }
-    const chain = [user.orcid];
-    let next: string | undefined = user.deprecated_to;
-    while (next !== undefined) {
-      chain.push(next);
-      if (next === user.orcid) {
-        issues.push({ path, message: `Deprecation cycle: ${chain.join(" -> ")}` });
-        break;
-      }
-      // A cycle that does not include this record is reported on its own members.
-      if (chain.indexOf(next) !== chain.length - 1) break;
-      next = target.get(next);
+    // A record that only leads into a cycle is not on it; the cycle is reported on its members.
+    if (!classified.has(user.orcid)) classify(user.orcid);
+    const length = cycleLength.get(user.orcid);
+    if (length !== undefined) {
+      issues.push({ path, message: cycleMessage(user.orcid, length, target) });
     }
   }
   return issues;
+}
+
+/** `Deprecation cycle: A -> B -> A`, starting at `start`, which is on a cycle of `length` iDs. */
+function cycleMessage(start: string, length: number, target: ReadonlyMap<string, string>): string {
+  const listed = length <= CYCLE_IDS_LISTED;
+  const ids = [start];
+  let id = start;
+  for (let step = 0; step < (listed ? length : CYCLE_IDS_LISTED - 1); step++) {
+    id = target.get(id) as string;
+    ids.push(id);
+  }
+  return listed
+    ? `Deprecation cycle: ${ids.join(" -> ")}`
+    : `Deprecation cycle of ${formatCount(length)} records: ${ids.join(" -> ")} -> ...`;
 }
 
 /**
