@@ -11,18 +11,19 @@ export interface CoreConfig {
   logLevel: LogLevel;
 }
 
+/**
+ * Where the admin API's bearer token comes from (ADR 0014): ADMIN_TOKEN, already validated, or
+ * `--admin-token-file`, a file the caller reads and validates with `adminTokenFromFile`.
+ */
+export type AdminTokenSource = { kind: "value"; token: string } | { kind: "file"; path: string };
+
 export interface ServerConfig {
   port: number;
   host: string;
   /** Path to a users file, or null for the bundled starter. */
   usersFile: string | null;
-  /**
-   * The admin API's bearer token from ADMIN_TOKEN, validated (ADR 0014); absent when there is none
-   * or when `adminTokenFile` is set, which wins.
-   */
-  adminToken?: string;
-  /** `--admin-token-file`: a file whose contents are the token, read by the caller. */
-  adminTokenFile?: string;
+  /** The admin token's source; absent when there is none, and then the admin API needs none. */
+  adminToken?: AdminTokenSource;
 }
 
 export type ConfigFlags = Partial<
@@ -138,6 +139,26 @@ function parseLogLevel(raw: string, source: string): LogLevel {
   return level;
 }
 
+/**
+ * The admin token's source, or null for none. The flag names a file rather than holding the
+ * token, so `pick` does not apply, though the flag still wins. Unlike every other flag, an empty
+ * `--admin-token-file` is an error rather than unset: `--admin-token-file "$TOKEN_PATH"` with the
+ * variable never set must not leave the admin API open. An empty ADMIN_TOKEN counts as unset.
+ */
+function adminTokenSource(
+  env: Record<string, string | undefined>,
+  flags: ConfigFlags,
+): AdminTokenSource | null {
+  const path = flags["admin-token-file"];
+  if (path === "") {
+    throw new ConfigError(`${ADMIN_TOKEN_FILE_SOURCE}: must name a file, got an empty value`);
+  }
+  if (path !== undefined) return { kind: "file", path };
+  const token = env.ADMIN_TOKEN;
+  if (token === undefined || token === "") return null;
+  return { kind: "value", token: parseAdminToken(token, "ADMIN_TOKEN") };
+}
+
 export function resolveConfig(
   env: Record<string, string | undefined>,
   flags: ConfigFlags = {},
@@ -147,14 +168,7 @@ export function resolveConfig(
   const host = pick(env, flags, "HOST", "host");
   const users = pick(env, flags, "USERS_FILE", "users");
   const level = pick(env, flags, "LOG_LEVEL", "log-level");
-  // The flag names a file rather than holding the token, so `pick` does not apply; it still wins.
-  const tokenFile = flags["admin-token-file"];
-  const envToken = env.ADMIN_TOKEN;
-  let adminToken: Pick<ServerConfig, "adminToken" | "adminTokenFile"> = {};
-  if (tokenFile !== undefined && tokenFile !== "") adminToken = { adminTokenFile: tokenFile };
-  else if (envToken !== undefined && envToken !== "") {
-    adminToken = { adminToken: parseAdminToken(envToken, "ADMIN_TOKEN") };
-  }
+  const adminToken = adminTokenSource(env, flags);
   return {
     core: {
       publicBaseUrl:
@@ -165,7 +179,7 @@ export function resolveConfig(
       port: port.value === undefined ? DEFAULT_PORT : parsePort(port.value, port.source),
       host: host.value ?? DEFAULT_HOST,
       usersFile: users.value ?? null,
-      ...adminToken,
+      ...(adminToken === null ? {} : { adminToken }),
     },
   };
 }

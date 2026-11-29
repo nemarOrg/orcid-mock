@@ -27,7 +27,7 @@ export const MAX_REQUEST_BODY_BYTES = 8 * 1024 * 1024;
 export interface StartOptions {
   /** 0 picks a free port. Default 9700. */
   port?: number;
-  /** Default 127.0.0.1, since the admin API is unauthenticated. */
+  /** Default 127.0.0.1, since the admin API has no token unless one is set. */
   host?: string;
   /** Path to a users file; null or absent serves the bundled starter. */
   usersFile?: string | null;
@@ -135,6 +135,12 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
   const port = server.port ?? 0;
   config.publicBaseUrl = explicitUrl ?? boundUrl(host, port);
 
-  log.info("server_started", { url: config.publicBaseUrl, port, host });
+  // Whether the admin API needs a token, never the token or its digest.
+  log.info("server_started", {
+    url: config.publicBaseUrl,
+    port,
+    host,
+    admin_token: adminTokenDigest === null ? "off" : "on",
+  });
   return { url: config.publicBaseUrl, port, stop: () => server.stop(true) };
 }

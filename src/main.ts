@@ -80,10 +80,13 @@ async function readAdminTokenFile(path: string): Promise<string> {
 
 async function serve(flags: ConfigFlags): Promise<void> {
   const { core, server: serverConfig } = resolveConfig(process.env, flags);
+  const source = serverConfig.adminToken;
   const adminToken =
-    serverConfig.adminTokenFile === undefined
-      ? (serverConfig.adminToken ?? null)
-      : await readAdminTokenFile(serverConfig.adminTokenFile);
+    source === undefined
+      ? null
+      : source.kind === "file"
+        ? await readAdminTokenFile(source.path)
+        : source.token;
   // The handlers go in before the server starts, which can take a while on a large users file: a
   // signal that arrives first would otherwise kill the process with 143 instead of 0. One that
   // arrives before there is a server has nothing to stop, so the process just exits 0.

@@ -348,16 +348,54 @@ describe("the gate judges the path that Hono's router routes", () => {
 });
 
 describe("configuring the token", () => {
-  test("resolveConfig reads ADMIN_TOKEN, lets --admin-token-file win, and treats empty as unset", () => {
-    expect(resolveConfig({ ADMIN_TOKEN: TOKEN }).server.adminToken).toBe(TOKEN);
+  test("resolveConfig reads ADMIN_TOKEN, lets --admin-token-file win, and treats an empty ADMIN_TOKEN as unset", () => {
+    expect(resolveConfig({ ADMIN_TOKEN: TOKEN }).server.adminToken).toEqual({
+      kind: "value",
+      token: TOKEN,
+    });
     expect(resolveConfig({ ADMIN_TOKEN: "" }).server).toEqual(resolveConfig({}).server);
     expect(resolveConfig({}).server.adminToken).toBeUndefined();
     // The flag wins, so a short ADMIN_TOKEN beside it is never looked at.
     const both = resolveConfig({ ADMIN_TOKEN: "short" }, { "admin-token-file": "/run/token" });
-    expect([both.server.adminToken, both.server.adminTokenFile]).toEqual([undefined, "/run/token"]);
-    expect(
-      resolveConfig({ ADMIN_TOKEN: TOKEN }, { "admin-token-file": "" }).server.adminToken,
-    ).toBe(TOKEN);
+    expect(both.server.adminToken).toEqual({ kind: "file", path: "/run/token" });
+  });
+
+  test("an empty --admin-token-file is an error, not unset, even with ADMIN_TOKEN set", () => {
+    for (const env of [{}, { ADMIN_TOKEN: TOKEN }]) {
+      expect(() => resolveConfig(env, { "admin-token-file": "" })).toThrow(
+        "ADMIN_TOKEN (--admin-token-file): must name a file",
+      );
+    }
+  });
+
+  test("the command line refuses an empty --admin-token-file, naming the flag", async () => {
+    // As `--admin-token-file "$TOKEN_PATH"` does when the variable was never set.
+    const result = await spawnCli(["serve", "--port", "0", "--admin-token-file", ""]);
+    expect(result.exitCode).toBe(2);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toContain("--admin-token-file");
+    expect(result.stderr).toContain("must name a file");
+  });
+
+  test("the server_started line says whether the token is on, never the token", async () => {
+    const path = await tokenFile(`${TOKEN}\n`);
+    for (const [args, expected] of [
+      [["--admin-token-file", path], "on"],
+      [[], "off"],
+    ] as const) {
+      const child = await spawnServerProcess(["serve", "--port", "0", ...args]);
+      child.kill();
+      await child.exited;
+      const started = child
+        .stderr()
+        .split("\n")
+        .filter((line) => line.includes('"server_started"'))
+        .map((line) => JSON.parse(line) as { admin_token?: string });
+      expect(started.map((line) => line.admin_token)).toEqual([expected]);
+      expect(child.stderr()).not.toContain(TOKEN);
+      const digest = Buffer.from(await digestAdminToken(TOKEN)).toString("hex");
+      expect(child.stderr()).not.toContain(digest);
+    }
   });
 
   test("a short ADMIN_TOKEN, or one with a space, is a configuration error that does not show it", () => {
@@ -372,9 +410,10 @@ describe("configuring the token", () => {
       expect((error as Error).message).toStartWith("ADMIN_TOKEN: ");
       expect((error as Error).message).not.toContain(bad);
     }
-    expect(resolveConfig({ ADMIN_TOKEN: TOKEN.slice(0, 32) }).server.adminToken).toBe(
-      TOKEN.slice(0, 32),
-    );
+    expect(resolveConfig({ ADMIN_TOKEN: TOKEN.slice(0, 32) }).server.adminToken).toEqual({
+      kind: "value",
+      token: TOKEN.slice(0, 32),
+    });
   });
 
   test("a token file loses exactly one trailing line ending", () => {
