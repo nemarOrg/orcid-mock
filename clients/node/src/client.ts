@@ -9,7 +9,7 @@
 import type { IncomingHttpHeaders } from "node:http";
 import { Agent as HttpAgent, request as httpRequest } from "node:http";
 import { Agent as HttpsAgent, request as httpsRequest } from "node:https";
-import { ADMIN_TOKEN_VARIABLE, resolveAdminToken } from "./shared.js";
+import { ADMIN_TOKEN_VARIABLE, adminTokenProblem, resolveAdminToken } from "./shared.js";
 
 /** The users-file visibility levels. */
 export type Visibility = "public" | "limited" | "private";
@@ -96,7 +96,8 @@ export interface OrcidMockClientOptions {
   timeoutMs?: number;
   /**
    * The admin API's bearer token, for a mock started with `ADMIN_TOKEN` or `--admin-token-file`.
-   * Default: `ORCID_MOCK_ADMIN_TOKEN`; with neither, no `Authorization` header is sent.
+   * Default: `ORCID_MOCK_ADMIN_TOKEN`; with neither, no `Authorization` header is sent. An empty
+   * string counts as not given. A token that is not all visible ASCII throws an `OrcidMockError`.
    */
   adminToken?: string;
 }
@@ -142,6 +143,8 @@ export class OrcidMockClient {
     this.baseUrl = baseUrl.replace(/\/+$/, "");
     this.#timeoutMs = options.timeoutMs ?? 30_000;
     this.#adminToken = resolveAdminToken(options.adminToken);
+    const problem = adminTokenProblem(this.#adminToken);
+    if (problem !== undefined) throw new OrcidMockError(problem, 0, "");
   }
 
   /** `GET /__admin/health`. */

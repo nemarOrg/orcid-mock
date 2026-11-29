@@ -60,10 +60,30 @@ ADMIN_TOKEN_VARIABLE = "ORCID_MOCK_ADMIN_TOKEN"  # noqa: S105 (a variable name, 
 
 
 def resolve_admin_token(option: str | None = None) -> str | None:
-    """An explicit, non-empty token wins over ``ORCID_MOCK_ADMIN_TOKEN``; an empty one is none.
+    """A non-empty option, else a non-empty ``ORCID_MOCK_ADMIN_TOKEN``, else ``None``.
 
-    ``None`` means the admin calls carry no token, which a mock started without one expects.
+    ``None`` means the admin calls carry no token, which a mock started without one expects. An
+    empty option counts as not given, in every entry point, so the variable still applies.
     """
     if option:
         return option
     return os.environ.get(ADMIN_TOKEN_VARIABLE) or None
+
+
+_VISIBLE_ASCII = re.compile(r"[\x21-\x7e]+")
+
+
+def admin_token_problem(token: str | None) -> str | None:
+    """Why a token cannot be sent, or ``None`` when it can.
+
+    The server accepts only visible American Standard Code for Information Interchange (ASCII)
+    characters, so a space or a line ending (a file read with its newline) is refused here, before
+    it reaches a header or an error message. The message names the variable, never the value.
+    """
+    if token is None or _VISIBLE_ASCII.fullmatch(token):
+        return None
+    return (
+        f"the admin token ({ADMIN_TOKEN_VARIABLE} or the admin_token option) holds a character "
+        "that is not visible ASCII, such as a space or a line ending; the mock accepts only "
+        "visible ASCII characters"
+    )

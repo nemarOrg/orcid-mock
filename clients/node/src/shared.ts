@@ -39,11 +39,23 @@ export function urlFromEnv(): string | undefined {
 export const ADMIN_TOKEN_VARIABLE = "ORCID_MOCK_ADMIN_TOKEN";
 
 /**
- * An explicit, non-empty token wins over `ORCID_MOCK_ADMIN_TOKEN`; an empty one counts as none.
- * Undefined means the admin calls carry no token, which a mock started without one expects.
+ * The token a helper sends: a non-empty option, else a non-empty `ORCID_MOCK_ADMIN_TOKEN`, else
+ * undefined, so the admin calls carry no token, which a mock started without one expects. An empty
+ * option counts as not given, in every entry point, so the variable still applies.
  */
 export function resolveAdminToken(option?: string): string | undefined {
   if (option !== undefined && option !== "") return option;
   const fromEnv = process.env[ADMIN_TOKEN_VARIABLE];
   return fromEnv !== undefined && fromEnv !== "" ? fromEnv : undefined;
+}
+
+/**
+ * Why a token cannot be sent, or undefined when it can. The server accepts only visible American
+ * Standard Code for Information Interchange (ASCII) characters, so a space or a line ending (a
+ * file read with its newline) is refused here, before it reaches a header or an error message.
+ * The message names the variable and never the value.
+ */
+export function adminTokenProblem(token: string | undefined): string | undefined {
+  if (token === undefined || /^[\x21-\x7e]+$/.test(token)) return undefined;
+  return `the admin token (${ADMIN_TOKEN_VARIABLE} or the adminToken option) holds a character that is not visible ASCII, such as a space or a line ending; the mock accepts only visible ASCII characters`;
 }

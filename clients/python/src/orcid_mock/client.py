@@ -7,7 +7,7 @@ from urllib.parse import parse_qs, quote, urlsplit
 
 import httpx
 
-from ._shared import ADMIN_TOKEN_VARIABLE, resolve_admin_token
+from ._shared import ADMIN_TOKEN_VARIABLE, admin_token_problem, resolve_admin_token
 
 STARTER_CLIENT_ID = "APP-ORCIDMOCK000001"
 """The starter users file's public client, which ``sign_in`` uses unless told otherwise."""
@@ -63,7 +63,8 @@ class OrcidMockClient:
 
     ``admin_token`` is the admin API's bearer token, for a mock started with ``ADMIN_TOKEN`` or
     ``--admin-token-file``; the default is ``ORCID_MOCK_ADMIN_TOKEN``, and with neither no
-    ``Authorization`` header is sent. Only the admin calls carry it.
+    ``Authorization`` header is sent. Only the admin calls carry it. An empty string counts as
+    not given, and a token that is not all visible ASCII raises ``OrcidMockError``.
     """
 
     def __init__(
@@ -71,6 +72,9 @@ class OrcidMockClient:
     ) -> None:
         self.base_url = base_url.rstrip("/")
         self._admin_token = resolve_admin_token(admin_token)
+        problem = admin_token_problem(self._admin_token)
+        if problem is not None:
+            raise OrcidMockError(problem)
         # trust_env=False: a proxy named by HTTP_PROXY or ALL_PROXY must not capture the traffic to
         # a mock on localhost, and a netrc entry or SSL_CERT_FILE has no business here either.
         self._http = httpx.Client(base_url=self.base_url, timeout=timeout, trust_env=False)
