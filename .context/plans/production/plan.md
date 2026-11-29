@@ -196,7 +196,7 @@ Revisit trigger, recorded in ADR 0011 (B1): at CP2 the lead compares the CPU tim
 
 **D8. The Durable Object store implements the frozen `Store` interface on the object's SQL storage, and its storage is versioned from the first release (ADR 0012, written in B1, built in B3).**
 Tables `users`, `clients`, `codes`, `tokens` (indexed on the refresh token and the iD), `sessions`, and `meta` (baseline, counters, clock offset, signing key, `schema_version`);
-forward-only migrations run at open inside `transactionSync`, records are read tolerantly (unknown fields ignored, missing optional fields defaulted), and the class name `OrcidMockTenant` is frozen (a rename needs a `renamed_classes` migration);
+forward-only migrations run at open inside `transactionSync`, records are read tolerantly (a field the code does not know never fails a read and a user keeps it as written, missing optional fields defaulted), and the class name `OrcidMockTenant` is frozen (a rename needs a `renamed_classes` migration);
 every check-then-write method and `deleteUser` and `reset` run inside `transactionSync`;
 the unchanged contract suite (`tests/helpers/store-contract.ts`) runs against it with every call executing inside workerd through Miniflare;
 B4 commits storage persisted by `1.1.0` code as a fixture, and from `1.2.0` on a test opens it.
@@ -371,7 +371,7 @@ Owns: `src/routes/admin.ts`, `src/config.ts`, `src/main.ts`, `src/app.ts`, `src/
 **B3 Durable Object store and its contract run in workerd** · host `claude` · tier worker-hard · depends B1 · [card](cards/B3.md)
 Goal: `DurableObjectStore` implements `Store` on SQLite-backed Durable Object storage with a schema version and forward-only migrations, and passes the unchanged contract suite inside workerd.
 Gate: `SERVER_GATES`; `bun test tests/store-durable-object.test.ts` runs every case of `tests/helpers/store-contract.ts` and passes.
-Owns: `src/store/durable-object.ts` (new), `tests/store-durable-object.test.ts` (new), a test Worker under `tests/fixtures/do-store/` (new), and `tests/helpers/store-contract.ts` only to accept an asynchronous factory.
+Owns: `src/store/durable-object.ts` (new), `tests/store-durable-object.test.ts` (new), a test Worker under `tests/fixtures/do-store/` (new), `tests/helpers/store-contract.ts` only to accept an asynchronous factory, the tolerant-read sentence of ADR 0012, and the memory entry on the harness's SQLite row limit.
 
 **B2.2 Helpers and conformance send the admin token** · host `claude` · tier worker · depends B2.1 · [card](cards/B2.2.md)
 Goal: the Node and Python helpers and the conformance round trip work against a mock that requires an admin token.
