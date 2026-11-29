@@ -90,3 +90,5 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-29T00:33-08:00 | A4.1 r1 fixes pushed (c999b89, dry run green, npm-tags 32 tests); r2 delta to the security reviewer. B2.1 r1 fixes pushed (8982ed0, 998 tests, 26 revert checks); r2 delta to code and security reviewers |
 | 2026-11-29T00:34-08:00 | B2.1 merged into epic branch (squash) |
 | 2026-11-29T00:35-08:00 | A4.1 r2 clean, one suggestion (untested prerelease/latest rule) sent back as a single test commit; dispatched impl-B2.2 (#89) on epic 04d9195 |
+| 2026-11-29T00:46-08:00 | A4.1 merged to main (9d7725e) after manager revert check of b75d2c5 (34 pass; rule removed 33/1); epic sync conflict in ADR 0005 status line and ADR index, aborted, lead sync-2 |
+| 2026-11-29T00:46-08:00 | B2.2 redispatched after a network error (uncommitted Node edits inventoried); dispatched impl-A3.1 (#77, rc.1 cut); lead sync-2 called |
