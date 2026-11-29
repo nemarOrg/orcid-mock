@@ -220,7 +220,7 @@ the wrapper compares SHA-256 digests in constant time, so a hosted tenant can st
 both Worker entries refuse to serve without a token of at least 32 characters;
 the helpers and the conformance round trip send `ORCID_MOCK_ADMIN_TOKEN` when it is set;
 `PUT /__admin/baseline` replaces the baseline users file and resets to it, since a Worker has no `USERS_FILE`;
-and the portable layer enforces a request-body cap of 8 MiB (the Bun server's own cap) as a code option of `createMockApp`, not a user setting, which the hosted mode lowers.
+and the portable layer enforces a request-body cap of 8 MiB (the Bun server's own cap) as a code option of `createMockApp`, not a user setting, which the Worker entries lower: to 2 MiB on path 3 (B4, recorded in ADR 0014), because A1.4 measured about 94 MB of memory to parse an 8 MiB users file and a Worker isolate has 128 MB, and the hosted mode to ADR 0015's value, at most that (the lead added this on 2026-11-28).
 Public exports change only additively.
 ADR 0014 amends ADRs 0008 and 0009.
 
@@ -384,7 +384,7 @@ Owns: `clients/node/**`, `clients/python/**`, `conformance/round-trip.test.ts`, 
 **B4 Self-hosted Worker entry with a Durable Object** · host `claude` · tier worker-hard · depends B2.2, B3, A5.1 · [card](cards/B4.md)
 Goal: `wrangler deploy` from the repository gives a durable, admin-gated, single-tenant mock, proven in workerd, documented with an "Upgrading to 1.1.0" note, with a persisted-storage fixture for later releases.
 Gate: `SERVER_GATES`; `bun test tests/worker.test.ts tests/worker-persistence.test.ts` passes; `bun x wrangler deploy --dry-run --outdir dist/worker` succeeds.
-Owns: `src/worker.ts`, `src/bootstrap.ts` (only to accept a caller-built store), `wrangler.toml`, `tests/worker.test.ts`, `tests/worker-persistence.test.ts` (new), `tests/fixtures/do-storage-v1/` (new), the Worker section, path 3's row, and the Versioning section's upgrade note in `README.md`, a self-hosted section of `SECURITY.md`, and the stored-value bounds: the two length checks in `src/oauth/authorize.ts`, `tests/oauth-stored-bounds.test.ts` (new), the long-nonce case of `tests/oidc.test.ts`, a paragraph of ADR 0012, and the status line of ADR 0004.
+Owns: `src/worker.ts`, `src/bootstrap.ts` (only to accept a caller-built store), `wrangler.toml`, `tests/worker.test.ts`, `tests/worker-persistence.test.ts` (new), `tests/fixtures/do-storage-v1/` (new), the Worker section, path 3's row, and the Versioning section's upgrade note in `README.md`, a self-hosted section of `SECURITY.md`, and the stored-value bounds: the two length checks in `src/oauth/authorize.ts`, `tests/oauth-stored-bounds.test.ts` (new), the long-nonce case of `tests/oidc.test.ts`, a paragraph of ADR 0012, and the status line of ADR 0004; one sentence of ADR 0014 (the Worker's 2 MiB body cap).
 
 **B5 Owner: deploy the epic branch to a scratch Cloudflare account** · host `owner` · depends B4 · [card](cards/B5.md)
 Goal: path 3's definition of done (section 1) holds on a real Cloudflare account, deployed with the current Wrangler 4 rather than the test harness's pin, and the Worker's CPU time per request is measured for decision D7's revisit trigger.

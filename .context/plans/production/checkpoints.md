@@ -23,3 +23,11 @@ Every other checkpoint uses the lead tier.
 | CP4 Epic B on `main` | B6 is `done` (in parallel with the `1.1.0` release, B7 and B8) | B6's seam report, B5's outputs, the owner's answers to Q7 to Q10, Architecture Decision Records (ADRs) 0011 to 0014 and 0016 (the fixture limits that the hosted policy's own limits sit below), the Cloudflare pages ADR 0011 cites | C1 to C6 and C9 completed (their gates fixed, no longer provisional); C7 and C8 re-read against the completed cards, and `card` re-run on both; the manager then creates Epic C's issue, sub-issues, and branch from `main` (runbook section 3); the anticipation pass (Fable allowed); the checkpoint PR. |
 | CP5 security go or no-go | C4 is `done` | C4's audit report and its fix cards' state | A recorded go (no open Critical or High finding) or fix cards whose ids the manager adds to C7's Depends; `card` re-run on C7 and C8; the owner confirms the go with `decide ... --by owner` before C9 becomes ready. |
 | CP6 closeout | C9 is `done` | the board, the board log's Decisions, the final seam report (C7) | The board set `done`; the final board and log copied into the pack for the record; proposals for what follows (the rest of the second minimum viable product (MVP2) in `.context/plan.md`: member-API writes, Extensible Markup Language (XML), webhooks, rate-limit emulation, key rotation), each as a `propose` row, none dispatched; the last checkpoint PR. |
+
+## Carried items
+
+Notes the lead left for a named checkpoint; the lead reads each at that checkpoint and then deletes it here.
+
+- **CP4, for C1.**
+  ADR 0016 (A1.4) says the hosted mode may set fixture limits lower than its own, recorded in ADR 0015, so ADR 0015 names them (A1.4's patch note); the hosted entry's body cap is at most path 3's 2 MiB (B4, plan decision D10), because A1.4 measured about 94 MB of memory to parse an 8 MiB users file and a Worker isolate has 128 MB.
+  C1 is an outline, so this lands in its card when the lead completes it.
