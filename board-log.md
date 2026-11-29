@@ -55,3 +55,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-28T19:37-08:00 | A1.4 reported PR #100, verified (21 pass on e68e99b); r1 panel code+comments/tests/errors; A1.2 reported PR #99 (Bun 1.4.5, Action hashes), verified; r1 reviewer dispatched; lead items queued in scratchpad lead-queue.md |
 | 2026-11-28T19:39-08:00 | A1.2 merged to main (0ce91b1, squash); epic sync 67ee194 green, pushed |
 | 2026-11-28T19:39-08:00 | A1.4 r1 code+comments approve (2 suggestions), tests 1 important (internal issue caps untested); errors lens pending; dispatched impl-A4.1 (#73) |
+| 2026-11-28T19:40-08:00 | A1.4 r1 errors: 1 important (cubic deprecation chain, fix in PR), 2 suggestions; fix round sent to impl-A1.4 |
