@@ -29,6 +29,7 @@ because standard Web Crypto has no timing-safe comparison and Cloudflare's `timi
 A missing, malformed, or wrong token is `401 {"error":"unauthorized"}` with `WWW-Authenticate: Bearer realm="orcid-mock-admin"`.
 The Hono middleware stays as a second layer.
 The app holds only the digest, so a hosted tenant's token (32 random bytes in base64url, returned once when the tenant is created) is never stored; only its digest is.
+In the hosted mode a tenant object's admin API accepts only that tenant's digest: the deployment's own `ADMIN_TOKEN` opens no tenant, and what it authorizes (the operator endpoints of the production plan's decision D11) is for a later ADR 0015.
 The Node and Python helpers and the conformance round trip send `ORCID_MOCK_ADMIN_TOKEN` as the bearer token when that variable is set.
 
 **`PUT /__admin/baseline`.**

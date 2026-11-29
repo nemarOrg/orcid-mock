@@ -44,7 +44,7 @@ A browser sends the full path, base path included, so it sends a tenant's cookie
 
 ## Consequences
 
-- A tenant URL addresses a tenant but does not authorize admin calls, which need the tenant's own token ([ADR 0014](0014-admin-token-baseline-and-body-cap.md)), so a token from tenant A is refused by tenant B.
+- A tenant URL addresses a tenant but does not authorize admin calls: a tenant object's admin API accepts only that tenant's own token ([ADR 0014](0014-admin-token-baseline-and-body-cap.md)), so a token from tenant A, or the deployment's own `ADMIN_TOKEN`, is refused by tenant B.
   Anyone who learns a tenant URL can use its OAuth and record API, as with any mock reachable on the network.
 - The issuer has a path, which OpenID Connect Discovery allows: `/.well-known/openid-configuration` is appended after the path, and stripping the prefix turns it into the route the app already serves.
   An integrator that assumes a bare-origin issuer, as real ORCID's is, has to accept one with a path.
