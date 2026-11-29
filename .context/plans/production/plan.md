@@ -320,7 +320,7 @@ Completed by the lead when the first real sandbox run fails (checkpoint CP-S); a
 **A4.1 Trusted publishing for npm (ADR 0010)** · host `claude` · tier worker-hard · depends A1.2 · [card](cards/A4.1.md)
 Goal: the Release workflow publishes both npm packages through trusted publishing with provenance, moves `next` forward on stable releases, holds no npm token, and documents the first hand publish.
 Gate: `grep -cE 'NPM_TOKEN|NODE_AUTH_TOKEN|NPM_CONFIG_TOKEN' .github/workflows/release.yml` prints `0`; `WORKFLOW_GATES`; `SERVER_GATES`; a dry run of `release.yml` on the PR branch exits 0 under `gh run watch --exit-status` and uploads the `server-dist` and `node-dist` artifacts.
-Owns: `.github/workflows/release.yml`, `.github/zizmor.yml`, `RELEASING.md`, ADR 0010 (new) and the ADR index, the status line of ADR 0005, the Bun-only lines of `AGENTS.md`, `.rules/javascript.md`, and README's Contributing section, and open question 5 of `.context/plan.md`.
+Owns: `.github/workflows/release.yml`, `scripts/npm-tags.ts` and `tests/npm-tags.test.ts` (new; added by the lead on 2026-11-29), `.github/zizmor.yml`, `RELEASING.md`, ADR 0010 (new) and the ADR index, the status line of ADR 0005, the Bun-only lines of `AGENTS.md`, `.rules/javascript.md`, and README's Contributing section, and open question 5 of `.context/plan.md`.
 
 **A3.1 Release cut `1.0.0-rc.1`** · host `claude` · tier worker-light · depends A4.1, A1.4 · [card](cards/A3.1.md)
 Goal: a PR that sets all three versions to `1.0.0-rc.1` and passes a release dry run.
