@@ -181,6 +181,16 @@ describe("the value limit on an admin body", () => {
     expect(["invalid_request", "invalid_fixture"]).toContain(answer.body.error);
     expect((await health()).status).toBe(200);
   });
+
+  test("a body that is not an object is reported by its type, even 1,000,000 arrays deep", async () => {
+    const depth = 1_000_000;
+    const answer = await send("POST", "/users", `${"[".repeat(depth)}${"]".repeat(depth)}`);
+    expect(answer.status).toBe(400);
+    expect(answer.body.error).toBe("invalid_fixture");
+    expect(answer.body.issues).toEqual([
+      { path: "", message: expect.stringContaining("expected object") },
+    ]);
+  });
 });
 
 describe("the issue limit on an admin body", () => {
@@ -315,6 +325,14 @@ describe("a users file, validated directly", () => {
       const issues = failed({ clients: [], users: [person("A", { keywords })] });
       expect(issues).toEqual([{ path: "users[0]", message: expect.stringContaining("5,000") }]);
     }
+  });
+
+  test("a record that is not an object is reported by its type, however deep", () => {
+    let deep: unknown[] = [];
+    for (let i = 0; i < 1_000_000; i++) deep = [deep];
+    expect(failed({ clients: [], users: [deep] })).toEqual([
+      { path: "users[0]", message: expect.stringContaining("expected object") },
+    ]);
   });
 
   test("the stop issue ends the lines of a FixtureError", async () => {

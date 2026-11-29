@@ -53,10 +53,11 @@ export function countJsonValues(value: unknown, stopAbove = MAX_RECORD_VALUES): 
 
 /**
  * The one issue for a record over MAX_RECORD_VALUES, at the record's own path, or undefined when
- * the record is within the limit and may go to Zod.
+ * the record may go to Zod: it is within the limit, or it is not an object at all, which Zod
+ * reports by its type without looking inside it.
  */
 function sizeIssue(record: unknown, kind: "user" | "client", at: PathSegment[]): Issue | undefined {
-  if (countJsonValues(record) <= MAX_RECORD_VALUES) return undefined;
+  if (!isRecord(record) || countJsonValues(record) <= MAX_RECORD_VALUES) return undefined;
   return {
     path: formatPath(at),
     message: `A ${kind} holds at most ${formatCount(MAX_RECORD_VALUES)} JSON values (objects, arrays, strings, numbers, booleans, and nulls); this one holds more`,
