@@ -3,7 +3,7 @@
 For maintainers; nothing here is needed to use the mock.
 A release is cut by pushing a tag: the [Release workflow](.github/workflows/release.yml) repeats some of the checks that continuous integration (CI) runs on every pull request, and then publishes.
 One version, from `package.json`, numbers the npm package, the image, the binaries, the two [test helpers](README.md#test-helpers), and (as its major) the Action.
-The reasoning is in Architecture Decision Records (ADRs) [0005](.context/decisions/0005-distribution-and-release.md) and [0008](.context/decisions/0008-client-helpers.md).
+The reasoning is in Architecture Decision Records (ADRs) [0005](.context/decisions/0005-distribution-and-release.md), [0008](.context/decisions/0008-client-helpers.md), and [0010](.context/decisions/0010-npm-trusted-publishing.md).
 The first release is `1.0.0`, and [the owner checklist](#owner-checklist-for-100) lists, in order, everything that has to be done by hand for it.
 
 ## Cutting a release
@@ -16,13 +16,16 @@ The first release is `1.0.0`, and [the owner checklist](#owner-checklist-for-100
    Write it `-alpha.N`, `-beta.N`, or `-rc.N` and nothing else, because the Python helper needs a form that Python Enhancement Proposal (PEP) 440 can spell (`1.2.3-rc.1` is `1.2.3rc1` on the Python Package Index (PyPI)).
 2. Tag the merge commit and push the tag: `git tag v1.2.3 && git push origin v1.2.3`.
 3. The Release workflow then works in this order, so that a failure leaves nothing public and a re-run converges:
-   it refuses a tag that differs from `package.json` or is not on `main`, runs lint, type checking, and the tests, and checks the npm token (`bun pm whoami`);
-   it builds every binary once and runs all eight ([which binaries CI executes](#which-binaries-ci-executes)), and builds the helpers' packages (the Node helper's compiled tarball, the Python helper's wheel and source distribution) in jobs that hold no credentials;
+   it refuses a tag that differs from `package.json` or is not on `main`, and runs lint, type checking, and the tests;
+   it builds every binary once and runs all eight ([which binaries CI executes](#which-binaries-ci-executes)), and builds the packages in jobs that hold no credentials: `server-dist` and `node-dist` pack the server's and the Node helper's npm tarballs with Bun, and `pypi-dist` builds the Python helper's wheel and source distribution;
    it builds the image, smoke-tests the amd64 image and runs the arm64 image once, and only then pushes the exact tag `1.2.3`, tests what it pushed, and attests it;
-   it publishes `@nemarorg/orcid-mock` and `@nemarorg/orcid-mock-testing` (the tarball the earlier job built) to npm, each unless that version is already there, and `orcid-mock-testing` to PyPI through trusted publishing (the `pypi` job only uploads the files the earlier job built, and skips a file the index already has);
+   it publishes the two npm tarballs, `@nemarorg/orcid-mock` and `@nemarorg/orcid-mock-testing`, through npm trusted publishing, each unless that version is already there, and `orcid-mock-testing` to PyPI through trusted publishing (the `pypi` job only uploads the files the earlier job built, and skips a file the index already has);
    it creates the GitHub Release if it does not exist and uploads the binaries and `SHA256SUMS` (replacing any earlier upload);
    and last it moves `latest`, `1`, and `1.2`, and the `v1` tag that `uses: nemarOrg/orcid-mock@v1` follows.
-4. A real release asks the `release` environment's reviewer twice: before the preflight job (the token check) and before the npm publish, since each job that uses an environment is approved on its own; and it asks the `pypi` environment's reviewers, if it has any, before the PyPI publish.
+   The `npm` job is the one place the npm command line runs ([ADR 0010](.context/decisions/0010-npm-trusted-publishing.md)): it installs npm at the version in `NPM_VERSION` ([Pins](#pins)), holds no token, and gets provenance from npm.
+   A prerelease is published under the `next` dist-tag, and the job sets `next` again right after, which proves the trusted publisher may manage dist-tags at the first release that uses it.
+   A stable release that is the highest stable version moves `next` to itself too, whoever published it, unless `next` already points at it or above, so `next` never stays behind `latest`; the log says `next moved: NAME@VERSION` for each move.
+4. A real release asks the `release` environment's reviewer once, before the npm publish, and it asks the `pypi` environment's reviewers, if it has any, before the PyPI publish.
 
 ### Floating tags
 
@@ -40,7 +43,7 @@ git tag -f v1 <sha> && git push -f origin v1
 ### Re-running a failed release
 
 After a partial failure, re-run the workflow's failed jobs (or all of them); each step skips what is already done.
-The build artifacts (the binaries, the Node tarball, the Python wheel and source distribution) are kept for 30 days, and GitHub allows a re-run for the same 30 days after the first run, so a re-run converges within that window.
+The build artifacts (the binaries, the two npm tarballs, the Python wheel and source distribution) are kept for 30 days, and GitHub allows a re-run for the same 30 days after the first run, so a re-run converges within that window.
 After it, repair a half-finished release by releasing the next patch version.
 
 ### Dry run
@@ -48,7 +51,9 @@ After it, repair a half-finished release by releasing the next patch version.
 To rehearse, run the workflow by hand (Actions, Release, Run workflow) with "dry-run" on.
 GitHub offers that button only for a workflow that is on `main`, so a rehearsal is possible once `release.yml` has been merged there; "Use workflow from" picks the branch to rehearse.
 A dry run does every build and check, and does not push the image, publish, create the release, or move a tag.
-It does not use the `release` or `pypi` environments, so it cannot check the npm token or the trusted publisher, and says so in a notice.
+It does not use the `release` or `pypi` environments, so it cannot check the npm or PyPI trusted publishers, and says so in a notice.
+Its `npm` job installs the pinned npm, runs `npm publish --dry-run` on both tarballs without asking for an OpenID Connect token, and prints each `next` move it would make.
+Its `server-dist` and `node-dist` artifacts are the two npm tarballs, kept for 30 days; a hand publish (item 4 of [the checklist](#owner-checklist-for-100)) takes them from the dry run of the release-cut commit.
 
 ## Which binaries CI executes
 
@@ -86,6 +91,7 @@ Each proposal waits seven days after the release, and each is a pull request to 
 Dependabot cannot see these, because they are plain text in files it does not read.
 Its Docker updater reads the Dockerfile's two `FROM image:tag@digest` lines and proposes new tags and digests for both base images; an `oven/bun` proposal must still move together with the Bun version (below).
 Prefer a release that is at least seven days old, as the cooldown does, and let CI prove the bump.
+For the Docker Hub images (every pinned image except distroless), `curl -s https://hub.docker.com/v2/repositories/NAMESPACE/NAME/tags/TAG | jq -r .tag_last_pushed` prints when a tag was pushed, with the namespace `library` for an official image such as `alpine`.
 
 | Pin | Where | How to bump |
 |---|---|---|
@@ -95,7 +101,8 @@ Prefer a release that is at least seven days old, as the cooldown does, and let 
 | Alpine image (`ALPINE_IMAGE`), with its digest | `smoke-binaries.yml` | The same, for `alpine:<tag>`. |
 | Bun | `packageManager` and `@types/bun` in `package.json` and in `clients/node/package.json`; the `oven/bun` tag and digest in `Dockerfile` | These five move together, in one pull request: when Dependabot proposes `@types/bun`, add the rest to its branch (or bump all five by hand), then run `bun install` in both directories to refresh the lockfiles. The workflows read the version from `package.json`. |
 | `setup-uv` `version` (uv itself) | every `astral-sh/setup-uv` step in `ci.yml` and `release.yml` | Change them all to the same release (`grep -n 'version: "0' .github/workflows/*.yml` finds them), and run `uv lock --check` in `clients/python`. |
-| Node | the two `node-version` lines of `actions/setup-node` in `ci.yml` (24 and 22) | Take the newest release of each line from <https://nodejs.org/dist/index.json> that is at least seven days old. The helper's `engines.node` (`>=22`) is the range it supports, not a pin. |
+| Node | the two `node-version` lines of `actions/setup-node` in `ci.yml` (24 and 22), and the one in the `npm` job of `release.yml` (24) | Take the newest release of each line from <https://nodejs.org/dist/index.json> that is at least seven days old. The Node 24 value in `release.yml` moves with `ci.yml`'s, in the same pull request. The helper's `engines.node` (`>=22`) is the range it supports, not a pin. |
+| npm (`NPM_VERSION`) | `release.yml`, the `npm` job | Take the newest npm 11 release that is at least seven days old (`curl -s https://registry.npmjs.org/npm \| jq -r '.time \| to_entries[] \| select(.key \| test("^11\\.[0-9]+\\.[0-9]+$")) \| "\(.value) \(.key)"' \| sort \| tail -3`), never below 11.21.0, which managing dist-tags under OpenID Connect (OIDC) needs; check that its `engines.node` admits the pinned Node 24, and that a release dry run's `npm` job prints the new version. |
 | zizmor | `uvx zizmor@<version>` in `ci.yml`, and the comment in `.github/zizmor.yml` | Change both, run `uvx zizmor@<version> --offline .github/workflows action.yml`, and fix or document any new finding. |
 
 ## Owner checklist for 1.0.0
@@ -110,23 +117,25 @@ Do them in this order.
    optionally, turn on "Require actions to be pinned to a full-length commit SHA" (Settings, Actions, General), which every workflow here already satisfies.
 3. **Dry run.**
    Actions, Release, Run workflow, from `main`, with "dry-run" on.
-   Expect green, with notices that the npm token and the PyPI trusted publisher were not checked ([Dry run](#dry-run)).
-4. **npm.**
-   The `@nemarorg` scope must exist.
-   Create a granular access token ([npm's documentation](https://docs.npmjs.com/about-access-tokens): classic tokens were revoked on [9 December 2025](https://github.blog/changelog/2025-12-09-npm-classic-tokens-revoked-session-based-auth-and-cli-token-management-now-available/), so a granular token is the only kind)
-   with read and write permission on `@nemarorg/orcid-mock` and `@nemarorg/orcid-mock-testing`, or on the scope (a package that does not exist yet cannot be named, so a scope-wide token is the simple choice before the first release),
-   and with the two-factor authentication (2FA) bypass ("Bypass 2FA") checked, because nobody is present to enter a one-time password in a workflow.
-   A granular token that can write is capped at 90 days ([GitHub changelog, 5 November 2025](https://github.blog/changelog/2025-11-05-npm-security-update-classic-token-creation-disabled-and-granular-token-changes/)),
-   so put the expiry date in your calendar and replace the secret before it passes;
-   the workflow's `bun pm whoami` check fails the release early, before anything is public, when the token has expired.
-   Be aware that npm's documentation says the ability to publish directly with a bypass-2FA token is scheduled for removal in January 2027, in favor of trusted publishing (OpenID Connect) or stage-only tokens,
-   and that trusted publishing needs the npm command line, not `bun publish` ([oven-sh/bun#22423](https://github.com/oven-sh/bun/issues/22423)).
-   The publish job will need rework before then; [ADR 0005](.context/decisions/0005-distribution-and-release.md) records this.
+   Expect green, with notices that the npm and PyPI trusted publishers were not checked ([Dry run](#dry-run)).
+4. **npm trusted publishing.**
+   The `@nemarorg` scope must exist, owned by the npm account that publishes nemar-cli.
+   No npm token is created or stored for the workflow: the `npm` job publishes through trusted publishing ([npm's documentation](https://docs.npmjs.com/trusted-publishers), [ADR 0010](.context/decisions/0010-npm-trusted-publishing.md)).
+   For each of `@nemarorg/orcid-mock` and `@nemarorg/orcid-mock-testing`, add a trusted publisher on npmjs.com: the package's Settings, "Trusted Publisher", GitHub Actions;
+   organization `nemarOrg`, repository `orcid-mock`, workflow `release.yml`, environment `release`;
+   allow direct `npm publish`, and turn on "Allow npm dist-tag", because the `npm` job also moves the `next` dist-tag.
+   A new trusted publisher expires unless its first publish succeeds within two days, so add both on the day of the first tag that should use them, not before.
+   That is the first tag, such as `v1.0.0-rc.1`, if npm lets you add a trusted publisher before the package exists.
+   If it does not, create both packages first with a minimal hand publish, on the day of the first tag and before pushing it:
+   download the tarballs from the dry run of the release-cut commit (item 3) with `gh run download RUN --repo nemarOrg/orcid-mock -n server-dist -n node-dist -D DIR`, check that both file names carry the version being released,
+   and publish each with `bun publish TARBALL --access public --tag next`, approving its interactive two-factor authentication prompt (`bun publish` signs in with a short-lived granular token that does not bypass two-factor authentication, passed only through the `NPM_CONFIG_TOKEN` variable and deleted right after);
+   the first tag's Release run then skips npm, because both versions exist, and the trusted publishers follow on the day of the next tag, such as `v1.0.0-rc.2`, whose run is their first publish.
+   npm does not check a configuration when it is saved, so a typo surfaces only when the `npm` job runs, after the image is public; correct it and re-run the failed jobs within the two days.
+   When a Release run has published both packages through their trusted publishers, set each package's Settings, "Publishing access", to "Require two-factor authentication and disallow tokens", and delete any npm token left from a hand publish.
 5. **GitHub environment `release`** (Settings, Environments, New environment), created before any run.
    Under "Deployment branches and tags", choose "Selected branches and tags" and add a tag rule `v*.*.*`.
    Turn on "Required reviewers" and add yourself, so every real release waits for an approval.
-   Under "Environment secrets", add `NPM_TOKEN` with the token from item 4 (an environment secret, not a repository secret).
-   Only the `preflight` and `npm` jobs use the environment, and only on real runs.
+   It holds no secret: the npm trusted publishers of item 4 name it, and only the `npm` job uses it, on real runs only.
 6. **PyPI.**
    The name `orcid-mock-testing` was free on PyPI on 2026-10-01.
    The first release creates the project, through a pending trusted publisher, so create that before tagging:
@@ -153,13 +162,13 @@ Do them in this order.
    Then dispatch the Conformance workflow with `job=sandbox`.
    Until all three exist, the job prints a warning naming what is missing and succeeds without running.
 10. **Tag `v1.0.0` on the merge commit and push it:** `git switch main && git pull && git tag v1.0.0 && git push origin v1.0.0`.
-    Approve the `release` environment twice (before `preflight` and before `npm`), and watch the `pypi` and `promote` jobs.
+    Approve the `release` environment once, before `npm`, and watch the `pypi` and `promote` jobs.
 11. **After the release:**
     - make the `ghcr.io/nemarorg/orcid-mock` package public and confirm it is linked to this repository (the image's `org.opencontainers.image.source` label does that);
     - pull `:1.0.0`, `:1`, and `:latest` anonymously (`docker logout ghcr.io` first);
     - confirm the `v1` tag points at the release commit, and if not, use the manual fallback under [Floating tags](#floating-tags);
     - dispatch Conformance with `job=services-smoke`;
-    - run `bunx @nemarorg/orcid-mock@1.0.0 --version`;
+    - run `bunx @nemarorg/orcid-mock@1.0.0 --version`, and confirm that `next` on both npm packages is `1.0.0` (the `npm` job's log says `next moved: NAME@1.0.0`);
     - install `orcid-mock-testing==1.0.0` in a scratch project (`uv init scratch`, then `uv add orcid-mock-testing==1.0.0` inside it);
     - run `gh attestation verify` on a downloaded binary and on the image (`gh attestation verify oci://ghcr.io/nemarorg/orcid-mock:1.0.0 --repo nemarOrg/orcid-mock`);
     - start [#17](https://github.com/nemarOrg/orcid-mock/issues/17), the adoption in nemar-cli.
