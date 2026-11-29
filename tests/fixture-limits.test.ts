@@ -254,6 +254,19 @@ describe("a users file, validated directly", () => {
     expect(issues[MAX_ISSUES]?.message.startsWith(STOP)).toBe(true);
   });
 
+  test("the records after the stop are never read, not even by the envelope check", () => {
+    // A programmatic caller's array that counts how many of its elements are read.
+    let reads = 0;
+    const users = new Proxy(Array(1_000_000).fill(0), {
+      get(target, key, receiver) {
+        if (typeof key === "string" && /^\d+$/.test(key)) reads++;
+        return Reflect.get(target, key, receiver);
+      },
+    });
+    expect(failed({ clients: [], users })).toHaveLength(MAX_ISSUES + 1);
+    expect(reads).toBeLessThan(10 * MAX_ISSUES);
+  });
+
   test("20,000 valid users who share one email report at most 100 issues and the stop", () => {
     const email = {
       email: "same@example.test",
