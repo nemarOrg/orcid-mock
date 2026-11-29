@@ -39,3 +39,7 @@ Notes the lead left for a named checkpoint; the lead reads each at that checkpoi
 - **CP4, for C1.**
   ADR 0016 (A1.4) says the hosted mode may set fixture limits lower than its own, recorded in ADR 0015, so ADR 0015 names them (A1.4's patch note); the hosted entry's body cap is at most path 3's 2 MiB (B4, plan decision D10), because A1.4 measured about 94 MB of memory to parse an 8 MiB users file and a Worker isolate has 128 MB.
   C1 is an outline, so this lands in its card when the lead completes it.
+- **CP6, for the closeout proposals.**
+  Biome 2.6 formats Markdown by default; A1.3 (PR #101) turned that off in `biome.json` (`"markdown": { "formatter": { "enabled": false } }`), because `biome ci` would otherwise fail on 51 Markdown files (a blank line before each list, padded tables, code blocks re-indented inside lists) across `README.md`, the helpers' READMEs, and this pack.
+  The lead's decision of 2026-11-28 (sync-1): it stays off for the whole production track, because adopting it rewrites 51 files while two epic branches and this pack are open, and padded tables turn every later table edit into a whole-table diff and a merge conflict; it is a reversible tool setting, so no ADR records it now.
+  At CP6 the lead weighs adopting it as a `propose` row: one PR when no epic or pack branch is open, `.memory/README.md` excluded (a verbatim template copy that `update-rules` compares), semantic line breaks checked to survive, and `MB check` and `MB card` rerun on the formatted pack; adopting or rejecting it for good is then an ADR.
