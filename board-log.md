@@ -40,3 +40,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-28T16:18-08:00 | B1 merged into feature/issue-85-epic-worker (c044996, squash) |
 | 2026-11-28T16:18-08:00 | paused: usage limit reached; B2.1 and B3 ready but not dispatched; lead a1-1-bounds may still be running in /Users/yahya/Documents/git/nemar/orcid-mock-lead (merge its branch on resume) |
 | 2026-11-28T16:18-08:00 | lead a1-1-bounds merged into the pack and pushed; on resume: add A1.4 row and issue, update A3.1/B2.1 Depends, unblock A1.1 and send it the lead's finish instruction (in the lead report), dispatch B2.1/B3/A1.4 |
+| 2026-11-28T19:12-08:00 | resumed: pack branch reattached and pushed (9503cfb); A1.4 added (#97); A3.1 and B2.1 Depends updated; A1.1 finish instruction sent; dispatched impl-B3 (#88) and impl-A1.4 (#97) |
