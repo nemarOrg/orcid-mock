@@ -19,8 +19,8 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | Manager id | mba-claude-opus |
 | State | running |
 | Cadence | 30m with workers running, 60m waiting on people |
-| Last tick | 2026-11-28T22:54-08:00 |
-| Next tick | 2026-11-28T23:24-08:00 |
+| Last tick | 2026-11-28T23:08-08:00 |
+| Next tick | 2026-11-28T23:38-08:00 |
 | Stop when | every step done, or all remaining work waits on the owner |
 | Created | 2026-11-28T14:33-08:00 |
 
@@ -47,7 +47,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 
 | Item | Limit | Used | Resets | Notes |
 |---|---|---|---|---|
-| Agents today | 30 | 28 | daily | proposed for owner approval (template 40); about 4 steps x 6 agents + a lead call, seam, or advisor; below the agent-fanout hard cap of 40 |
+| Agents today | 30 | 30 | daily | proposed for owner approval (template 40); about 4 steps x 6 agents + a lead call, seam, or advisor; below the agent-fanout hard cap of 40 |
 | Agents this wave | 15 | 0 | wave | template default; no named waves in this plan (D13); applies only if a checkpoint names one |
 | Advisor consults | 10 | 0 | never | whole plan; lead tier, or Fable on the plan's frontier triggers (section 0.6); each also spends Agents today |
 
@@ -78,10 +78,10 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | A5.4 | [Owner: tag v1.0.0, post-release checks](../orcid-mock-plan/.context/plans/production/cards/A5.4.md) | - | - | owner | - | todo | A5.3 | - | - | - | 1d | issue #84 |
 | A6 | [Adopt orcid-mock in nemar-cli (#17)](../orcid-mock-plan/.context/plans/production/cards/A6.md) | - | worker | network | - | outline | A5.4 | - | - | - | - | outline: lead completes at CP2; owner merges in nemar-cli |
 | B1 | [Design records ADRs 0011 to 0014](../orcid-mock-plan/.context/plans/production/cards/B1.md) | - | lead | network | claude-opus | done | P0 | 96 | r1 code+comments 7 fixed; r2 clean | 2026-11-28T15:48-08:00 | 1d | merged c044996 into epic branch |
-| B2.1 | [Admin token and gate, baseline, body cap, cookie](../orcid-mock-plan/.context/plans/production/cards/B2.1.md) | - | worker-hard | network | - | todo | B1, A1.4 | - | - | - | 2d | issue #87 |
+| B2.1 | [Admin token and gate, baseline, body cap, cookie](../orcid-mock-plan/.context/plans/production/cards/B2.1.md) | - | worker-hard | network | claude-worker | active | B1, A1.4 | - | - | 2026-11-28T23:07-08:00 | 2d | issue #87 |
 | B3 | [Versioned Durable Object store, contract in workerd](../orcid-mock-plan/.context/plans/production/cards/B3.md) | - | worker-hard | network | claude-worker | done | B1 | 98 | r1 code/tests+errors/types 7 fixed + lead docs; r2 clean | 2026-11-28T19:11-08:00 | 2d | merged into epic branch |
 | B2.2 | [Helpers and conformance send the token](../orcid-mock-plan/.context/plans/production/cards/B2.2.md) | - | worker | network | - | todo | B2.1 | - | - | - | 1d | issue #89 |
-| B4 | [Self-hosted Worker entry](../orcid-mock-plan/.context/plans/production/cards/B4.md) | - | worker-hard | network | - | todo | B2.2, B3, A5.1 | - | - | - | 2d | issue #90 |
+| B4 | [Self-hosted Worker entry](../orcid-mock-plan/.context/plans/production/cards/B4.md) | - | worker-hard | network | - | todo | B2.2, B3, B3.1, A5.1 | - | - | - | 2d | issue #90 |
 | B5 | [Owner: scratch Cloudflare deploy (wrangler@4)](../orcid-mock-plan/.context/plans/production/cards/B5.md) | - | - | owner | - | todo | B4 | - | - | - | 1d | issue #91 |
 | B6 | [Epic B final PR: seam review](../orcid-mock-plan/.context/plans/production/cards/B6.md) | - | reviewer | network | - | todo | B5, A5.4 | - | - | - | 3h | issue #92 |
 | B7 | [Release cut 1.1.0](../orcid-mock-plan/.context/plans/production/cards/B7.md) | - | worker-light | network | - | todo | B6 | - | - | - | 2h | issue #93 |
@@ -95,7 +95,8 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | C7 | [Epic C final PR: seam review](../orcid-mock-plan/.context/plans/production/cards/C7.md) | - | reviewer | network | - | todo | C4, C6 | - | - | - | 3h | CP4 and CP5 add fix cards to Depends; owner merges (regular) |
 | C8 | [Release cut 1.2.0](../orcid-mock-plan/.context/plans/production/cards/C8.md) | - | worker-light | network | - | todo | C7 | - | - | - | 2h | owner merges in C9; the tag starts the production deploy |
 | C9 | [Owner: tag v1.2.0, production deploy](../orcid-mock-plan/.context/plans/production/cards/C9.md) | - | - | owner | - | outline | C8 | - | - | - | - | outline: lead completes at CP4; needs CP5 go |
-| A1.4 | [Bounded fixture validation (ADR 0016)](../orcid-mock-plan/.context/plans/production/cards/A1.4.md) | - | worker-hard | network | claude-worker | done | P0 | 100 | r1 code+comments/tests/errors 7 fixed; r2 clean | 2026-11-28T19:11-08:00 | 1d | merged to main; epic sync conflict (ADR index), lead |
+| A1.4 | [Bounded fixture validation (ADR 0016)](../orcid-mock-plan/.context/plans/production/cards/A1.4.md) | - | worker-hard | network | claude-worker | done | P0 | 100 | r1 code+comments/tests/errors 7 fixed; r2 clean | 2026-11-28T19:11-08:00 | 1d | merged to main; synced into epic c30407c |
+| B3.1 | [Both stores agree on the refresh-token index](../orcid-mock-plan/.context/plans/production/cards/B3.1.md) | - | worker | network | claude-worker | active | B3 | - | - | 2026-11-28T23:07-08:00 | 4h | issue #103 |
 
 ## Questions
 
@@ -142,3 +143,5 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | impl-A1.3 | implementer | claude-worker | opus medium | A1.3 | 21:00 | done |
 | rev-A1.3 | reviewer |  | opus medium | A1.3 | 21:10 | done |
 | rev-A1.4-r2 | reviewer |  | opus medium | A1.4 | 21:20 | done |
+| impl-B2.1 | implementer | claude-worker | opus xhigh | B2.1 | 23:10 | running |
+| impl-B3.1 | implementer | claude-worker | opus medium | B3.1 | 23:10 | running |

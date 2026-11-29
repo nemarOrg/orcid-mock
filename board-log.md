@@ -22,6 +22,7 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-28T19:45-08:00 | lead b3-limits: 2 MiB is the pinned Miniflare 4 workerd only (Cloudflare 8 MB, workerd 8 MiB+34 since v1.20260925.1); ADR 0012 figure stands; .memory entry in PR #98; users read as written accepted, ADR 0012 sentence clarified; B4 caps nonce and redirect_uri at 2,000 characters on the public authorize route (ORCID column widths), amends ADR 0012 and ADR 0004 (commit 270f211) | lead |  |
 | 2026-11-28T19:59-08:00 | lead a4-1-npm: option (a) npm 11.21.3 exact in the npm job on Node 24.21.0, next moved after prerelease publishes and stable releases; R22 dist-tag risk; Worker body cap 2 MiB (D10, B4); P1 accepted (scratch per card); patch notes routed; CP-W carried items (commit 20a3247) | lead |  |
 | 2026-11-28T22:53-08:00 | Owner 2026-11-28 Q11: ADR 0010's npm exception also covers installing exactly npm 11.21.3 in the release npm job (option a) | owner |  |
+| 2026-11-28T23:07-08:00 | lead sync-1: ADR index conflict resolved by scripts/merge-adr-index.sh (runbook updated); Biome Markdown formatter stays off for the track (CP6 proposal); #50 and #56 carried to CP-W pin card; new step B3.1 MemoryStore refresh index; B4 adds index amended-by endings (commit e3a7d3d) | lead |  |
 
 ## Log
 
@@ -70,3 +71,5 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-28T22:53-08:00 | owner Q11 accepted (exact npm 11.21.3); A4.1 resumed; B3 r1 fixes pushed (b6b66c6, CI green, 906 tests); r2 delta review sent to rev-B3-tests; B3's MemoryStore question queued for the lead |
 | 2026-11-28T22:54-08:00 | lead sync-1 called (epic sync conflict, Biome markdown, #50/#56, MemoryStore refresh index) |
 | 2026-11-28T22:55-08:00 | B3 merged into feature/issue-85-epic-worker (squash); epic sync still waits on lead sync-1 |
+| 2026-11-28T23:07-08:00 | epic sync done: c30407c (main 18a9afe merged, index resolved by script, TREE-OK, 939 pass), pushed; B3.1 added (#103) |
+| 2026-11-28T23:08-08:00 | dispatched impl-B2.1 (#87) and impl-B3.1 (#103) on epic c30407c; Agents today 30/30, further dispatches wait for the daily reset |
