@@ -237,6 +237,7 @@ Leave `orcid` empty and the mock mints a checksum-valid iD in the `0009-9...` bl
 An iD from any block is accepted if its checksum is right, for example `0000-0002-1825-0097`, ORCID's own fictional demo record.
 Put-codes you leave out are assigned above the largest one in the file.
 The rules a schema cannot express (checksums, duplicate iDs and emails, one primary email, a public or limited email being verified) are checked when the file loads.
+A user or client holds at most 5,000 JSON values (every object, array, string, number, boolean, and null in it), and validation reports at most 100 issues, both orcid-mock's own limits ([ADR 0016](.context/decisions/0016-fixture-size-limits.md)).
 The Architecture Decision Record (ADR) [0003](.context/decisions/0003-fixture-schema-and-id-minting.md) records the reasoning, including the small risk that a minted iD belongs to someone.
 
 ### The admin API
@@ -250,6 +251,7 @@ A caller that reaches the mock by another name, such as another container, there
 A missing or malformed `Host` is refused too; `GET /__admin/health` alone is exempt, so an orchestrator's probe sent to a pod address works (the `Origin` rule still applies to it).
 Users are read and written in the users-file form, with the minted iD and every put-code filled in, which is how a test learns them.
 A body must be JSON with a JSON `Content-Type`; anything else is `400 {"error":"invalid_request"}`, and a body that fails validation is `400 {"error":"invalid_fixture","issues":[{"path","message"}]}`.
+The `issues` list holds at most the first 100 issues and then, when there were that many, one more with the path `""` whose message begins `Validation stopped after 100 issues`.
 
 | Request | Answer |
 |---|---|
