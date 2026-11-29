@@ -45,3 +45,6 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-28T19:13-08:00 | A1.1 r2 report verified (PR #95 ready, 16 checks green, scope ok); r1 review panel code+tests dispatched |
 | 2026-11-28T19:15-08:00 | A1.1 r1 code lens: approve, no findings; waiting on tests lens |
 | 2026-11-28T19:15-08:00 | A1.1 r1 tests lens: 2 important (404 accepted hides bypasses; missing dot/;/backslash/%2F variants), 2 suggestions; fix round to impl-A1.1 |
+| 2026-11-28T19:25-08:00 | A1.1 merged to main (f9cf1e3, squash); epic sync: main merged into feature/issue-85-epic-worker (fc824bb), gates green (848 pass), pushed; alert check due ~20:30 |
+| 2026-11-28T19:26-08:00 | epic sync redone on origin epic tip: 467485b, gates green, pushed (first attempt was on a stale local tip; dropped unpushed) |
+| 2026-11-28T19:26-08:00 | dispatched impl-A1.2 (#72, Haiku max); B3 and A1.4 told their bases moved |
