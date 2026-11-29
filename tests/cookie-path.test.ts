@@ -46,6 +46,23 @@ describe("the session cookie's Path", () => {
     );
   });
 
+  test("a base path holding ; cannot add an attribute: the Path is / and there is no Domain", async () => {
+    for (const base of [
+      "https://orcid.example.test/a;Domain=evil.test",
+      "https://orcid.example.test/a;Domain=evil.test/",
+      "http://orcid.example.test/x/;Path=/other",
+    ]) {
+      const line = await signInCookie(base);
+      expect([base, line]).toEqual([
+        base,
+        expect.stringMatching(
+          /^orcid_mock_session=[0-9a-f-]{36}; Path=\/; HttpOnly; (Secure; )?SameSite=Lax$/,
+        ),
+      ]);
+      expect(line.toLowerCase()).not.toContain("domain");
+    }
+  });
+
   test("a session under a prefix still signs in silently with prompt=none and openid", async () => {
     const users = await prefixed.admin<Array<{ orcid: string }>>("GET", "/users");
     const orcid = users.body[0]?.orcid ?? "";
@@ -71,5 +88,8 @@ describe("the session cookie's Path", () => {
     expect(sessionCookiePath("https://example.test/orcid")).toBe("/orcid");
     expect(sessionCookiePath("https://example.test/orcid/")).toBe("/orcid");
     expect(sessionCookiePath("https://example.test/base/t/abc")).toBe("/base/t/abc");
+    expect(sessionCookiePath("https://example.test/a;b")).toBe("/");
+    // An encoded semicolon is not a separator, so it may stay.
+    expect(sessionCookiePath("https://example.test/a%3Bb")).toBe("/a%3Bb");
   });
 });

@@ -15,9 +15,15 @@ export const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
  * pathname is `/` (ADR 0013). A browser sends the full path, the prefix a proxy strips included,
  * so a mock under `/orcid` keeps its cookie to itself on a shared origin; that is hygiene, not an
  * isolation boundary.
+ * A pathname that holds `;` also gives `/`: RFC 6265, section 4.1.1, excludes `;` from a path
+ * value, and the URL parser leaves it unencoded, so `https://host/a;Domain=evil.test` would
+ * otherwise add a `Domain` attribute to the cookie. Every other character a pathname can hold is
+ * already percent-encoded by the parser, so this is the one that can end the attribute.
+ * https://www.rfc-editor.org/rfc/rfc6265#section-4.1.1
  */
 export function sessionCookiePath(publicBaseUrl: string): string {
-  return new URL(publicBaseUrl).pathname.replace(/\/+$/, "") || "/";
+  const path = new URL(publicBaseUrl).pathname.replace(/\/+$/, "");
+  return path === "" || path.includes(";") ? "/" : path;
 }
 
 /** The session the request's cookie names, if it exists and has not expired at server time. */
