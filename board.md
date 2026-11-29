@@ -19,8 +19,8 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | Manager id | mba-claude-opus |
 | State | running |
 | Cadence | 30m with workers running, 60m waiting on people |
-| Last tick | 2026-11-28T23:08-08:00 |
-| Next tick | 2026-11-28T23:38-08:00 |
+| Last tick | 2026-11-28T23:13-08:00 |
+| Next tick | 2026-11-29T00:13-08:00 |
 | Stop when | every step done, or all remaining work waits on the owner |
 | Created | 2026-11-28T14:33-08:00 |
 
@@ -96,7 +96,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | C8 | [Release cut 1.2.0](../orcid-mock-plan/.context/plans/production/cards/C8.md) | - | worker-light | network | - | todo | C7 | - | - | - | 2h | owner merges in C9; the tag starts the production deploy |
 | C9 | [Owner: tag v1.2.0, production deploy](../orcid-mock-plan/.context/plans/production/cards/C9.md) | - | - | owner | - | outline | C8 | - | - | - | - | outline: lead completes at CP4; needs CP5 go |
 | A1.4 | [Bounded fixture validation (ADR 0016)](../orcid-mock-plan/.context/plans/production/cards/A1.4.md) | - | worker-hard | network | claude-worker | done | P0 | 100 | r1 code+comments/tests/errors 7 fixed; r2 clean | 2026-11-28T19:11-08:00 | 1d | merged to main; synced into epic c30407c |
-| B3.1 | [Both stores agree on the refresh-token index](../orcid-mock-plan/.context/plans/production/cards/B3.1.md) | - | worker | network | claude-worker | active | B3 | - | - | 2026-11-28T23:07-08:00 | 4h | issue #103 |
+| B3.1 | [Both stores agree on the refresh-token index](../orcid-mock-plan/.context/plans/production/cards/B3.1.md) | - | worker | network | claude-worker | review | B3 | 104 | - | 2026-11-28T23:07-08:00 | 4h | verified; review waits for the daily budget reset (30/30) |
 
 ## Questions
 
@@ -144,4 +144,4 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | rev-A1.3 | reviewer |  | opus medium | A1.3 | 21:10 | done |
 | rev-A1.4-r2 | reviewer |  | opus medium | A1.4 | 21:20 | done |
 | impl-B2.1 | implementer | claude-worker | opus xhigh | B2.1 | 23:10 | running |
-| impl-B3.1 | implementer | claude-worker | opus medium | B3.1 | 23:10 | running |
+| impl-B3.1 | implementer | claude-worker | opus medium | B3.1 | 23:10 | waiting |
