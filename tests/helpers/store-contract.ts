@@ -405,6 +405,26 @@ export function runStoreContract(name: string, makeStore: () => Store | Promise<
         expect((await store.getAccessToken("a1"))?.refresh_token).toBe("r1");
       });
 
+      test("replacing a token that lost its refresh token keeps the later token's", async () => {
+        const store = await fresh();
+        await store.putTokens(token("a1", "r1"));
+        await store.putTokens(token("a2", "r1"));
+        await store.putTokens(token("a1", "r2"));
+        expect((await store.getRefreshToken("r1"))?.access_token).toBe("a2");
+        expect((await store.getRefreshToken("r2"))?.access_token).toBe("a1");
+      });
+
+      test("deleting the user of a token that lost its refresh token keeps the later token's", async () => {
+        const store = await fresh();
+        const [mine, theirs] = (await store.listUsers()).map((user) => user.orcid);
+        if (mine === undefined || theirs === undefined) throw new Error("the baseline has users");
+        await store.putTokens(token("a-mine", "r1", { orcid: mine }));
+        await store.putTokens(token("a-theirs", "r1", { orcid: theirs }));
+        await store.deleteUser(mine);
+        expect(await store.getAccessToken("a-mine")).toBeNull();
+        expect((await store.getRefreshToken("r1"))?.access_token).toBe("a-theirs");
+      });
+
       test("clones in and out", async () => {
         const store = await fresh();
         const passedIn = token("a1", "r1");
