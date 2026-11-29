@@ -5,7 +5,7 @@
   "license": "MIT",
   "private": false,
   "type": "module",
-  "packageManager": "bun@1.4.3",
+  "packageManager": "bun@1.4.5",
   "engines": {
     "node": ">=22",
     "bun": ">=1.4"
@@ -71,7 +71,7 @@
   "devDependencies": {
     "@biomejs/biome": "2.5.15",
     "@playwright/test": "1.63.0",
-    "@types/bun": "1.4.2",
+    "@types/bun": "1.4.5",
     "playwright": "1.63.0",
     "testcontainers": "12.2.0",
     "typescript": "7.0.2"
