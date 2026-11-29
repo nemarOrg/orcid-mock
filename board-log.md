@@ -79,3 +79,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-29T00:04-08:00 | budget reset (daily): Agents today was 30 |
 | 2026-11-29T00:06-08:00 | day reset; dispatched lead b2-1-scope and review panels: A4.1 (2), B3.1 (1), B2.1 (3) |
 | 2026-11-29T00:07-08:00 | B3.1 merged into epic branch (squash); PR #105 is behind the epic tip, merges the base before its fix push |
+| 2026-11-29T00:08-08:00 | A4.1 r1 security: 1 important (maintenance releases fail npm publish without --tag), 1 moderate (prerelease can rewind next), 2 suggestions; waiting on code lens |

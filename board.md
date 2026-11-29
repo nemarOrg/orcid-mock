@@ -146,7 +146,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | impl-B2.1 | implementer | claude-worker | opus xhigh | B2.1 | 23:10 | waiting |
 | impl-B3.1 | implementer | claude-worker | opus medium | B3.1 | 23:10 | done |
 | rev-A4.1-code | reviewer |  | opus medium | A4.1 | 00:06 | running |
-| rev-A4.1-sec | reviewer |  | opus medium | A4.1 | 00:06 | running |
+| rev-A4.1-sec | reviewer |  | opus medium | A4.1 | 00:06 | done |
 | rev-B3.1 | reviewer |  | opus medium | B3.1 | 00:06 | done |
 | rev-B2.1-code | reviewer |  | opus medium | B2.1 | 00:06 | running |
 | rev-B2.1-tests | reviewer |  | opus medium | B2.1 | 00:06 | running |
