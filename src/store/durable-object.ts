@@ -136,6 +136,26 @@ export class StoredRecordError extends Error {
   }
 }
 
+/** A record too large for one row of storage; the write it belonged to was rolled back. */
+export class RecordTooLargeError extends RangeError {
+  override name = "RecordTooLargeError";
+  /** What was being written, such as `user 0000-0002-1825-0097`. */
+  readonly what: string;
+  /** The record's size as UTF-8 JSON. */
+  readonly bytes: number;
+
+  constructor(what: string, bytes: number, options?: ErrorOptions) {
+    super(
+      `The ${what} is ${bytes} bytes as JSON, too large for one row of Durable Object storage, ` +
+        "which holds at most 8 MB on Cloudflare and less under some local runtimes; " +
+        "nothing of this write was stored.",
+      options,
+    );
+    this.what = what;
+    this.bytes = bytes;
+  }
+}
+
 type JsonObject = Record<string, unknown>;
 
 const isString = (value: unknown): value is string => typeof value === "string";
@@ -321,6 +341,11 @@ function hasMetaTable(sql: Sql): boolean {
   return sql.exec(query).toArray().length > 0;
 }
 
+/** Whether SQLite refused a value or row for its size. */
+function isTooBig(error: unknown): boolean {
+  return error instanceof Error && error.message.includes("SQLITE_TOOBIG");
+}
+
 interface RecordRow extends Record<string, SqlStorageValue> {
   record: string;
 }
@@ -382,10 +407,11 @@ export class DurableObjectStore implements Store {
   async insertUser(user: StoredUser): Promise<"created" | "conflict"> {
     return this.#storage.transactionSync(() => {
       if (this.#hasUser(user.orcid)) return "conflict";
-      this.#all(
+      this.#write(
+        `user ${user.orcid}`,
+        JSON.stringify(user),
         "INSERT INTO users (orcid, record) VALUES (?, ?)",
         user.orcid,
-        JSON.stringify(user),
       );
       return "created";
     });
@@ -395,11 +421,12 @@ export class DurableObjectStore implements Store {
     return this.#storage.transactionSync(() => {
       const existed = this.#hasUser(user.orcid);
       // An upsert keeps the row, and so its place in the order, when the user exists.
-      this.#all(
+      this.#write(
+        `user ${user.orcid}`,
+        JSON.stringify(user),
         "INSERT INTO users (orcid, record) VALUES (?, ?) " +
           "ON CONFLICT (orcid) DO UPDATE SET record = excluded.record",
         user.orcid,
-        JSON.stringify(user),
       );
       return existed ? "replaced" : "created";
     });
@@ -432,22 +459,24 @@ export class DurableObjectStore implements Store {
     return this.#storage.transactionSync(() => {
       const existed =
         this.#all("SELECT 1 FROM clients WHERE client_id = ?", client.client_id).length > 0;
-      this.#all(
+      this.#write(
+        `client ${client.client_id}`,
+        JSON.stringify(client),
         "INSERT INTO clients (client_id, record) VALUES (?, ?) " +
           "ON CONFLICT (client_id) DO UPDATE SET record = excluded.record",
         client.client_id,
-        JSON.stringify(client),
       );
       return existed ? "replaced" : "created";
     });
   }
 
   async putCode(code: AuthCode): Promise<void> {
-    this.#all(
+    this.#write(
+      `authorization code for client ${code.client_id}`,
+      JSON.stringify(code),
       "INSERT OR REPLACE INTO codes (code, orcid, record) VALUES (?, ?, ?)",
       code.code,
       code.orcid,
-      JSON.stringify(code),
     );
   }
 
@@ -508,11 +537,12 @@ export class DurableObjectStore implements Store {
   }
 
   async putSession(session: Session): Promise<void> {
-    this.#all(
+    this.#write(
+      `session for ${session.orcid}`,
+      JSON.stringify(session),
       "INSERT OR REPLACE INTO sessions (id, orcid, record) VALUES (?, ?, ?)",
       session.id,
       session.orcid,
-      JSON.stringify(session),
     );
   }
 
@@ -564,7 +594,12 @@ export class DurableObjectStore implements Store {
       const stored = this.#getMetaText(SIGNING_KEY_KEY);
       if (stored !== null) return readSigningKey(stored);
       const text = JSON.stringify(key);
-      this.#all("INSERT INTO meta (key, value) VALUES (?, ?)", SIGNING_KEY_KEY, text);
+      this.#write(
+        `signing key ${key.kid}`,
+        text,
+        "INSERT INTO meta (key, value) VALUES (?, ?)",
+        SIGNING_KEY_KEY,
+      );
       return readSigningKey(text);
     });
   }
@@ -577,17 +612,19 @@ export class DurableObjectStore implements Store {
         next_mint_seq: snapshot.next_mint_seq,
       });
       snapshot.users.forEach((user, index) => {
-        this.#all(
+        this.#write(
+          `baseline user ${user.orcid}`,
+          JSON.stringify(user),
           "INSERT INTO meta (key, value) VALUES (?, ?)",
           baselineKey(BASELINE_USER_PREFIX, index),
-          JSON.stringify(user),
         );
       });
       snapshot.clients.forEach((client, index) => {
-        this.#all(
+        this.#write(
+          `baseline client ${client.client_id}`,
+          JSON.stringify(client),
           "INSERT INTO meta (key, value) VALUES (?, ?)",
           baselineKey(BASELINE_CLIENT_PREFIX, index),
-          JSON.stringify(client),
         );
       });
       this.#restoreBaseline();
@@ -680,14 +717,15 @@ export class DurableObjectStore implements Store {
       "UPDATE tokens SET refresh_token = NULL WHERE refresh_token = ?",
       token.refresh_token,
     );
-    this.#all(
+    this.#write(
+      `token for client ${token.client_id}`,
+      text,
       "INSERT INTO tokens (access_token, refresh_token, orcid, record) VALUES (?, ?, ?, ?) " +
         "ON CONFLICT (access_token) DO UPDATE SET refresh_token = excluded.refresh_token, " +
         "orcid = excluded.orcid, record = excluded.record",
       token.access_token,
       token.refresh_token,
       token.orcid,
-      text,
     );
   }
 
@@ -745,6 +783,21 @@ export class DurableObjectStore implements Store {
       key,
       JSON.stringify(value),
     );
+  }
+
+  /**
+   * Runs one statement that writes `text` as its last binding, and reports a record SQLite refuses
+   * for its size as a RecordTooLargeError naming `what`; the caller's transaction rolls back.
+   */
+  #write(what: string, text: string, query: string, ...keys: SqlStorageValue[]): void {
+    try {
+      this.#all(query, ...keys, text);
+    } catch (error) {
+      if (!isTooBig(error)) throw error;
+      throw new RecordTooLargeError(what, new TextEncoder().encode(text).byteLength, {
+        cause: error,
+      });
+    }
   }
 
   /** Runs one statement and reads its cursor to the end. */

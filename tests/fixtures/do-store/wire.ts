@@ -7,7 +7,11 @@
 // so non-finite numbers travel as a tagged object. Errors travel by name, with their own fields
 // (such as StoredRecordError's `kind` and `field`), so a ClockRangeError thrown in workerd is a
 // ClockRangeError in the test.
-import { StoredRecordError, StoreVersionError } from "../../../src/store/durable-object";
+import {
+  RecordTooLargeError,
+  StoredRecordError,
+  StoreVersionError,
+} from "../../../src/store/durable-object";
 import { ClockRangeError, type Store } from "../../../src/store/types";
 
 /** Every method of the Store interface; the type below fails to compile when one is missing. */
@@ -104,6 +108,11 @@ const ERROR_CLASSES: Record<string, (message: string, details: Details) => Error
     new StoreVersionError(message, numberOrNull(details, "storedVersion")),
   StoredRecordError: (message, details) =>
     new StoredRecordError(message, text(details, "kind"), textOrNull(details, "field")),
+  RecordTooLargeError: (message, details) => {
+    const error = new RecordTooLargeError(text(details, "what"), Number(details.bytes));
+    error.message = message;
+    return error;
+  },
   RangeError: (message) => new RangeError(message),
   TypeError: (message) => new TypeError(message),
   SyntaxError: (message) => new SyntaxError(message),

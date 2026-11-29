@@ -14,7 +14,12 @@ import { join } from "node:path";
 import { Miniflare } from "miniflare";
 import { parseUsersFile } from "../src/fixtures/load";
 import { STARTER_USERS_FILE } from "../src/fixtures/starter";
-import { SCHEMA_VERSION, StoredRecordError, StoreVersionError } from "../src/store/durable-object";
+import {
+  RecordTooLargeError,
+  SCHEMA_VERSION,
+  StoredRecordError,
+  StoreVersionError,
+} from "../src/store/durable-object";
 import type { Snapshot, Store, StoredUser, TokenRecord } from "../src/store/types";
 import {
   decode,
@@ -449,10 +454,24 @@ describe("DurableObjectStore storage in workerd", () => {
     const huge = structuredClone(snapshot.users[2] as StoredUser);
     huge.name.given_names = "x".repeat(OVER_ROW_LIMIT);
     const oversized: Snapshot = { ...snapshot, users: [snapshot.users[0] as StoredUser, huge] };
-    await expect(store.setBaseline(oversized)).rejects.toThrow(/too big|TOOBIG/);
+    const refusal = store.setBaseline(oversized);
+    await expect(refusal).rejects.toBeInstanceOf(RecordTooLargeError);
+    await expect(refusal).rejects.toThrow(`The baseline user ${huge.orcid} is `);
+    await expect(refusal).rejects.toThrow("at most 8 MB on Cloudflare");
+    await expect(refusal).rejects.toMatchObject({ what: `baseline user ${huge.orcid}` });
 
     expect((await store.listUsers())[1]?.locked).toBe(true);
     await store.reset();
     expect(await store.listUsers()).toEqual(snapshot.users);
+  });
+
+  test("a user over the row limit is refused by name and not stored", async () => {
+    const object = new StoreObject(shared);
+    const store = object.store();
+    const huge = structuredClone(starterSnapshot().users[0] as StoredUser);
+    huge.name.given_names = "x".repeat(OVER_ROW_LIMIT);
+    await expect(store.insertUser(huge)).rejects.toThrow(`The user ${huge.orcid} is `);
+    await expect(store.upsertUser(huge)).rejects.toBeInstanceOf(RecordTooLargeError);
+    expect(await store.getUser(huge.orcid)).toBeNull();
   });
 });
