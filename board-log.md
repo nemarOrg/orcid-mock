@@ -92,3 +92,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-29T00:35-08:00 | A4.1 r2 clean, one suggestion (untested prerelease/latest rule) sent back as a single test commit; dispatched impl-B2.2 (#89) on epic 04d9195 |
 | 2026-11-29T00:46-08:00 | A4.1 merged to main (9d7725e) after manager revert check of b75d2c5 (34 pass; rule removed 33/1); epic sync conflict in ADR 0005 status line and ADR index, aborted, lead sync-2 |
 | 2026-11-29T00:46-08:00 | B2.2 redispatched after a network error (uncommitted Node edits inventoried); dispatched impl-A3.1 (#77, rc.1 cut); lead sync-2 called |
+| 2026-11-29T00:56-08:00 | A3.1 reported PR #106 (1.0.0-rc.1 cut, dry run 46244405645 green, nothing published); B2.2 reported PR #107 (helpers token, conformance with token 21 pass); reviews dispatched: A3.1 (1), B2.2 (2) |
