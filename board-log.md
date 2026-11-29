@@ -48,3 +48,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-28T19:25-08:00 | A1.1 merged to main (f9cf1e3, squash); epic sync: main merged into feature/issue-85-epic-worker (fc824bb), gates green (848 pass), pushed; alert check due ~20:30 |
 | 2026-11-28T19:26-08:00 | epic sync redone on origin epic tip: 467485b, gates green, pushed (first attempt was on a stale local tip; dropped unpushed) |
 | 2026-11-28T19:26-08:00 | dispatched impl-A1.2 (#72, Haiku max); B3 and A1.4 told their bases moved |
+| 2026-11-28T19:32-08:00 | B3 reported PR #98 (DurableObjectStore), verified (scope, checks, store test 50 pass on d90057d); r1 panel code, tests+errors, types dispatched; lead b3-limits called (2 MiB value limit vs ADR 8 MB; unknown user fields) |
