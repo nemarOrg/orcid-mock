@@ -18,6 +18,7 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-28T14:42-08:00 | Q5: minor for fixes: README Versioning names the public surface; additive changes and fidelity fixes are minors in release notes; the latest minor gets security fixes | owner |  |
 | 2026-11-28T14:56-08:00 | lead p0-fix: F1 push production-board once now and at every checkpoint; F2 ADR 0010 future tense; F3 Q6 asked 2026-12-08 when secrets absent, failed run goes to CP-S; F4 abbreviations defined pack-wide; F5 stale lines settled; F6 E20 step 2 (commit fd27fa0) | lead |  |
 | 2026-11-28T15:45-08:00 | Owner 2026-11-28: the manager may merge any PR (pack, checkpoint, Track A, phase, version-bump release cuts, epic final PRs) once its project:pr-review-toolkit review converged, every finding is addressed, and every check is green on the final head; overrides plan 0.4 and runbook section 9 merge limits; tags, publishes, deploys, account/secret settings, and the release freeze stay as written; lead folds this into the pack at the next checkpoint | owner |  |
+| 2026-11-28T16:18-08:00 | lead a1-1-bounds: A1.1 finishes without the oversized test; new step A1.4 bounded fixture validation (ADR 0016: 5000 values per record, 100-issue cap); A3.1 depends on A4.1 and A1.4; B2.1 depends on B1 and A1.4; patch notes routed (commit 3a89117) | lead |  |
 
 ## Log
 
@@ -38,3 +39,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-28T16:17-08:00 | B1 r1 fixes pushed (c0ffc95, checks green); r2 delta review dispatched |
 | 2026-11-28T16:18-08:00 | B1 merged into feature/issue-85-epic-worker (c044996, squash) |
 | 2026-11-28T16:18-08:00 | paused: usage limit reached; B2.1 and B3 ready but not dispatched; lead a1-1-bounds may still be running in /Users/yahya/Documents/git/nemar/orcid-mock-lead (merge its branch on resume) |
+| 2026-11-28T16:18-08:00 | lead a1-1-bounds merged into the pack and pushed; on resume: add A1.4 row and issue, update A3.1/B2.1 Depends, unblock A1.1 and send it the lead's finish instruction (in the lead report), dispatch B2.1/B3/A1.4 |
