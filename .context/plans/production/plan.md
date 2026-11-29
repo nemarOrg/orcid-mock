@@ -341,7 +341,7 @@ Gate: `curl -s https://registry.npmjs.org/@nemarorg%2forcid-mock/1.0.0-rc.2 | jq
 **A5.1 README: which way to run it, versioning; supported versions** · host `claude` · tier worker · depends A3.2 · [card](cards/A5.1.md)
 Goal: the README opens with a table of the four paths, has a "Versioning" section naming the public surface, every install command works against rc.1, and `SECURITY.md` says which versions get fixes.
 Gate: `grep -c '^## Which way to run it' README.md` and `grep -c '^## Versioning' README.md` each print `1`; each command the card lists prints what it says, quoted in the report.
-Owns: `README.md` (except Contributing), `SECURITY.md` (one supported-versions line).
+Owns: `README.md` (except Contributing), `SECURITY.md` (one supported-versions line), the Bun version in the header comment of `clients/node/src/client.ts`.
 
 **A5.2 Seam review of Track A before `1.0.0`** · host `claude` · tier reviewer · depends A4.3, A5.1, A2.2, A1.3 · [card](cards/A5.2.md)
 Goal: a `project:pr-review-toolkit` seam review of everything merged to `main` since `15ea4b4` finds every Track A goal met.
@@ -384,7 +384,7 @@ Owns: `clients/node/**`, `clients/python/**`, `conformance/round-trip.test.ts`, 
 **B4 Self-hosted Worker entry with a Durable Object** · host `claude` · tier worker-hard · depends B2.2, B3, A5.1 · [card](cards/B4.md)
 Goal: `wrangler deploy` from the repository gives a durable, admin-gated, single-tenant mock, proven in workerd, documented with an "Upgrading to 1.1.0" note, with a persisted-storage fixture for later releases.
 Gate: `SERVER_GATES`; `bun test tests/worker.test.ts tests/worker-persistence.test.ts` passes; `bun x wrangler deploy --dry-run --outdir dist/worker` succeeds.
-Owns: `src/worker.ts`, `src/bootstrap.ts` (only to accept a caller-built store), `wrangler.toml`, `tests/worker.test.ts`, `tests/worker-persistence.test.ts` (new), `tests/fixtures/do-storage-v1/` (new), the Worker section, path 3's row, and the Versioning section's upgrade note in `README.md`, a self-hosted section of `SECURITY.md`, and the stored-value bounds: the two length checks in `src/oauth/authorize.ts`, `tests/oauth-stored-bounds.test.ts` (new), the long-nonce case of `tests/oidc.test.ts`, a paragraph of ADR 0012, and the status line of ADR 0004; one sentence of ADR 0014 (the Worker's 2 MiB body cap).
+Owns: `src/worker.ts`, `src/bootstrap.ts` (only to accept a caller-built store), `wrangler.toml`, `tests/worker.test.ts`, `tests/worker-persistence.test.ts` (new), `tests/fixtures/do-storage-v1/` (new), the Worker section, path 3's row, and the Versioning section's upgrade note in `README.md`, a self-hosted section of `SECURITY.md`, and the stored-value bounds: the two length checks in `src/oauth/authorize.ts`, `tests/oauth-stored-bounds.test.ts` (new), the long-nonce case of `tests/oidc.test.ts`, a paragraph of ADR 0012, and the status line of ADR 0004; one sentence of ADR 0014 (the Worker's 2 MiB body cap); `.memory/miniflare5-dispatchfetch-under-bun.md` and its index row.
 
 **B5 Owner: deploy the epic branch to a scratch Cloudflare account** · host `owner` · depends B4 · [card](cards/B5.md)
 Goal: path 3's definition of done (section 1) holds on a real Cloudflare account, deployed with the current Wrangler 4 rather than the test harness's pin, and the Worker's CPU time per request is measured for decision D7's revisit trigger.

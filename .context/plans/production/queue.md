@@ -32,6 +32,7 @@ Every pair of steps that could touch the same files, with the rule.
 | A1.4, B1, B2.1 | `.context/decisions/README.md` (B1's index lines), `src/routes/admin.ts`, `src/fixtures/load.ts` (B2.1's baseline upload uses it), the README's admin API section | B2.1 after A1.4 (Depends), through the epic sync, which also resolves B1's index lines against A1.4's |
 | A1.2, A4.1 | `.github/workflows/release.yml` (A1.2's `uses:` lines) | A4.1 after A1.2 (Depends) |
 | A1.3, A4.1 | none expected (A1.3 owns manifests, lockfiles, Biome configuration; A4.1 owns the release workflow and documents) | may run together |
+| A1.3, A5.1 | `clients/node/src/client.ts` (A1.3 only for a mechanical diagnostic fix; A5.1 the Bun version in its header comment) | the second to merge takes `main` in and reruns its gates |
 | A1.3, A3.1 | `package.json` (devDependencies against `version`), `clients/python/uv.lock` | may run together; the second to merge takes `main` in and reruns its gates; nothing merges into `main` during the release freeze |
 | A3.1, A4.2, A5.3, B7, C8 | the three `version` fields and `clients/python/uv.lock` | serial by Depends; each is one commit |
 | A4.1, A5.1 | `README.md` (A4.1 the Contributing sentence, A5.1 the top sections and Versioning) | serial in practice (A5.1 after A3.2, which is after A4.1); if both are open, the second to merge takes `main` in and reruns its gate |
@@ -45,5 +46,6 @@ Every pair of steps that could touch the same files, with the rule.
 | B2.2, B4 | `README.md`, `SECURITY.md` | B4 after B2.2 (Depends) |
 | B2.1, B4 | `src/bootstrap.ts`, `SECURITY.md` | B4 after B2.1 (Depends through B2.2) |
 | B3, B4 | `tests/worker.test.ts` patterns, `src/store/durable-object.ts` (B4 constructs it) | B4 after B3 (Depends) |
+| B4, any card that records a memory | `.memory/INDEX.md` (B4 rechecks `miniflare5-dispatchfetch-under-bun`) | the second to merge takes its base in and keeps both index rows |
 | C2, C3, C5 | `wrangler.toml`, the hosted entry | fixed at CP4; C3 and C5 after C2 (Depends) |
 | C3, C4, C5 | `SECURITY.md`, the README's hosted section, the policy page, the workflows | C4 after C3 and C5 (Depends); C4's fix cards join C7's Depends |
