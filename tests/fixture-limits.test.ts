@@ -223,21 +223,29 @@ describe("the issue limit on an admin body", () => {
     expect(answer.body.issues?.at(-1)?.path).toBe("keywords[99].put_code");
   });
 
-  test("100 or more duplicate put-codes stop at 100", async () => {
-    const keywords = Array.from({ length: 1_000 }, (_, k) => ({
-      put_code: 2000,
-      ...keyword(`${k}`),
-    }));
-    const answer = await server.admin<Problem>("POST", "/users", {
-      name: { given_names: "Dup", visibility: "public" },
-      keywords,
+  // Exactly 100 issues already ends in the stop: validation stopped collecting there, so it
+  // cannot tell whether more would have followed.
+  for (const duplicates of [100, 101, 999]) {
+    test(`${duplicates} duplicate put-codes report the first 100 and the stop`, async () => {
+      const keywords = Array.from({ length: duplicates + 1 }, (_, k) => ({
+        put_code: 2000,
+        ...keyword(`${k}`),
+      }));
+      const answer = await server.admin<Problem>("POST", "/users", {
+        name: { given_names: "Dup", visibility: "public" },
+        keywords,
+      });
+      expect(answer.status).toBe(400);
+      const issues = answer.body.issues ?? [];
+      expect(issues).toHaveLength(MAX_ISSUES + 1);
+      expect(issues[MAX_ISSUES - 1]?.path).toBe("keywords[100].put_code");
+      expect(issues[MAX_ISSUES]).toEqual({
+        path: "",
+        message:
+          "Validation stopped after 100 issues; there may be more, so fix these and validate again",
+      });
     });
-    expect(answer.status).toBe(400);
-    const issues = answer.body.issues ?? [];
-    expect(issues).toHaveLength(MAX_ISSUES + 1);
-    expect(issues[MAX_ISSUES - 1]?.path).toBe("keywords[100].put_code");
-    expect(issues[MAX_ISSUES]?.message.startsWith(STOP)).toBe(true);
-  });
+  }
 
   test("a client with 4,000 invalid redirect URIs reports 100 issues and the stop", async () => {
     const client = { client_secret: "s", redirect_uris: Array(4_000).fill("not a url") };

@@ -74,7 +74,7 @@ export function boundIssues(issues: Issue[]): Issue[] {
     ...issues.slice(0, MAX_ISSUES),
     {
       path: "",
-      message: `Validation stopped after ${formatCount(MAX_ISSUES)} issues; fix these to see any others`,
+      message: `Validation stopped after ${formatCount(MAX_ISSUES)} issues; there may be more, so fix these and validate again`,
     },
   ];
 }
