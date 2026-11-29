@@ -47,18 +47,24 @@ interface Variant {
 /**
  * The plain path `/${prefix}${rest}` and its variants: each encoded line terminator appended and
  * inserted at three places inside the path, the prefix spelled with percent-encoded letters, a
- * doubled leading slash, a trailing slash, and an upper-case prefix.
+ * doubled leading slash, a trailing slash, an upper-case prefix, dot segments, `;` path
+ * parameters, a backslash, and `%2F` for a slash. `rest` starts with a slash. A variant that
+ * repeats an earlier one's path is left out.
  */
 function pathVariants(prefix: string, rest: string, encodedPrefixes: readonly string[]): Variant[] {
   const plain = `/${prefix}${rest}`;
+  // The index of the slash that ends the prefix, and of the last slash.
+  const prefixSlash = prefix.length + 1;
   const lastSlash = plain.lastIndexOf("/");
   const middle = lastSlash + 1 + Math.floor((plain.length - lastSlash - 1) / 2);
   const insert = (at: number, text: string) => `${plain.slice(0, at)}${text}${plain.slice(at)}`;
+  const replaceSlash = (at: number, text: string) =>
+    `${plain.slice(0, at)}${text}${plain.slice(at + 1)}`;
   const variants: Variant[] = [{ label: "plain", path: plain }];
   for (const terminator of TERMINATORS) {
     variants.push(
       { label: `${terminator} appended`, path: `${plain}${terminator}` },
-      { label: `${terminator} after the prefix`, path: insert(prefix.length + 1, terminator) },
+      { label: `${terminator} after the prefix`, path: insert(prefixSlash, terminator) },
       { label: `${terminator} before the last segment`, path: insert(lastSlash + 1, terminator) },
       { label: `${terminator} inside the last segment`, path: insert(middle, terminator) },
     );
@@ -70,8 +76,16 @@ function pathVariants(prefix: string, rest: string, encodedPrefixes: readonly st
     { label: "doubled leading slash", path: `/${plain}` },
     { label: "trailing slash", path: `${plain}/` },
     { label: "upper-case prefix", path: `/${prefix.toUpperCase()}${rest}` },
+    { label: "dot-dot segment before the prefix", path: `/x/..${plain}` },
+    { label: "dot segment after the prefix", path: insert(prefixSlash + 1, "./") },
+    { label: "path parameter on the prefix", path: insert(prefixSlash, ";x") },
+    { label: "path parameter appended", path: `${plain};x` },
+    { label: "backslash after the prefix", path: replaceSlash(prefixSlash, "\\") },
+    { label: "%2F after the prefix", path: replaceSlash(prefixSlash, "%2F") },
+    { label: "%2F for the last slash", path: replaceSlash(lastSlash, "%2F") },
   );
-  return variants;
+  const seen = new Set<string>();
+  return variants.filter((variant) => !seen.has(variant.path) && seen.add(variant.path));
 }
 
 const FOREIGN_HOST = "evil.example.test";
