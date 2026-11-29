@@ -60,3 +60,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-28T19:41-08:00 | A4.1 worker stopped (no Node 24 bundles npm 11.21); blocked, lead queued; dispatched impl-A1.3 (#74) |
 | 2026-11-28T19:46-08:00 | lead b3-limits merged (270f211); B3 fix round with lead decisions sent; lead a4-1-npm called |
 | 2026-11-28T19:48-08:00 | A1.3 reported PR #101 (7 tool bumps), verified (scope, 16 checks green); r1 reviewer dispatched; Biome markdown-formatter question queued for the lead |
+| 2026-11-28T19:50-08:00 | A1.3 r1: 1 moderate (Playwright 1.65.1 eligible); fix round sent |
