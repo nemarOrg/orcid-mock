@@ -648,8 +648,9 @@ jobs:
               fi
             fi
           }
-          publish "@nemarorg/orcid-mock" "server-dist/nemarorg-orcid-mock-${VERSION}.tgz"
-          publish "@nemarorg/orcid-mock-testing" "node-dist/nemarorg-orcid-mock-testing-${VERSION}.tgz"
+          # The leading ./ matters: npm reads a bare dir/file.tgz as a GitHub owner/repository.
+          publish "@nemarorg/orcid-mock" "./server-dist/nemarorg-orcid-mock-${VERSION}.tgz"
+          publish "@nemarorg/orcid-mock-testing" "./node-dist/nemarorg-orcid-mock-testing-${VERSION}.tgz"
 
   # The Python helper, through PyPI trusted publishing: no stored token, the job's OpenID Connect
   # identity is the credential. The PyPI project must name this repository, this workflow, and the
