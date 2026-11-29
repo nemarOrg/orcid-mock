@@ -1,9 +1,16 @@
-// The admin API: reset, health, and the users and clients an app under test needs to register.
+// The admin API: reset, health, the baseline, and the users and clients an app under test needs to
+// register.
 // Unauthenticated by design (the server binds 127.0.0.1 by default) and without CORS.
 import { type Context, Hono } from "hono";
 import type { AppEnv } from "../app";
 import { adminError } from "../errors";
-import { type PrepareResult, prepareClient, prepareUser, toFixtureUser } from "../fixtures/load";
+import {
+  type PrepareResult,
+  parseUsersFile,
+  prepareClient,
+  prepareUser,
+  toFixtureUser,
+} from "../fixtures/load";
 import { ClockRangeError } from "../store/types";
 
 type JsonBody = { ok: true; value: unknown } | { ok: false; response: Response };
@@ -100,6 +107,22 @@ export function adminRoutes(): Hono<AppEnv> {
 
   admin.post("/reset", async (c) => {
     await c.get("deps").store.reset();
+    return c.json(await counts(c));
+  });
+
+  // Replaces the baseline with a users file, as USERS_FILE sets it at start, and resets to it, so a
+  // later reset returns here (ADR 0014): a Worker has no file system. The same loader, with the
+  // same bounds (ADR 0016), validates it; a file that fails changes nothing.
+  // orcid-mock's own endpoint, with no ORCID counterpart.
+  admin.put("/baseline", async (c) => {
+    const { store } = c.get("deps");
+    const body = await readJson(c);
+    if (!body.ok) return body.response;
+    const loaded = parseUsersFile(body.value, Date.now());
+    if (!loaded.ok) return adminError(c, 400, "invalid_fixture", loaded.issues);
+    // `setBaseline` records the baseline and applies it as `reset` would, in one step (the Store
+    // contract), so codes, tokens, sessions, and the clock offset go too.
+    await store.setBaseline(loaded.snapshot);
     return c.json(await counts(c));
   });
 
