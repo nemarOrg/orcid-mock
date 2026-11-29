@@ -10,6 +10,16 @@ export const SESSION_COOKIE = "orcid_mock_session";
 /** orcid-mock choice: ORCID's session lifetime is not documented. */
 export const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
 
+/**
+ * The cookie's `Path`: the pathname of PUBLIC_BASE_URL without its trailing slash, or `/` when that
+ * pathname is `/` (ADR 0013). A browser sends the full path, the prefix a proxy strips included,
+ * so a mock under `/orcid` keeps its cookie to itself on a shared origin; that is hygiene, not an
+ * isolation boundary.
+ */
+export function sessionCookiePath(publicBaseUrl: string): string {
+  return new URL(publicBaseUrl).pathname.replace(/\/+$/, "") || "/";
+}
+
 /** The session the request's cookie names, if it exists and has not expired at server time. */
 export async function currentSession(c: Context<AppEnv>): Promise<Session | null> {
   const id = getCookie(c, SESSION_COOKIE);
@@ -40,12 +50,13 @@ export async function startSession(
     expires_at_ms: (await serverNowMs(store)) + SESSION_TTL_MS,
   };
   await store.putSession(session);
+  const { publicBaseUrl } = c.get("deps").config;
   setCookie(c, SESSION_COOKIE, session.id, {
     httpOnly: true,
     sameSite: "Lax",
-    path: "/",
+    path: sessionCookiePath(publicBaseUrl),
     // orcid-mock choice: behind an https public URL the cookie never travels over plain http.
-    secure: c.get("deps").config.publicBaseUrl.startsWith("https:"),
+    secure: publicBaseUrl.startsWith("https:"),
   });
   return session;
 }
