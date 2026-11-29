@@ -16,14 +16,17 @@ Only the Bun server caps a request body (8 MiB at the socket, ADR 0009); a Worke
 ## Decision
 
 **An optional bearer token.**
-`ADMIN_TOKEN`, or `--admin-token-file PATH` (the file's contents, one trailing newline removed), sets it; no flag takes the token itself.
+`ADMIN_TOKEN`, or `--admin-token-file PATH` (the file's contents with one trailing line ending, `\n` or `\r\n`, removed), sets it.
+When both are set the flag wins, as every flag wins over its variable (`src/config.ts`), and no flag takes the token itself.
 Unset, the admin API behaves as it does today, so local and continuous integration (CI) use are unchanged.
 Set, it must be at least 32 characters, or the server stops at start with a configuration error that names the setting and never echoes the value.
 Both Worker entries require it: without it, or with a shorter one, they answer every request `500 {"error":"misconfigured"}`, naming the `ADMIN_TOKEN` binding.
 
 **Enforced in a `fetch` wrapper in front of Hono.**
 The wrapper computes the request's path exactly as Hono's router will, with the same `getPath`.
-For every path that is `/__admin` or starts with `/__admin/`, except `GET /__admin/health`, it applies the `Origin` and `Host` rules of ADR 0009 and then requires `Authorization: Bearer <token>`.
+For every path that is `/__admin` or starts with `/__admin/`, it applies the `Origin` rule of ADR 0009;
+for every such path except `GET /__admin/health`, it then applies the `Host` rule and requires `Authorization: Bearer <token>`,
+matching the scheme name without regard to case, as Request for Comments (RFC) 9110 makes every authentication scheme.
 It compares the Secure Hash Algorithm 256 (SHA-256) digest of the presented token with the configured digest in constant time, by an exclusive-or accumulation over the two fixed-length digests,
 because standard Web Crypto has no timing-safe comparison and Cloudflare's `timingSafeEqual` is an extension that Bun lacks.
 A missing, malformed, or wrong token is `401 {"error":"unauthorized"}` with `WWW-Authenticate: Bearer realm="orcid-mock-admin"`.
@@ -69,4 +72,5 @@ Public exports change only additively: every new option is optional and defaults
 - Cloudflare's Workers limits, read 2026-11-28: the request body limit depends on the zone's plan, 100 MB on Free and Pro: https://developers.cloudflare.com/workers/platform/limits/
 - Cloudflare's Web Crypto page, read 2026-11-28: `timingSafeEqual` is "a non-standard extension to the Web Crypto API": https://developers.cloudflare.com/workers/runtime-apis/web-crypto/; Bun 1.4.3 has no `crypto.subtle.timingSafeEqual` (checked locally).
 - Cloudflare's Secrets page, read 2026-11-28: "Secrets are a type of binding that allow you to attach encrypted text values to your Worker": https://developers.cloudflare.com/workers/configuration/secrets/
-- Request for Comments (RFC) 6750, section 3, for the `Bearer` scheme and its `WWW-Authenticate` challenge: https://datatracker.ietf.org/doc/html/rfc6750#section-3
+- RFC 6750, section 3, for the `Bearer` scheme and its `WWW-Authenticate` challenge: https://datatracker.ietf.org/doc/html/rfc6750#section-3
+- RFC 9110, section 11.1: "It uses a case-insensitive token to identify the authentication scheme": https://www.rfc-editor.org/rfc/rfc9110#section-11.1
