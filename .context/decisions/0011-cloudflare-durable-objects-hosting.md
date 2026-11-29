@@ -21,7 +21,7 @@ The object holds the Hono app and its `Store` ([ADR 0012](0012-durable-object-st
 **The self-hosted mode (path 3) is the same code with tenancy off.**
 Its Worker forwards every request under the path of `PUBLIC_BASE_URL`, with that path stripped ([ADR 0013](0013-tenancy-and-issuer-urls.md)), to the single object named `default`, whose base URL is `PUBLIC_BASE_URL` as given.
 `src/worker.ts` becomes this mode, replacing the smoke test of ADR 0005, and the workerd test keeps proving the portable layer.
-The hosted mode (path 4) puts the same object class behind the tenant router of [ADR 0013](0013-tenancy-and-issuer-urls.md); its policy is ADR 0015's, settled at checkpoint CP4.
+The hosted mode (path 4) puts the same object class behind the tenant router of ADR 0013; its policy belongs to a later ADR 0015, settled at checkpoint CP4.
 
 **A deployer uses the current Wrangler 4; the repository's pin serves its tests.**
 `bun x wrangler@4 deploy` is the documented deploy.
@@ -63,6 +63,7 @@ Cloudflare's documentation, read 2026-11-28:
 - Workers limits: 10 ms of CPU time per request and 100,000 requests a day per account on the Free plan: https://developers.cloudflare.com/workers/platform/limits/
 - Workers pricing: the Paid plan costs at least 5 US dollars a month per account and includes 10 million requests and 30 million CPU milliseconds a month: https://developers.cloudflare.com/workers/platform/pricing/
 - `workers.dev`: Browser Integrity Check on every request, and error 1010 for some default library user agents: https://developers.cloudflare.com/workers/configuration/routing/workers-dev/
+- Durable Object class exports: "Creating new namespaces with the key-value storage backend is no longer supported for accounts without an existing key-value-backed namespace": https://developers.cloudflare.com/durable-objects/reference/durable-objects-migrations/
 - Workers KV is "eventually-consistent" and "not ideal for applications where you need support for atomic operations": https://developers.cloudflare.com/kv/concepts/how-kv-works/
 
 Also read 2026-11-28: the npm registry lists Wrangler 4.169.0 as `latest`, depending on Miniflare 5.20261127.0-beta (https://registry.npmjs.org/wrangler).

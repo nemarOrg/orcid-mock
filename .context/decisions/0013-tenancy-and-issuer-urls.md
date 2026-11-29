@@ -48,7 +48,7 @@ A browser sends the full path, base path included, so it sends a tenant's cookie
   Anyone who learns a tenant URL can use its OAuth and record API, as with any mock reachable on the network.
 - The issuer has a path, which OpenID Connect Discovery allows: `/.well-known/openid-configuration` is appended after the path, and stripping the prefix turns it into the route the app already serves.
   An integrator that assumes a bare-origin issuer, as real ORCID's is, has to accept one with a path.
-- Rotating `TENANT_ID_KEY` makes every tenant id fail verification at once, which is also the way to cut off all tenants; keeping and rotating that secret belongs to ADR 0015.
+- Rotating `TENANT_ID_KEY` makes every tenant id fail verification at once, which is also the way to cut off all tenants; keeping and rotating that secret belongs to a later ADR 0015.
 - The `Host` rule of [ADR 0009](0009-admin-changes-and-live-state.md) compares with the hostname of `PUBLIC_BASE_URL`, which every tenant shares, so it neither helps nor hurts tenancy.
 - One hostname serves every tenant, so the hosted mode can run on a `workers.dev` address.
 - A made-up id costs a Worker request and one HMAC, and no Durable Object request.
