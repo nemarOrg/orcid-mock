@@ -335,6 +335,15 @@ function baselineKey(prefix: string, index: number): string {
   return `${prefix}${String(index).padStart(BASELINE_INDEX_WIDTH, "0")}`;
 }
 
+/**
+ * The half-open key range `[prefix, end)` that holds exactly the keys starting with `prefix`, for
+ * a range scan that the primary-key index serves, which `LIKE` would not.
+ */
+function prefixRange(prefix: string): [string, string] {
+  const last = prefix.charCodeAt(prefix.length - 1);
+  return [prefix, `${prefix.slice(0, -1)}${String.fromCharCode(last + 1)}`];
+}
+
 /** Whether the storage has the `meta` table, which migration 1 creates; reads only. */
 function hasMetaTable(sql: Sql): boolean {
   const query = "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'meta'";
@@ -606,7 +615,7 @@ export class DurableObjectStore implements Store {
 
   async setBaseline(snapshot: Snapshot): Promise<void> {
     this.#storage.transactionSync(() => {
-      this.#all("DELETE FROM meta WHERE key LIKE ?", `${BASELINE_PREFIX}%`);
+      this.#all("DELETE FROM meta WHERE key >= ? AND key < ?", ...prefixRange(BASELINE_PREFIX));
       this.#setMeta(BASELINE_COUNTERS_KEY, {
         next_put_code: snapshot.next_put_code,
         next_mint_seq: snapshot.next_mint_seq,
@@ -665,8 +674,8 @@ export class DurableObjectStore implements Store {
 
   #baselineRows(prefix: string): ValueRow[] {
     return this.#all<ValueRow>(
-      "SELECT value FROM meta WHERE key LIKE ? ORDER BY key",
-      `${prefix}%`,
+      "SELECT value FROM meta WHERE key >= ? AND key < ? ORDER BY key",
+      ...prefixRange(prefix),
     );
   }
 
