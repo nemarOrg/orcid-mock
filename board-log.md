@@ -23,6 +23,7 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-28T19:59-08:00 | lead a4-1-npm: option (a) npm 11.21.3 exact in the npm job on Node 24.21.0, next moved after prerelease publishes and stable releases; R22 dist-tag risk; Worker body cap 2 MiB (D10, B4); P1 accepted (scratch per card); patch notes routed; CP-W carried items (commit 20a3247) | lead |  |
 | 2026-11-28T22:53-08:00 | Owner 2026-11-28 Q11: ADR 0010's npm exception also covers installing exactly npm 11.21.3 in the release npm job (option a) | owner |  |
 | 2026-11-28T23:07-08:00 | lead sync-1: ADR index conflict resolved by scripts/merge-adr-index.sh (runbook updated); Biome Markdown formatter stays off for the track (CP6 proposal); #50 and #56 carried to CP-W pin card; new step B3.1 MemoryStore refresh index; B4 adds index amended-by endings (commit e3a7d3d) | lead |  |
+| 2026-11-29T00:18-08:00 | lead b2-1-scope: B2.1 src/server.ts change and guard-test case approved; token rules kept, ADR 0014 sentence; all panel findings fixed in B2.1 except widening into src/worker.ts (B4 owns, now explicit); no advisor (Important, fails closed); A4.1 Scope gains scripts/npm-tags.ts and test, worker design approved with additions; maint-/pre- tags may move backwards with a warning; CP4 note: tenant base URL and cookie Path from the verified tenant id only (commit bc8c851) | lead |  |
 
 ## Log
 
@@ -85,3 +86,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-29T00:10-08:00 | B2.1 r1 tests lens: 2 important (each gate layer lacks its own failing test; Bun entry wiring untested), 6 suggestions; waiting on security lens and lead |
 | 2026-11-29T00:10-08:00 | B2.1 r1 security lens: no bypass; 2 important (Worker entry ungated until B4; empty --admin-token-file silently leaves admin open), 4 suggestions; forwarded to lead |
 | 2026-11-29T00:12-08:00 | A4.1 worker stopped before r1 fixes (needs new script and test outside Scope); added to the running lead call |
+| 2026-11-29T00:19-08:00 | lead b2-1-scope merged (bc8c851); fix rounds sent to B2.1 and A4.1 |
