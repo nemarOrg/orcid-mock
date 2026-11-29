@@ -1,0 +1,16 @@
+# The test Worker of tests/store-durable-object.test.ts, never deployed: the test bundles it with
+# `wrangler deploy --dry-run --config tests/fixtures/do-store/wrangler.toml` and runs the bundle
+# in workerd through Miniflare, with the binding below declared to Miniflare as SQLite-backed.
+name = "orcid-mock-do-store-test"
+main = "worker.ts"
+# The same date as the repository's wrangler.toml, which the test checks.
+compatibility_date = "2026-07-01"
+workers_dev = false
+
+[[durable_objects.bindings]]
+name = "STORE"
+class_name = "StoreHost"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["StoreHost"]
