@@ -69,3 +69,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-28T19:58-08:00 | A1.4 merged (18a9afe); epic sync conflict in .context/decisions/README.md, aborted, lead sync card queued; B2.1 held until the sync |
 | 2026-11-28T22:53-08:00 | owner Q11 accepted (exact npm 11.21.3); A4.1 resumed; B3 r1 fixes pushed (b6b66c6, CI green, 906 tests); r2 delta review sent to rev-B3-tests; B3's MemoryStore question queued for the lead |
 | 2026-11-28T22:54-08:00 | lead sync-1 called (epic sync conflict, Biome markdown, #50/#56, MemoryStore refresh index) |
+| 2026-11-28T22:55-08:00 | B3 merged into feature/issue-85-epic-worker (squash); epic sync still waits on lead sync-1 |
