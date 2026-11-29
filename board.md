@@ -96,7 +96,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | C8 | [Release cut 1.2.0](../orcid-mock-plan/.context/plans/production/cards/C8.md) | - | worker-light | network | - | todo | C7 | - | - | - | 2h | owner merges in C9; the tag starts the production deploy |
 | C9 | [Owner: tag v1.2.0, production deploy](../orcid-mock-plan/.context/plans/production/cards/C9.md) | - | - | owner | - | outline | C8 | - | - | - | - | outline: lead completes at CP4; needs CP5 go |
 | A1.4 | [Bounded fixture validation (ADR 0016)](../orcid-mock-plan/.context/plans/production/cards/A1.4.md) | - | worker-hard | network | claude-worker | done | P0 | 100 | r1 code+comments/tests/errors 7 fixed; r2 clean | 2026-11-28T19:11-08:00 | 1d | merged to main; synced into epic c30407c |
-| B3.1 | [Both stores agree on the refresh-token index](../orcid-mock-plan/.context/plans/production/cards/B3.1.md) | - | worker | network | claude-worker | review | B3 | 104 | - | 2026-11-28T23:07-08:00 | 4h | r1 code+tests |
+| B3.1 | [Both stores agree on the refresh-token index](../orcid-mock-plan/.context/plans/production/cards/B3.1.md) | - | worker | network | claude-worker | done | B3 | 104 | r1 code+tests clean | 2026-11-28T23:07-08:00 | 4h | merged into epic branch |
 
 ## Questions
 
@@ -144,10 +144,10 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | rev-A1.3 | reviewer |  | opus medium | A1.3 | 21:10 | done |
 | rev-A1.4-r2 | reviewer |  | opus medium | A1.4 | 21:20 | done |
 | impl-B2.1 | implementer | claude-worker | opus xhigh | B2.1 | 23:10 | waiting |
-| impl-B3.1 | implementer | claude-worker | opus medium | B3.1 | 23:10 | waiting |
+| impl-B3.1 | implementer | claude-worker | opus medium | B3.1 | 23:10 | done |
 | rev-A4.1-code | reviewer |  | opus medium | A4.1 | 00:06 | running |
 | rev-A4.1-sec | reviewer |  | opus medium | A4.1 | 00:06 | running |
-| rev-B3.1 | reviewer |  | opus medium | B3.1 | 00:06 | running |
+| rev-B3.1 | reviewer |  | opus medium | B3.1 | 00:06 | done |
 | rev-B2.1-code | reviewer |  | opus medium | B2.1 | 00:06 | running |
 | rev-B2.1-tests | reviewer |  | opus medium | B2.1 | 00:06 | running |
 | rev-B2.1-sec | reviewer |  | opus medium | B2.1 | 00:06 | running |
