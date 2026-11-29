@@ -6,7 +6,7 @@ Project-written for orcid-mock; it has no template counterpart, and the template
 - **Runtime:** Bun, for everything, with native TypeScript.
   The Node helper ships compiled JavaScript and also runs on Node 22 and 24.
 - **TypeScript:** Strict mode, plus `noUncheckedIndexedAccess`, `noImplicitOverride`, and `verbatimModuleSyntax` (see `tsconfig.json`).
-- **Package manager:** bun, never npm or npx.
+- **Package manager:** bun, never npm or npx, except that the Release workflow's `npm` job installs an exact npm and runs `npm publish` and `npm dist-tag` for trusted publishing (Architecture Decision Record (ADR) 0010).
   Installed dependency versions in `package.json` are exact, and `bunfig.toml` refuses a package released in the last seven days.
 
 ## Code Style

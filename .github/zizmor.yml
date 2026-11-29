@@ -4,8 +4,8 @@
 #
 # Every ignore is a finding that was looked at and accepted, with the reason beside it. A finding
 # that has one place in one file is ignored inline with a `# zizmor: ignore[rule]` comment (the
-# `image` input of the services-smoke job in conformance.yml, and `bun publish` in release.yml);
-# a finding that every workflow shares is ignored here.
+# `image` input of the services-smoke job in conformance.yml, and the exact-version npm install of
+# the npm job in release.yml); a finding that every workflow shares is ignored here.
 rules:
   # self-repository asks for the `uses: $/...` form of an in-repository action or reusable workflow.
   # GitHub added it in July 2026, but actionlint (the other workflow linter these files must pass,
