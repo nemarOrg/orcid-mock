@@ -1,6 +1,6 @@
 # Architecture Decision Record (ADR) 0003: Fixture schema and iD minting
 
-**Status:** accepted
+**Status:** accepted; amended by [ADR 0016](0016-fixture-size-limits.md) (fixture size limits), which caps a user or client at 5,000 JSON values, refused before Zod parses it, and a validation at 100 issues
 **Date:** 2026-10-01
 **Owner:** Seyed Yahya Shirazi
 

@@ -43,5 +43,6 @@ Add new entries here as you create ADRs:
 - [ADR 0012](0012-durable-object-store.md): `DurableObjectStore` on the object's SQLite storage: the tables, JSON records read tolerantly, forward-only migrations keyed by `schema_version`, one transaction per check-then-write, and the frozen class name `OrcidMockTenant`
 - [ADR 0013](0013-tenancy-and-issuer-urls.md): both Worker entries strip the path of `PUBLIC_BASE_URL`, tenancy by a `/t/{id}` prefix after it, tenant ids whose keyed-hash tag is checked before any object is addressed, 404 without a write for an expired tenant, and the cookie path as hygiene
 - [ADR 0014](0014-admin-token-baseline-and-body-cap.md): the optional admin bearer token (`ADMIN_TOKEN`, `--admin-token-file`) enforced in a `fetch` wrapper before Hono's router and required by the Worker entries, `PUT /__admin/baseline`, and the request-body cap in the portable layer
+- [ADR 0016](0016-fixture-size-limits.md): fixture size limits, at most 5,000 JSON values per user or client, counted before Zod parses it, and at most 100 issues per validation (amends ADR 0003)
 
 - ADR 0000 - template (do not edit)

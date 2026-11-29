@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/nemarOrg/orcid-mock/main/fixtures/users.schema.json",
   "title": "orcid-mock users file",
-  "description": "Clients and users for orcid-mock, an ephemeral mock of the Open Researcher and Contributor ID (ORCID) service. Field names transliterate ORCID's own. Rules a JSON Schema cannot express (checksums, duplicates, one primary email) are enforced when the file loads.",
+  "description": "Clients and users for orcid-mock, an ephemeral mock of the Open Researcher and Contributor ID (ORCID) service. Field names transliterate ORCID's own. Rules a JSON Schema cannot express (checksums, duplicates, one primary email) are enforced when the file loads. A user or client holds at most 5,000 JSON values, and validation reports at most 100 issues.",
   "type": "object",
   "properties": {
     "$schema": {
