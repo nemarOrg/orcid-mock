@@ -19,7 +19,7 @@ The owner chose Cloudflare on 2026-11-28 (production plan, question Q4) and name
 The object holds the Hono app and its `Store` ([ADR 0012](0012-durable-object-store.md)); the Worker in front of it only checks and routes.
 
 **The self-hosted mode (path 3) is the same code with tenancy off.**
-Its Worker forwards every request to the single object named `default`, whose base URL is `PUBLIC_BASE_URL` as given.
+Its Worker forwards every request under the path of `PUBLIC_BASE_URL`, with that path stripped ([ADR 0013](0013-tenancy-and-issuer-urls.md)), to the single object named `default`, whose base URL is `PUBLIC_BASE_URL` as given.
 `src/worker.ts` becomes this mode, replacing the smoke test of ADR 0005, and the workerd test keeps proving the portable layer.
 The hosted mode (path 4) puts the same object class behind the tenant router of [ADR 0013](0013-tenancy-and-issuer-urls.md); its policy is ADR 0015's, settled at checkpoint CP4.
 
