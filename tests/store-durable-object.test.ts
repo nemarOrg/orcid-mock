@@ -315,6 +315,15 @@ describe("DurableObjectStore storage in workerd", () => {
     await expect(object.op("reopen")).rejects.toThrow("no readable schema version");
   });
 
+  test("a migration that fails leaves the storage as it was", async () => {
+    const object = new StoreObject(shared);
+    // A table in the way makes migration 1 fail after it has created `meta`.
+    await object.sql("CREATE TABLE users (x)");
+    await expect(object.store().listUsers()).rejects.toThrow("table users already exists");
+    expect(await object.op("exists")).toBe(false);
+    expect(await tablesIn(object)).toEqual(["users"]);
+  });
+
   test("records are read tolerantly: unknown fields ignored, missing optional fields defaulted", async () => {
     const object = new StoreObject(shared);
     const store = object.store();
@@ -473,5 +482,32 @@ describe("DurableObjectStore storage in workerd", () => {
     await expect(store.insertUser(huge)).rejects.toThrow(`The user ${huge.orcid} is `);
     await expect(store.upsertUser(huge)).rejects.toBeInstanceOf(RecordTooLargeError);
     expect(await store.getUser(huge.orcid)).toBeNull();
+  });
+
+  test("rotateRefresh rolls back the revocation when the new token cannot be stored", async () => {
+    const object = new StoreObject(shared);
+    const store = object.store();
+    await store.putTokens(token("a1", "r1"));
+    const next = { ...token("a2", "r2"), nonce: "x".repeat(OVER_ROW_LIMIT) };
+    await expect(store.rotateRefresh("r1", next, true)).rejects.toBeInstanceOf(RecordTooLargeError);
+    expect((await store.getRefreshToken("r1"))?.revoked).toBe(false);
+    expect(await store.getAccessToken("a2")).toBeNull();
+  });
+
+  test("reset rolls back when a baseline row cannot be read, leaving the users as they were", async () => {
+    const object = new StoreObject(shared);
+    const store = object.store();
+    const snapshot = starterSnapshot();
+    await store.setBaseline(snapshot);
+    await store.upsertUser({ ...(snapshot.users[0] as StoredUser), locked: true });
+    // The second baseline user loses its name, after the first has been restored.
+    await object.sql(
+      "UPDATE meta SET value = ? WHERE key = 'baseline/user/00000001'",
+      JSON.stringify({ orcid: (snapshot.users[1] as StoredUser).orcid }),
+    );
+    await expect(store.reset()).rejects.toMatchObject({ kind: "user", field: "name" });
+    const users = await store.listUsers();
+    expect(users).toHaveLength(3);
+    expect(users[0]?.locked).toBe(true);
   });
 });
