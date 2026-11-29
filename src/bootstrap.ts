@@ -3,6 +3,7 @@
 import type { Hono } from "hono";
 import { ADMIN_TOKEN_DIGEST_BYTES, type FetchHandler, withAdminGate } from "./admin-gate";
 import { type AppEnv, createApp } from "./app";
+import { DEFAULT_MAX_REQUEST_BODY_BYTES, withBodyCap } from "./body-cap";
 import type { CoreConfig } from "./config";
 import { FixtureError, parseUsersFile } from "./fixtures/load";
 import { createLogger, type Logger } from "./log";
@@ -10,6 +11,7 @@ import { MemoryStore } from "./store/memory";
 import type { Store } from "./store/types";
 
 export { digestAdminToken, type FetchHandler } from "./admin-gate";
+export { DEFAULT_MAX_REQUEST_BODY_BYTES } from "./body-cap";
 
 export interface MockOptions {
   /** A users file already parsed from JSON. */
@@ -31,12 +33,14 @@ export interface MockOptions {
    * token.
    */
   adminTokenDigest?: Uint8Array | null;
+  /** The largest request body `fetch` hands to the app, in bytes; default 8 MiB (ADR 0014). */
+  maxRequestBodyBytes?: number;
 }
 
 export interface MockApp {
   /**
-   * What an entry serves: the app behind the admin gate. Serving `app.fetch` directly skips it,
-   * leaving only the admin router's own middleware.
+   * What an entry serves: the app behind the admin gate and the body cap. Serving `app.fetch`
+   * directly skips both, leaving only the admin router's own middleware.
    */
   fetch: FetchHandler;
   app: Hono<AppEnv>;
@@ -51,6 +55,10 @@ export async function createMockApp(opts: MockOptions): Promise<MockApp> {
       `adminTokenDigest must be a ${ADMIN_TOKEN_DIGEST_BYTES}-byte SHA-256 digest`,
     );
   }
+  const maxBytes = opts.maxRequestBodyBytes ?? DEFAULT_MAX_REQUEST_BODY_BYTES;
+  if (!Number.isSafeInteger(maxBytes) || maxBytes < 0) {
+    throw new RangeError("maxRequestBodyBytes must be a non-negative integer");
+  }
   const loaded = parseUsersFile(opts.users, opts.nowMs);
   if (!loaded.ok) throw new FixtureError(loaded.issues, opts.source);
   const store = new MemoryStore();
@@ -59,7 +67,7 @@ export async function createMockApp(opts: MockOptions): Promise<MockApp> {
   // A copy, so that a caller who reuses its array cannot change the token afterwards.
   const tokenDigest = digest === null ? null : new Uint8Array(digest);
   const app = createApp({ config: opts.config, store, log, adminTokenDigest: tokenDigest });
-  const fetch = withAdminGate(app.fetch, {
+  const fetch = withAdminGate(withBodyCap(app.fetch, maxBytes, log), {
     getPath: (request) => app.getPath(request),
     config: opts.config,
     tokenDigest,
