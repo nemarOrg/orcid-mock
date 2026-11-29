@@ -21,7 +21,13 @@ from docker.errors import NotFound
 from testcontainers.core.container import DockerContainer
 from testcontainers.core.wait_strategies import LogMessageWaitStrategy
 
-from ._shared import CONTAINER_PORT, CONTAINER_USERS_PATH, resolve_admin_token, resolve_image
+from ._shared import (
+    CONTAINER_PORT,
+    CONTAINER_USERS_PATH,
+    admin_token_problem,
+    resolve_admin_token,
+    resolve_image,
+)
 from .client import OrcidMockClient
 
 UsersInput = str | PathLike[str] | Mapping[str, Any]
@@ -82,7 +88,7 @@ class OrcidMockContainer(DockerContainer):
         self._base_url: str | None = None
         self._client: OrcidMockClient | None = None
         self._admin_token: str | None = None
-        self.with_admin_token(resolve_admin_token(admin_token) or "")
+        self.with_admin_token(admin_token or "")
         if users is not None:
             self.with_users(users)
 
@@ -91,13 +97,18 @@ class OrcidMockContainer(DockerContainer):
 
         The container gets it as ``ADMIN_TOKEN``, which the server requires to be at least 32
         visible characters (``openssl rand -hex 32`` prints one). It replaces whatever
-        ``ORCID_MOCK_ADMIN_TOKEN`` or the constructor said; an empty string means no token.
+        ``ORCID_MOCK_ADMIN_TOKEN`` or the constructor said; an empty string counts as not given,
+        so the variable applies, as it does for every other entry point.
         """
-        self._admin_token = token or None
-        if self._admin_token is None:
+        resolved = resolve_admin_token(token)
+        problem = admin_token_problem(resolved)
+        if problem is not None:
+            raise OrcidMockStartError(problem)
+        self._admin_token = resolved
+        if resolved is None:
             self.env.pop("ADMIN_TOKEN", None)
         else:
-            self.with_env("ADMIN_TOKEN", self._admin_token)
+            self.with_env("ADMIN_TOKEN", resolved)
         return self
 
     def with_users(self, users: UsersInput) -> Self:

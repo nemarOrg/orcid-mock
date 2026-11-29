@@ -16,7 +16,13 @@ import {
   Wait,
 } from "testcontainers";
 import { OrcidMockClient } from "./client.js";
-import { CONTAINER_PORT, CONTAINER_USERS_PATH, resolveAdminToken, resolveImage } from "./shared.js";
+import {
+  adminTokenProblem,
+  CONTAINER_PORT,
+  CONTAINER_USERS_PATH,
+  resolveAdminToken,
+  resolveImage,
+} from "./shared.js";
 import { OrcidMockStartError, type UsersInput } from "./start.js";
 
 export { OrcidMockStartError, type UsersInput } from "./start.js";
@@ -128,14 +134,17 @@ export class OrcidMockContainer extends GenericContainer {
   /**
    * Requires this admin token (`ADMIN_TOKEN` in the container, at least 32 visible characters, as
    * `openssl rand -hex 32` prints) and gives it to the started client. It replaces whatever
-   * `ORCID_MOCK_ADMIN_TOKEN` said; an empty string means no token.
+   * `ORCID_MOCK_ADMIN_TOKEN` said; an empty string counts as not given, so the variable applies,
+   * as it does for every other entry point.
    */
   withAdminToken(token: string): this {
-    this.#setAdminToken(token === "" ? undefined : token);
+    this.#setAdminToken(resolveAdminToken(token));
     return this;
   }
 
   #setAdminToken(token: string | undefined): void {
+    const problem = adminTokenProblem(token);
+    if (problem !== undefined) throw new OrcidMockStartError(problem);
     this.#adminToken = token;
     if (token === undefined) delete this.environment.ADMIN_TOKEN;
     else this.withEnvironment({ ADMIN_TOKEN: token });
