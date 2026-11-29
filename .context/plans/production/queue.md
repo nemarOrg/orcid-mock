@@ -9,7 +9,7 @@ Review panels and lead calls take no slot; they spend Agents today (runbook sect
 
 | Slot | Takes | Cards in priority order, with the entry condition |
 |---|---|---|
-| `claude-worker` (Claude Code, at most 3 at once; tiers worker-light, worker, worker-hard, reviewer) | P0, then Track A, then Epic B, then Epic C | P0 (pack pull request open); A1.1 (P0 done); A1.2 (A1.1 done); A4.1 (A1.2 done, Q3 "yes"); A1.3 (A1.2 done); A3.1 (A4.1 done, Q1 and Q2 closed); A4.2 (A3.2 done, CP1 decided); A5.1 (A3.2 done, Q5 closed); A5.2 (A4.3, A5.1, A2.2, A1.3 done); A5.3 (A5.2 done); B2.1 (B1 done); B3 (B1 done); B2.2 (B2.1 done); B4 (B2.2, B3, A5.1 done); B6 (B5, A5.4 done); B7 (B6 done); A2.3 (completed at CP-S); A6 (completed at CP2); C2, C3, C5 (completed at CP4); C7 (C4, C6 done); C8 (C7 done) |
+| `claude-worker` (Claude Code, at most 3 at once; tiers worker-light, worker, worker-hard, reviewer) | P0, then Track A, then Epic B, then Epic C | P0 (pack pull request open); A1.1 (P0 done); A1.4 (P0 done); A1.2 (A1.1 done); A4.1 (A1.2 done, Q3 "yes"); A1.3 (A1.2 done); A3.1 (A4.1 and A1.4 done, Q1 and Q2 closed); A4.2 (A3.2 done, CP1 decided); A5.1 (A3.2 done, Q5 closed); A5.2 (A4.3, A5.1, A2.2, A1.3 done); A5.3 (A5.2 done); B2.1 (B1 and A1.4 done, and the epic sync after A1.4 merged); B3 (B1 done); B2.2 (B2.1 done); B4 (B2.2, B3, A5.1 done); B6 (B5, A5.4 done); B7 (B6 done); A2.3 (completed at CP-S); A6 (completed at CP2); C2, C3, C5 (completed at CP4); C7 (C4, C6 done); C8 (C7 done) |
 | `claude-opus` (Claude Code, at most 1; tier lead) | design and review cards at lead tier | B1 (P0 done, Q4 "Cloudflare, start now"); C1 (completed at CP4); C4 (completed at CP4) |
 | `codex` (closed, at most 0) | nothing until the owner opens it | none |
 | owner (no slot; `Needs=owner`) | outward actions | A2.1, A2.2 (none); A3.2 (A3.1, A2.1 done); A4.3 (A4.2 done); A5.4 (A5.3 done); B5 (B4 done); B8 (B7 done); C6, C9 (completed at CP4) |
@@ -26,6 +26,10 @@ Every pair of steps that could touch the same files, with the rule.
 | P0, B1 | `.context/plan.md` (B1 edits open question 4 and the "Hosted service" bullet of the second minimum viable product (MVP2)) | B1 after P0 (Depends) |
 | A4.1, B1 | `.context/plan.md` (open questions 5 and 4) | different branches; the epic sync brings A4.1's change into the epic branch, and B1's change reaches `main` with B6 |
 | A1.1, A1.2, A1.3 | `package.json`, `bun.lock`, `clients/python/uv.lock`, `clients/node` manifests | A1.2 after A1.1; A1.3 after A1.2 (Depends) |
+| A1.4, A1.1 to A1.3 | none expected (A1.4 owns `src/fixtures/`, the client upsert in `src/routes/admin.ts`, `fixtures/users.schema.json`, `tests/fixture-limits.test.ts`, ADR 0016; the others own manifests, lockfiles, Biome configurations, and their own tests) | may run together; the second to merge takes `main` in and reruns its gates |
+| A1.4, A4.1 | `.context/decisions/README.md` (each adds an index line) | may run together; the second to merge takes `main` in and resolves the index |
+| A1.4, A5.1 | `README.md` (A1.4 one sentence each in "The users file" and "The admin API"; A5.1 the top sections and Versioning) | A5.1 after A1.4 (through A3.1 and A3.2) |
+| A1.4, B1, B2.1 | `.context/decisions/README.md` (B1's index lines), `src/routes/admin.ts`, `src/fixtures/load.ts` (B2.1's baseline upload uses it), the README's admin API section | B2.1 after A1.4 (Depends), through the epic sync, which also resolves B1's index lines against A1.4's |
 | A1.2, A4.1 | `.github/workflows/release.yml` (A1.2's `uses:` lines) | A4.1 after A1.2 (Depends) |
 | A1.3, A4.1 | none expected (A1.3 owns manifests, lockfiles, Biome configuration; A4.1 owns the release workflow and documents) | may run together |
 | A1.3, A3.1 | `package.json` (devDependencies against `version`), `clients/python/uv.lock` | may run together; the second to merge takes `main` in and reruns its gates; nothing merges into `main` during the release freeze |

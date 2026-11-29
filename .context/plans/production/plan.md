@@ -1,7 +1,7 @@
 # Production plan: every distribution path usable
 
 **Status:** approved by the owner on 2026-11-28 (question Q0); pack review dispositioned (Appendix A); the owner's answers to Q0 to Q5 are in section 6
-**Date:** 2026-11-28, revised the same day after the pack review
+**Date:** 2026-11-28, revised the same day after the pack review, and after A1.1's stop (decision D16)
 **Lead:** plan lead, Opus at `xhigh`
 **Seeded by:** [`advisor-2026-11-28.md`](advisor-2026-11-28.md), a long-horizon advisor consult (strong input, not binding; where this plan differs, section 3 says why)
 
@@ -249,6 +249,15 @@ The closeout docs PR (CP6) copies the final board into the pack.
 `package.json` already says `1.0.0`, and nothing has been published, so rc.1 sets the version back to `1.0.0-rc.1`.
 Before `1.0.0`, A5.1 adds a README "Versioning" section (the public surface: command-line flags and environment variables, the admin API, the fixture schema, the package exports, image tags, the Action's inputs and outputs, the helpers' interfaces; additive changes and fidelity corrections are minors, called out in the release notes) and a supported-versions line in `SECURITY.md`, as the owner decides (question Q5).
 
+**D16. Fixture validation is bounded before `1.0.0` (ADR 0016, written in A1.4), and rc.1 waits for it.**
+A1.1 found that the fixture schema has no bounded collection, so zod's fix for alert 2 changes nothing here, while Zod collects one issue per invalid element of an unbounded array:
+a 1 MB body to `POST /__admin/users` cost about 450 MB of memory, and bodies of 2 to 8 MB, under the request cap, answered `500` (measured on zod 4.6.5 and 4.6.7 in PR #95).
+A1.4 refuses a user or client of more than 5,000 JSON values before Zod parses it and stops every validation at 100 issues;
+ADR 0016 makes both limits part of the fixture schema, which `1.0.0` freezes (D15), so they ship in rc.1 instead of changing between candidates.
+Rejected: per-array `maxItems` (nested arrays multiply, so per-array bounds that admit realistic records bound nothing in total), catching the `RangeError` or truncating the list after parsing (the memory is spent first), and accepting the behavior (B2.1's baseline upload would expose it on internet-facing Workers).
+A1.4 depends only on P0 and runs beside A1.1, A1.2, and A4.1, so rc.1 waits for it only if it takes longer than those three (risk R21); B2.1 depends on it, so the baseline upload is built on the bounded loader.
+The lead added this decision on 2026-11-28, after the owner approved the plan; it moves no owner step and no target date.
+
 ## 4. Steps
 
 The board's Steps table holds the same steps in dispatch order (identifiers are stable labels, so A4.1 runs before A3.1).
@@ -275,8 +284,8 @@ Owns: nothing new (it reviews the pack PR the manager opened in runbook section 
 
 **A1.1 Security bumps and admin-guard regression tests** · host `claude` · tier worker-hard · depends P0 · [card](cards/A1.1.md)
 Goal: the seven open Dependabot alerts are fixed on `main`, with tests proving the admin guard holds for the route shapes the Hono advisories describe, including percent-encoded admin paths.
-Gate: `SERVER_GATES` pass with the new tests; `bun pm ls | grep -E ' (hono|zod)@'` shows hono at least 4.13.16 and zod at least 4.6.6; `grep -A1 'name = "certifi"' clients/python/uv.lock` shows at least 2026.10.18; after merge, `gh api "repos/nemarOrg/orcid-mock/dependabot/alerts?state=open" --jq length` prints `0`.
-Owns: `package.json` (the `hono` and `zod` entries), `bun.lock`, `clients/python/uv.lock`, `fixtures/users.schema.json` (only if regenerated), `tests/admin-guard-paths.test.ts` and `tests/oversized-collections.test.ts` (new).
+Gate: `SERVER_GATES` pass with the new tests; `bun pm ls | sed 's/\x1b\[[0-9;]*m//g' | grep -E ' (hono|zod)@'` shows hono at least 4.13.16 and zod at least 4.6.6; `grep -A1 'name = "certifi"' clients/python/uv.lock` shows at least 2026.10.18; after merge, `gh api "repos/nemarOrg/orcid-mock/dependabot/alerts?state=open" --jq length` prints `0`.
+Owns: `package.json` (the `hono` and `zod` entries), `bun.lock`, `clients/python/uv.lock`, `fixtures/users.schema.json` (only if regenerated), `tests/admin-guard-paths.test.ts` (new); the oversized-collections test moved to A1.4 (decision D16).
 
 **A1.2 Bun five pins and Actions pins** · host `claude` · tier worker-light · depends A1.1 · [card](cards/A1.2.md)
 Goal: the five Bun pins agree on one version and the GitHub Actions pins are current, in one PR.
@@ -287,6 +296,11 @@ Owns: `package.json` and `clients/node/package.json` (`packageManager`, `@types/
 Goal: the remaining Dependabot proposals (Biome, Playwright, testcontainers, jose, Ruff, ty, pytest) are on `main` with every new diagnostic fixed; off the release path, before A5.2.
 Gate: `SERVER_GATES`; `NODE_GATES`; `PYTHON_GATES`; after merge, none of the 19 listed Dependabot PRs is open (runbook section 8, "After A1.3 merges").
 Owns: the manifests, lockfiles, and Biome configurations of the root and `clients/node`, `clients/python/pyproject.toml` and `uv.lock`, and source files only where a new lint or type diagnostic needs a mechanical fix.
+
+**A1.4 Bounded fixture validation (ADR 0016)** · host `claude` · tier worker-hard · depends P0 · [card](cards/A1.4.md)
+Goal: no users file and no admin body under the 8 MiB cap can make fixture validation answer `500` or spend memory out of proportion to its size; ADR 0016 records the limits (5,000 JSON values per user or client, 100 issues per validation) before `1.0.0` freezes the fixture schema.
+Gate: `SERVER_GATES` with every existing test unchanged; `bun test tests/fixture-limits.test.ts` passes; `bun run schema && git diff --exit-code fixtures/users.schema.json` exits 0.
+Owns: `src/fixtures/schema.ts`, `src/fixtures/load.ts`, `src/routes/admin.ts` (the client upsert's validation only), `fixtures/users.schema.json` (regenerated), `tests/fixture-limits.test.ts` (new), ADR 0016 (new), the ADR index, the status line of ADR 0003, and one sentence each in the README's "The users file" and "The admin API".
 
 **A2.1 Owner: npm scope, OIDC check, Python Package Index (PyPI) pending publisher, public packages** · host `owner` · depends none · [card](cards/A2.1.md)
 Goal: everything rc.1 needs from the owner's accounts exists (the npm account behind nemar-cli owns the `@nemarorg` scope), the owner reports whether npm allows a trusted publisher before a package exists, and no npm token is stored anywhere.
@@ -305,7 +319,7 @@ Goal: the Release workflow publishes both npm packages through trusted publishin
 Gate: `grep -cE 'NPM_TOKEN|NODE_AUTH_TOKEN|NPM_CONFIG_TOKEN' .github/workflows/release.yml` prints `0`; `WORKFLOW_GATES`; `SERVER_GATES`; a dry run of `release.yml` on the PR branch exits 0 under `gh run watch --exit-status` and uploads the `server-dist` and `node-dist` artifacts.
 Owns: `.github/workflows/release.yml`, `.github/zizmor.yml`, `RELEASING.md`, ADR 0010 (new) and the ADR index, the status line of ADR 0005, the Bun-only lines of `AGENTS.md`, `.rules/javascript.md`, and README's Contributing section, and open question 5 of `.context/plan.md`.
 
-**A3.1 Release cut `1.0.0-rc.1`** · host `claude` · tier worker-light · depends A4.1 · [card](cards/A3.1.md)
+**A3.1 Release cut `1.0.0-rc.1`** · host `claude` · tier worker-light · depends A4.1, A1.4 · [card](cards/A3.1.md)
 Goal: a PR that sets all three versions to `1.0.0-rc.1` and passes a release dry run.
 Gate: the three-version check in the card; `SERVER_GATES`; a dry run of `release.yml` on the PR branch exits 0 under `gh run watch --exit-status`.
 Owns: `package.json`, `clients/node/package.json`, `clients/python/pyproject.toml` (the `version` lines), `clients/python/uv.lock`.
@@ -349,7 +363,7 @@ Goal: ADRs 0011 (hosting), 0012 (versioned Durable Object store), 0013 (tenancy 
 Gate: `ls .context/decisions/001[1-4]-*.md | wc -l` prints `4`; `grep -cE 'ADR 001[1-4]' .context/decisions/README.md` prints at least `4`; `grep -n "$(printf '\342\200\224')" .context/decisions/*.md; test $? -eq 1` exits 0 (no em-dash).
 Owns: those four ADRs, the ADR index, the status lines of ADRs 0005, 0008, and 0009, and open question 4 and the MVP2 hosted bullet of `.context/plan.md`.
 
-**B2.1 Admin token, baseline upload, body cap, cookie path** · host `claude` · tier worker-hard · depends B1 · [card](cards/B2.1.md)
+**B2.1 Admin token, baseline upload, body cap, cookie path** · host `claude` · tier worker-hard · depends B1, A1.4 · [card](cards/B2.1.md)
 Goal: the server implements ADR 0014 and the cookie part of ADR 0013, with the token and guard enforced in a `fetch` wrapper before Hono, proven over HyperText Transfer Protocol (HTTP) against a real server.
 Gate: `SERVER_GATES` with the new test files; `bun test tests/admin-token.test.ts tests/admin-baseline.test.ts tests/body-cap.test.ts tests/cookie-path.test.ts` passes.
 Owns: `src/routes/admin.ts`, `src/config.ts`, `src/main.ts`, `src/app.ts`, `src/bootstrap.ts`, `src/oauth/session.ts`, new `src/admin-gate.ts` and `src/body-cap.ts`, those four test files, `tests/harness.ts` (environment only), the admin API section and configuration table of `README.md`, and the threat model in `SECURITY.md`.
@@ -425,7 +439,7 @@ Targets, not deadlines; the risks in [`risks.md`](risks.md) carry the dates on w
 | Milestone | Steps | Target |
 |---|---|---|
 | Plan approved, pack on `main` | Q0, P0 | 2026-11-30 |
-| Security and pins on `main` | A1.1, A1.2 | 2026-12-02 |
+| Security, fixture limits, and pins on `main` | A1.1, A1.4, A1.2 | 2026-12-02 |
 | Trusted-publishing job on `main` | A4.1 | 2026-12-04 |
 | `v1.0.0-rc.1` public | A2.1, A3.1, A3.2 | 2026-12-07 |
 | Sandbox green | A2.2 (and A2.3 if needed) | 2026-12-10 |
@@ -437,6 +451,7 @@ Targets, not deadlines; the risks in [`risks.md`](risks.md) carry the dates on w
 | `v1.2.0` live | C1 to C9 | 2027-02-12 |
 
 The critical path is Q0, P0, A1.1, A1.2, A4.1, A3.1, A3.2, A4.2, A4.3, A5.2, A5.3, A5.4, then B6, then CP4 and all of Epic C.
+A1.4 runs beside A1.1, A1.2, and A4.1, and joins the critical path at A3.1 only if it takes longer than they do (risk R21).
 The owner's steps and answers are the likeliest delays; the manager notifies on each the tick it becomes ready, and at most once a day after.
 
 ## 6. Open judgment calls for the owner
