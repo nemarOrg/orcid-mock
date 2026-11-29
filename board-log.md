@@ -19,6 +19,7 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-28T14:56-08:00 | lead p0-fix: F1 push production-board once now and at every checkpoint; F2 ADR 0010 future tense; F3 Q6 asked 2026-12-08 when secrets absent, failed run goes to CP-S; F4 abbreviations defined pack-wide; F5 stale lines settled; F6 E20 step 2 (commit fd27fa0) | lead |  |
 | 2026-11-28T15:45-08:00 | Owner 2026-11-28: the manager may merge any PR (pack, checkpoint, Track A, phase, version-bump release cuts, epic final PRs) once its project:pr-review-toolkit review converged, every finding is addressed, and every check is green on the final head; overrides plan 0.4 and runbook section 9 merge limits; tags, publishes, deploys, account/secret settings, and the release freeze stay as written; lead folds this into the pack at the next checkpoint | owner |  |
 | 2026-11-28T16:18-08:00 | lead a1-1-bounds: A1.1 finishes without the oversized test; new step A1.4 bounded fixture validation (ADR 0016: 5000 values per record, 100-issue cap); A3.1 depends on A4.1 and A1.4; B2.1 depends on B1 and A1.4; patch notes routed (commit 3a89117) | lead |  |
+| 2026-11-28T19:45-08:00 | lead b3-limits: 2 MiB is the pinned Miniflare 4 workerd only (Cloudflare 8 MB, workerd 8 MiB+34 since v1.20260925.1); ADR 0012 figure stands; .memory entry in PR #98; users read as written accepted, ADR 0012 sentence clarified; B4 caps nonce and redirect_uri at 2,000 characters on the public authorize route (ORCID column widths), amends ADR 0012 and ADR 0004 (commit 270f211) | lead |  |
 
 ## Log
 
@@ -57,3 +58,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-28T19:39-08:00 | A1.4 r1 code+comments approve (2 suggestions), tests 1 important (internal issue caps untested); errors lens pending; dispatched impl-A4.1 (#73) |
 | 2026-11-28T19:40-08:00 | A1.4 r1 errors: 1 important (cubic deprecation chain, fix in PR), 2 suggestions; fix round sent to impl-A1.4 |
 | 2026-11-28T19:41-08:00 | A4.1 worker stopped (no Node 24 bundles npm 11.21); blocked, lead queued; dispatched impl-A1.3 (#74) |
+| 2026-11-28T19:46-08:00 | lead b3-limits merged (270f211); B3 fix round with lead decisions sent; lead a4-1-npm called |
