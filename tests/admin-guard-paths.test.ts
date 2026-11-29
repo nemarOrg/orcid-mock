@@ -20,6 +20,8 @@ let server: TestServer;
 let userIds: string[];
 /** The admin API's view of the store after a reset, which no refused request may change. */
 let baseline: unknown;
+/** What `GET /__admin/health` answers after a reset: the starter's two counts. */
+let healthBody: unknown;
 
 async function snapshot(): Promise<unknown> {
   const users = await server.admin("GET", "/users");
@@ -33,6 +35,7 @@ beforeAll(async () => {
   const users = await server.admin<Array<{ orcid: string }>>("GET", "/users");
   userIds = users.body.map((user) => user.orcid);
   baseline = await snapshot();
+  healthBody = (await server.admin("GET", "/health")).body;
 }, 10_000);
 beforeEach(() => server.reset());
 afterAll(() => server.stop());
@@ -108,14 +111,12 @@ interface AdminCase {
   /** The route as the admin router registers it, under /__admin. */
   route: string;
   body?: unknown;
-  /** `GET /__admin/health` is exempt from the `Host` rule by design (ADR 0009). */
-  originOnly?: boolean;
 }
 
 // Every route the admin router registers, plus the methods on the two users paths that it does not
 // (they must be refused the same way).
 const ADMIN_CASES: AdminCase[] = [
-  { method: "GET", route: "/health", originOnly: true },
+  { method: "GET", route: "/health" },
   { method: "POST", route: "/reset" },
   { method: "GET", route: "/users" },
   { method: "POST", route: "/users", body: NEW_USER },
@@ -157,19 +158,44 @@ function routedPath(target: string): string {
   return decodeURI(new URL(`http://127.0.0.1${target}`).pathname);
 }
 
+/** A foreign `Host` (the DNS-rebinding rule) or a foreign `Origin` (the cross-origin rule). */
+interface Shape {
+  name: string;
+  headers: Record<string, string>;
+  /** The `Host` header, or undefined for the server's own loopback address. */
+  host: string | undefined;
+  guard: { error: string };
+}
+
 /**
- * Null when the reply is the one the guard must give, else why not. A target that routes under
- * /__admin/ reaches the admin router, whose guard runs for every path in it, so it must be the
- * guard's 403; any other target never reaches that router and must be the app's 404.
+ * The reply the guard must give. A target that routes under /__admin/ reaches the admin router,
+ * whose guard runs for every path in it, so it is the guard's 403; any other target never reaches
+ * that router and is the app's 404. The one exception is the `Host` rule's exemption for
+ * `GET /__admin/health` (ADR 0009), which compares the decoded path: a target that routes to
+ * exactly /__admin/health is health and answers its counts, and its edges (a trailing slash, a
+ * line terminator, `;x`) are refused like any other path.
  */
-function guardProblem(reply: RecordReply, target: string, guard: { error: string }): string | null {
+function expectedReply(
+  method: string,
+  target: string,
+  shape: Shape,
+): { status: number; json: unknown } {
+  const routed = routedPath(target);
+  if (!routed.startsWith("/__admin/")) return { status: 404, json: { error: "not_found" } };
+  if (shape.host !== undefined && method === "GET" && routed === "/__admin/health") {
+    return { status: 200, json: healthBody };
+  }
+  return { status: 403, json: shape.guard };
+}
+
+/** Null when the reply is the one the guard must give, else why not. */
+function guardProblem(reply: RecordReply, method: string, target: string, shape: Shape) {
   const leak = leakIn(reply.text);
   if (leak !== undefined) return `${reply.status} with ${leak} in the body`;
-  const expected = routedPath(target).startsWith("/__admin/")
-    ? { status: 403, json: guard }
-    : { status: 404, json: { error: "not_found" } };
+  const expected = expectedReply(method, target, shape);
   if (reply.status === expected.status && Bun.deepEquals(reply.json, expected.json)) return null;
-  return `${reply.status} ${reply.text.slice(0, 200)} instead of ${expected.status} ${JSON.stringify(expected.json)}`;
+  const wanted = `${expected.status} ${JSON.stringify(expected.json)}`;
+  return `${reply.status} ${reply.text.slice(0, 200)} instead of ${wanted}`;
 }
 
 function jsonHeaders(body: unknown): { headers: Record<string, string>; text: string } {
@@ -197,23 +223,14 @@ describe("the admin guard holds for every variant of every admin path", () => {
   for (const adminCase of ADMIN_CASES) {
     test(`${adminCase.method} /__admin${adminCase.route}`, async () => {
       const { headers, text } = jsonHeaders(adminCase.body);
-      const shapes = [
+      const shapes: Shape[] = [
         {
           name: "foreign Origin",
           headers: { ...headers, Origin: FOREIGN_ORIGIN },
           host: undefined,
           guard: { error: "forbidden_origin" },
         },
-        ...(adminCase.originOnly
-          ? []
-          : [
-              {
-                name: "foreign Host",
-                headers,
-                host: FOREIGN_HOST,
-                guard: { error: "forbidden_host" },
-              },
-            ]),
+        { name: "foreign Host", headers, host: FOREIGN_HOST, guard: { error: "forbidden_host" } },
       ];
       const variants = pathVariants("__admin", concretePath(adminCase.route), [
         "%5F%5Fadmin",
@@ -231,7 +248,7 @@ describe("the admin guard holds for every variant of every admin path", () => {
             shape.host,
             text,
           );
-          const problem = guardProblem(reply, variant.path, shape.guard);
+          const problem = guardProblem(reply, adminCase.method, variant.path, shape);
           if (problem !== null) {
             problems.push(`${variant.path} (${variant.label}, ${shape.name}): ${problem}`);
           }
@@ -241,6 +258,29 @@ describe("the admin guard holds for every variant of every admin path", () => {
       expect(await snapshot()).toEqual(baseline);
     });
   }
+
+  test("a foreign Host reads health only at a target that routes to exactly /__admin/health", async () => {
+    // Intended: the exemption compares Hono's decoded path, so a percent-encoded spelling of
+    // /__admin/health is health and answers its two counts, which is all health reveals (ADR 0009).
+    for (const target of ["/%5F%5Fadmin/health", "/__admin/%68ealth"]) {
+      const reply = await rawRequest(server, "GET", target, {}, FOREIGN_HOST);
+      expect([target, reply.status, reply.json]).toEqual([target, 200, healthBody]);
+    }
+    // Anything else under /__admin/, however close to health, is the Host rule's 403.
+    for (const target of [
+      "/__admin/health/",
+      "/__admin/health%0A",
+      "/__admin/health;x",
+      "/__admin/healthz",
+    ]) {
+      const reply = await rawRequest(server, "GET", target, {}, FOREIGN_HOST);
+      expect([target, reply.status, reply.json]).toEqual([
+        target,
+        403,
+        { error: "forbidden_host" },
+      ]);
+    }
+  });
 });
 
 describe("the record middleware runs for every variant of a record path", () => {
