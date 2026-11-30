@@ -205,6 +205,7 @@ export default {
     try {
       return await namespace.get(namespace.idFromName(TENANT_NAME)).fetch(forwarded);
     } catch (error) {
+      // No test: the harness cannot make the stub reject without a mock (PR #122, round 1).
       return failed("tenant_fetch_failed", error);
     }
   },
@@ -275,6 +276,7 @@ export class OrcidMockTenant {
         // a store that exists but was never seeded, and every later build would skip the seed
         // and serve an empty mock. The storage held nothing before this build, so it goes back to
         // empty, and the next build seeds it again.
+        // No test: the starter's seed cannot be made to fail without a mock (PR #122, round 1).
         await this.#storage.deleteAll();
         throw error;
       }
