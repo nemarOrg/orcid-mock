@@ -142,11 +142,14 @@ Do them in this order.
    Both packages live under the scope `@nemar-org`, the scope of the npm account `nemar-org`, which also publishes nemar-cli ([ADR 0017](.context/decisions/0017-npm-scope.md), the owner's answer of 2026-11-29).
    npm offers no trusted publisher for a package that does not exist yet (the owner's check of 2026-11-29), so the first tag's packages, such as `v1.0.0-rc.1`'s, are created by a minimal hand publish, on the day of that tag and before pushing it:
    download the tarballs from the dry run of the release-cut commit (item 3) with `gh run download RUN --repo nemarOrg/orcid-mock -n server-dist -n node-dist -D DIR`, check that both file names carry the version being released,
-   then create a granular access token on npmjs.com that does not bypass two-factor authentication, with read and write permission on the `@nemar-org` scope only, chosen under "Only select packages and scopes" and never "All packages", which would also reach nemar-cli (the packages do not exist yet, so they cannot be named),
+   then create a granular access token on npmjs.com that does not bypass two-factor authentication, with read and write permission on the `@nemar-org` scope only, chosen under "Only select packages and scopes", which offers that scope (the owner's check of 2026-11-29), and never "All packages", which would also reach nemar-cli (the packages do not exist yet, so they cannot be named),
    export it as `NPM_CONFIG_TOKEN` without it reaching your shell history or the screen (`read -rs NPM_CONFIG_TOKEN && export NPM_CONFIG_TOKEN`),
    and, from your checkout of this repository (`bun publish` needs a `package.json` in the current directory even when it is given a tarball), publish each with `bun publish TARBALL --access public --tag next`, approving the interactive two-factor authentication prompt;
    then `unset NPM_CONFIG_TOKEN`, and delete the token on npmjs.com right after.
-   Any path to the tarball works for `bun publish`; the npm command line, if you use it instead, needs a path that is absolute or starts with `./`, because it reads a bare `dir/file.tgz` as a GitHub repository.
+   Any path to the tarball works for `bun publish`.
+   The exported token is for `bun publish` only: the npm command line does not read `NPM_CONFIG_TOKEN` as a credential.
+   If that route fails, publish without a token instead: run `npm login`, then, for each tarball, `npm publish ./PATH --access public --tag next --otp CODE`, where `CODE` is a current two-factor authentication code;
+   the npm command line needs a path that is absolute or starts with `./`, because it reads a bare `dir/file.tgz` as a GitHub repository.
    The first tag's Release run then skips npm, because both versions exist.
    The trusted publishers follow on the day of the next tag, `v1.0.0-rc.2` (the owner's answer to question Q12 of the production plan, 2026-11-29), whose run is their first publish.
    No npm token is created or stored for the workflow: the `npm` job publishes through trusted publishing ([npm's documentation](https://docs.npmjs.com/trusted-publishers), [ADR 0010](.context/decisions/0010-npm-trusted-publishing.md)).
