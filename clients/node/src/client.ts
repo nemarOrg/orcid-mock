@@ -59,18 +59,19 @@ export interface OrcidMockHealth {
 }
 
 /**
- * The reply that `signIn` returns: the body of the authorization-code grant's token response,
- * with `id_token` only when the scope includes `openid`.
+ * The reply that `signIn` returns: the body of the authorization-code grant's token response, its
+ * fields in the order the mock writes them, with `id_token` only when the scope includes `openid`.
  */
 export interface OrcidMockTokenResponse {
   access_token: string;
-  token_type: string;
   refresh_token: string;
-  expires_in: number;
   scope: string;
-  name?: string;
-  orcid: string | null;
+  /** The public display name, "" when the name is not public. */
+  name: string;
   id_token?: string;
+  orcid: string;
+  token_type: string;
+  expires_in: number;
 }
 
 export interface SignInOptions {
