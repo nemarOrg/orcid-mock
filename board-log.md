@@ -243,3 +243,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-30T09:52-08:00 | rc.2 tag not pushed yet; waiting on owner (A4.3) |
 | 2026-11-30T09:52-08:00 | 09:52 tick: tag v1.0.0-rc.2 not on origin yet, no Release run; B5 ready (B4 done), set to owner, queued behind A4.3 |
 | 2026-11-30T09:56-08:00 | owner asked the manager to do all of A4.3 and B5; manager may type only the tag push (runbook section 9), after both trusted publishers are saved; npm settings (2FA), the release approval and the Cloudflare deploy stay with the owner |
+| 2026-11-30T09:57-08:00 | owner confirmed both trusted publishers saved; manager pushed v1.0.0-rc.2 at 76b8709 (runbook section 9 exception); Release run 46478885054 |
