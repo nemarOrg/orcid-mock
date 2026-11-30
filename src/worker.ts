@@ -93,15 +93,20 @@ function misconfigured(message: string): Response {
   return Response.json({ error: "misconfigured", message }, { status: 500 });
 }
 
-/**
- * The JSON 500 for a failure nothing else answers, instead of the runtime's own error page, logged
- * as the error's class and message (neither ever holds the token).
- */
-function failed(event: string, error: unknown): Response {
+/** Logs one line for an error, as its class and message (neither ever holds the token). */
+function logFailure(event: string, error: unknown): void {
   log.error(event, {
     error_class: error instanceof Error ? error.name : typeof error,
     message: error instanceof Error ? error.message : String(error),
   });
+}
+
+/**
+ * The JSON 500 for a failure nothing else answers, instead of the runtime's own error page, with
+ * the error logged.
+ */
+function failed(event: string, error: unknown): Response {
+  logFailure(event, error);
   return Response.json({ error: "internal_error" }, { status: 500 });
 }
 
@@ -277,7 +282,12 @@ export class OrcidMockTenant {
         // and serve an empty mock. The storage held nothing before this build, so it goes back to
         // empty, and the next build seeds it again.
         // No test: the starter's seed cannot be made to fail without a mock (PR #122, round 1).
-        await this.#storage.deleteAll();
+        try {
+          await this.#storage.deleteAll();
+        } catch (cleanup) {
+          // The seed's failure is the one the request reports; this one is only logged.
+          logFailure("tenant_seed_cleanup_failed", cleanup);
+        }
         throw error;
       }
     }
