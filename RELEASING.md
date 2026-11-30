@@ -3,7 +3,7 @@
 For maintainers; nothing here is needed to use the mock.
 A release is cut by pushing a tag: the [Release workflow](.github/workflows/release.yml) repeats some of the checks that continuous integration (CI) runs on every pull request, and then publishes.
 One version, from `package.json`, numbers the npm package, the image, the binaries, the two [test helpers](README.md#test-helpers), and (as its major) the Action.
-The reasoning is in Architecture Decision Records (ADRs) [0005](.context/decisions/0005-distribution-and-release.md), [0008](.context/decisions/0008-client-helpers.md), [0010](.context/decisions/0010-npm-trusted-publishing.md), and [0017](.context/decisions/0017-npm-scope.md).
+The reasoning is in Architecture Decision Records (ADRs) [0005](.context/decisions/0005-distribution-and-release.md), [0008](.context/decisions/0008-client-helpers.md), [0010](.context/decisions/0010-npm-trusted-publishing.md), and [0018](.context/decisions/0018-unscoped-npm-names.md).
 The first release is `1.0.0`, and [the owner checklist](#owner-checklist-for-100) lists, in order, everything that has to be done by hand for it.
 
 ## Cutting a release
@@ -143,10 +143,11 @@ Do them in this order.
    npm offers no trusted publisher for a package that does not exist yet (the owner's check of 2026-11-29), so the first tag's packages, such as `v1.0.0-rc.1`'s, are created by a minimal hand publish, on the day of that tag and before pushing it:
    download the tarballs from the dry run of the release-cut commit (item 3) with `gh run download RUN --repo nemarOrg/orcid-mock -n server-dist -n node-dist -D DIR`, check that both file names carry the version being released,
    then sign in with `npm login --auth-type=web`, which opens a browser sign-in,
-   and publish each tarball with `script -q /dev/null npm publish ./TARBALL --access public --tag next --auth-type=web`, approving two-factor authentication in the browser (`script` gives npm a terminal, so its web prompt can wait for the approval);
-   then run `npm logout`, which revokes the session token.
-   No token is created; this route worked on 2026-11-30.
-   npm holds a new package's first publish as a staged release: its page on npmjs.com shows a "Temporary Holding Version" `0.0.0-stage` while the registry answers Not found (one of the two cleared in about three minutes on 2026-11-30).
+   and publish each tarball with `script -q /dev/null npm publish ./TARBALL --access public --tag next --auth-type=web` on macOS, or `script -q -c "npm publish ./TARBALL --access public --tag next --auth-type=web" /dev/null` on Linux, approving two-factor authentication in the browser (`script` gives npm a terminal, so its web prompt can wait for the approval);
+   `--access public` changes nothing for an unscoped package, which is always public, and stays to match the `npm` job;
+   then run `npm logout`.
+   No access token is created by hand: the only token is the login session's, which `npm logout` revokes; this route worked on 2026-11-30.
+   npm holds a new package's first publish as a staged release: its page on npmjs.com shows a "Temporary Holding Version" `0.0.0-stage` while the registry answers Not found (on 2026-11-30 the testing package cleared in about three minutes, and the server package was still held when both were deleted).
    So before pushing the tag, wait until `curl -s https://registry.npmjs.org/NAME | jq -r '."dist-tags".next'` prints the version being released for both packages, approving any version that npmjs.com's Staged Packages tab lists as waiting;
    a tag pushed earlier makes the `npm` job try to publish through a trusted publisher that does not exist yet, and fail.
    If the web route fails, publish with a one-time code instead: run `npm login`, then, for each tarball, `npm publish ./TARBALL --access public --tag next --otp CODE`, where `CODE` is a current two-factor authentication code, then `npm logout`, which revokes the session token;
