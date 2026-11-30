@@ -112,3 +112,5 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-29T17:23-08:00 | rev-a1-5-code: ready, no findings (residual token-scope risk already answered by owner on A2.1 step 5) |
 | 2026-11-29T17:24-08:00 | rev-a1-5-docs: 1 Important (hand-publish fallback) + 5 Suggestions, all accepted; fixes dispatched to implementer |
 | 2026-11-29T17:41-08:00 | A1.5 merged 275c8ad; A3.2 to owner (release freeze); dry run 46336345376 on main started |
+| 2026-11-29T17:47-08:00 | epic sync e7db472: took A1.5 in; merge-scope-rename SCOPE-OK (clients/node/README.md), merge-adr-index ADR-OK (index, 0005, 0008 status); scope grep 3 ADR lines; gates 1032 pass; pushed |
+| 2026-11-29T17:47-08:00 | tick: waiting on owner A3.2 (hand publish + tag v1.0.0-rc.1 on 275c8ad, dry run 46336345376) and A2.2 (sandbox signup at password step); CP-W after 05:23 UTC |
