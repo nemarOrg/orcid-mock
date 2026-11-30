@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "@nemar-org/orcid-mock",
+      "name": "orcid-mock",
       "dependencies": {
         "hono": "4.13.19",
         "jose": "6.2.18",

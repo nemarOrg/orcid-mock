@@ -1,6 +1,6 @@
 // A Playwright fixture set for orcid-mock: `orcidMock` (one mock per worker) and `signInAs`.
 //
-//   import { expect, test } from "@nemar-org/orcid-mock-testing/playwright";
+//   import { expect, test } from "orcid-mock-testing/playwright";
 //   test("signs in", async ({ page, orcidMock, signInAs }) => {
 //     const [alder] = await orcidMock.client.users();
 //     await page.goto("/login");               // redirects to the mock's sign-in page

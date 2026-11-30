@@ -3,7 +3,7 @@
 For maintainers; nothing here is needed to use the mock.
 A release is cut by pushing a tag: the [Release workflow](.github/workflows/release.yml) repeats some of the checks that continuous integration (CI) runs on every pull request, and then publishes.
 One version, from `package.json`, numbers the npm package, the image, the binaries, the two [test helpers](README.md#test-helpers), and (as its major) the Action.
-The reasoning is in Architecture Decision Records (ADRs) [0005](.context/decisions/0005-distribution-and-release.md), [0008](.context/decisions/0008-client-helpers.md), [0010](.context/decisions/0010-npm-trusted-publishing.md), and [0017](.context/decisions/0017-npm-scope.md).
+The reasoning is in Architecture Decision Records (ADRs) [0005](.context/decisions/0005-distribution-and-release.md), [0008](.context/decisions/0008-client-helpers.md), [0010](.context/decisions/0010-npm-trusted-publishing.md), and [0018](.context/decisions/0018-unscoped-npm-names.md).
 The first release is `1.0.0`, and [the owner checklist](#owner-checklist-for-100) lists, in order, everything that has to be done by hand for it.
 
 ## Cutting a release
@@ -19,7 +19,7 @@ The first release is `1.0.0`, and [the owner checklist](#owner-checklist-for-100
    it refuses a tag that differs from `package.json` or is not on `main`, and runs lint, type checking, and the tests;
    it builds every binary once and runs all eight ([which binaries CI executes](#which-binaries-ci-executes)), and builds the packages in jobs that hold no credentials: `server-dist` and `node-dist` pack the server's and the Node helper's npm tarballs with Bun, and `pypi-dist` builds the Python helper's wheel and source distribution;
    it builds the image, smoke-tests the amd64 image and runs the arm64 image once, and only then pushes the exact tag `1.2.3`, tests what it pushed, and attests it;
-   it publishes the two npm tarballs, `@nemar-org/orcid-mock` and `@nemar-org/orcid-mock-testing`, through npm trusted publishing, each unless that version is already there, and `orcid-mock-testing` to PyPI through trusted publishing (the `pypi` job only uploads the files the earlier job built, and skips a file the index already has);
+   it publishes the two npm tarballs, `orcid-mock` and `orcid-mock-testing`, through npm trusted publishing, each unless that version is already there, and `orcid-mock-testing` to PyPI through trusted publishing (the `pypi` job only uploads the files the earlier job built, and skips a file the index already has);
    it creates the GitHub Release if it does not exist and uploads the binaries and `SHA256SUMS` (replacing any earlier upload);
    and last it moves `latest`, `1`, and `1.2`, and the `v1` tag that `uses: nemarOrg/orcid-mock@v1` follows.
    The `npm` job is the one place the npm command line runs ([ADR 0010](.context/decisions/0010-npm-trusted-publishing.md)): it installs the npm that `NPM_VERSION` and `NPM_INTEGRITY` pin ([Pins](#pins)), holds no token, and gets provenance from npm.
@@ -139,21 +139,24 @@ Do them in this order.
    Actions, Release, Run workflow, from `main`, with "dry-run" on.
    Expect green, with notices that the npm and PyPI trusted publishers were not checked ([Dry run](#dry-run)).
 4. **npm: a hand publish first, then trusted publishing.**
-   Both packages live under the scope `@nemar-org`, the scope of the npm account `nemar-org`, which also publishes nemar-cli ([ADR 0017](.context/decisions/0017-npm-scope.md), the owner's answer of 2026-11-29).
+   Both packages are unscoped, `orcid-mock` and `orcid-mock-testing`, and owned by the npm account `nemar-org`, which also publishes nemar-cli ([ADR 0018](.context/decisions/0018-unscoped-npm-names.md), the owner's decision of 2026-11-30).
    npm offers no trusted publisher for a package that does not exist yet (the owner's check of 2026-11-29), so the first tag's packages, such as `v1.0.0-rc.1`'s, are created by a minimal hand publish, on the day of that tag and before pushing it:
    download the tarballs from the dry run of the release-cut commit (item 3) with `gh run download RUN --repo nemarOrg/orcid-mock -n server-dist -n node-dist -D DIR`, check that both file names carry the version being released,
-   then create a granular access token on npmjs.com that does not bypass two-factor authentication, with read and write permission on the `@nemar-org` scope only, chosen under "Only select packages and scopes", which offers that scope (the owner's check of 2026-11-29), and never "All packages", which would also reach nemar-cli (the packages do not exist yet, so they cannot be named),
-   export it as `NPM_CONFIG_TOKEN` without it reaching your shell history or the screen (`read -rs NPM_CONFIG_TOKEN && export NPM_CONFIG_TOKEN`),
-   and, from your checkout of this repository (`bun publish` needs a `package.json` in the current directory even when it is given a tarball), publish each with `bun publish TARBALL --access public --tag next`, approving the interactive two-factor authentication prompt;
-   then `unset NPM_CONFIG_TOKEN`, and delete the token on npmjs.com right after.
-   Any path to the tarball works for `bun publish`.
-   The exported token is for `bun publish` only: the npm command line does not read `NPM_CONFIG_TOKEN` as a credential.
-   If that route fails, publish without a granular token instead: run `npm login`, then, for each tarball, `npm publish ./TARBALL --access public --tag next --otp CODE`, where `CODE` is a current two-factor authentication code, then `npm logout`, which revokes the session token;
+   then sign in with `npm login --auth-type=web`, which opens a browser sign-in,
+   and publish each tarball with `script -q /dev/null npm publish ./TARBALL --access public --tag next --auth-type=web` on macOS,
+   or `script -q -e -c "npm publish ./TARBALL --access public --tag next --auth-type=web" /dev/null` on Linux (`-e` passes on npm's exit status), approving two-factor authentication in the browser (`script` gives npm a terminal, so its web prompt can wait for the approval);
+   `--access public` changes nothing for an unscoped package, which is always public, and stays to match the `npm` job;
+   then run `npm logout`.
+   No access token is created by hand: the only token is the login session's, which `npm logout` revokes; this route worked on 2026-11-30.
+   npm holds a new package's first publish as a staged release: its page on npmjs.com shows a "Temporary Holding Version" `0.0.0-stage` while the registry answers Not found (on 2026-11-30 the testing package cleared in about three minutes, and the server package was still held when both were deleted).
+   So before pushing the tag, wait until `curl -s https://registry.npmjs.org/NAME | jq -r '."dist-tags".next'` prints the version being released for both packages, approving any version that npmjs.com's Staged Packages tab lists as waiting;
+   a tag pushed earlier makes the `npm` job try to publish through a trusted publisher that does not exist yet, and fail.
+   If the web route fails, publish with a one-time code instead: run `npm login`, then, for each tarball, `npm publish ./TARBALL --access public --tag next --otp CODE`, where `CODE` is a current two-factor authentication code, then `npm logout`, which revokes the session token;
    the npm command line needs a path that is absolute or starts with `./`, because it reads a bare `dir/file.tgz` as a GitHub repository.
    The first tag's Release run then skips npm, because both versions exist.
    The trusted publishers follow on the day of the next tag, `v1.0.0-rc.2` (the owner's answer to question Q12 of the production plan, 2026-11-29), whose run is their first publish.
    No npm token is created or stored for the workflow: the `npm` job publishes through trusted publishing ([npm's documentation](https://docs.npmjs.com/trusted-publishers), [ADR 0010](.context/decisions/0010-npm-trusted-publishing.md)).
-   On that day, for each of `@nemar-org/orcid-mock` and `@nemar-org/orcid-mock-testing`, add a trusted publisher on npmjs.com: the package's Settings, "Trusted Publisher", GitHub Actions;
+   On that day, for each of `orcid-mock` and `orcid-mock-testing`, add a trusted publisher on npmjs.com: the package's Settings, "Trusted Publisher", GitHub Actions;
    organization `nemarOrg`, repository `orcid-mock`, workflow `release.yml`, environment `release`;
    allow direct `npm publish`, and turn on "Allow npm dist-tag", because the `npm` job also moves the `next` dist-tag ([npm dist-tags](#npm-dist-tags)).
    The environment `release` is what limits publishing to runs that the `release` environment's reviewer approved, from `v*.*.*` tags: a trusted publisher saved without it lets any run of `release.yml`, on any branch, publish.
@@ -196,7 +199,7 @@ Do them in this order.
     - pull `:1.0.0`, `:1`, and `:latest` anonymously (`docker logout ghcr.io` first);
     - confirm the `v1` tag points at the release commit, and if not, use the manual fallback under [Floating tags](#floating-tags);
     - dispatch Conformance with `job=services-smoke`;
-    - run `bunx @nemar-org/orcid-mock@1.0.0 --version`, and confirm that `next` on both npm packages is `1.0.0` (the `npm` job's log says `next moved: NAME@1.0.0`);
+    - run `bunx orcid-mock@1.0.0 --version`, and confirm that `next` on both npm packages is `1.0.0` (the `npm` job's log says `next moved: NAME@1.0.0`);
     - install `orcid-mock-testing==1.0.0` in a scratch project (`uv init scratch`, then `uv add orcid-mock-testing==1.0.0` inside it);
     - run `gh attestation verify` on a downloaded binary and on the image (`gh attestation verify oci://ghcr.io/nemarorg/orcid-mock:1.0.0 --repo nemarOrg/orcid-mock`);
     - start [#17](https://github.com/nemarOrg/orcid-mock/issues/17), the adoption in nemar-cli.

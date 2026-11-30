@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "@nemar-org/orcid-mock-testing",
+      "name": "orcid-mock-testing",
       "devDependencies": {
         "@biomejs/biome": "2.6.8",
         "@playwright/test": "1.65.1",

@@ -2,7 +2,7 @@
 // dist-tag the publish names, and whether to point `next` at it, so that `latest` and `next` never
 // move backwards and a re-run after any failure converges (ADR 0010; RELEASING.md, "npm dist-tags").
 //
-//   curl -s https://registry.npmjs.org/@nemar-org%2forcid-mock | bun scripts/npm-tags.ts --version 1.2.3
+//   curl -s https://registry.npmjs.org/orcid-mock | bun scripts/npm-tags.ts --version 1.2.3
 //
 // reads the package's packument (the registry's JSON document for the package) from standard
 // input, or nothing at all when the package does not exist yet, and prints `publish=`, `tag=`,

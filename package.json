@@ -1,5 +1,5 @@
 {
-  "name": "@nemar-org/orcid-mock",
+  "name": "orcid-mock",
   "version": "1.0.0-rc.1",
   "description": "An ephemeral mock of the ORCID OAuth, OpenID Connect, and public record API for tests and CI, with users defined in JSON",
   "license": "MIT",
