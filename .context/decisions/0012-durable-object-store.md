@@ -35,6 +35,13 @@ That covers the check-then-write methods of ADR 0002 (`consumeCode`, `rotateRefr
 the counters (`nextPutCode`, `nextMintSeq`), `advanceClock`, `revoke`, `deleteUser`, `setBaseline`, and `reset`; a later method that reads and writes joins the list by the same rule.
 The callback must be synchronous, so nothing inside it awaits, and every cursor is read to its end (`toArray()`) before the next `await`, as Cloudflare advises.
 
+**Every stored value has a bound.**
+A record that an admin call writes arrives through the request-body cap of [ADR 0014](0014-admin-token-baseline-and-body-cap.md); a single record near the cap can still exceed the row limit once stored, and then fails inside its transaction like any oversized record.
+A public request makes the store keep two values of its own, the `nonce` and the `redirect_uri` of an authorization request: a code stores both, and every token issued from it copies the `nonce`.
+`/oauth/authorize` refuses either when it is longer than 2,000 characters, the width of ORCID's own `nonce` column and more than that of its `redirect_uri` column (355), so no request that ORCID can store is refused:
+such a `redirect_uri` counts as unregistered (the same `400`, never a redirect, as [ADR 0004](0004-oauth-surface-and-orcid-mock-choices.md) requires), and such a `nonce` goes back to the `redirect_uri` with `#error=invalid_request`, an orcid-mock choice, so no code is issued and nothing is stored.
+`state` has no bound, because it is returned, never stored.
+
 **The class name `OrcidMockTenant` is frozen.**
 A namespace's objects and their storage belong to its class name, so renaming the class needs an explicit migration in the Wrangler configuration.
 `1.1.0` declares the class in the legacy `migrations` array (tag `v1`, `new_sqlite_classes`), where a rename is a `renamed_classes` entry.
@@ -76,6 +83,8 @@ Cloudflare's documentation, read 2026-11-28:
 - Class exports: the `renamed` tombstone, `exports` and `migrations` mutually exclusive, no return from `exports`, and classes created with `new_sqlite_classes` use `sqlite`: https://developers.cloudflare.com/durable-objects/reference/durable-objects-migrations/
 - Legacy migrations: "For new Workers, use the declarative `exports` field", "The `migrations` array remains fully supported", and `renamed_classes` with `from` and `to`: https://developers.cloudflare.com/durable-objects/reference/durable-object-class-migrations-legacy/
 - Pricing: "Deletes are counted as rows written": https://developers.cloudflare.com/durable-objects/platform/pricing/
+
+ORCID-Source at commit `454e9f04ed09d75c6f2a0739377b2dea9e2739f5`, read 2026-11-30: table `oauth2_authoriziation_code_detail` in `docker-entrypoint-initdb.d/4-orcid-schema.sql` declares `nonce character varying(2000)` and `redirect_uri character varying(355)`: https://github.com/ORCID/ORCID-Source/blob/454e9f04ed09d75c6f2a0739377b2dea9e2739f5/docker-entrypoint-initdb.d/4-orcid-schema.sql
 
 A local check on 2026-11-28, with the repository's pinned Miniflare 4.20260730.0 under Bun 1.4.3 and a class declared with `useSQLite: true`:
 `sql.exec` stored and read a row, `idFromName` kept two names apart, a throwing `transactionSync` rolled back, an alarm fired and wrote, a row survived a restart on persisted storage, and `deleteAll` cleared a pending alarm at compatibility date 2026-07-01.

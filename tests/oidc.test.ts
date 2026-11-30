@@ -1021,7 +1021,7 @@ describe("malformed input never reaches a 5xx", () => {
   });
 
   test("a long and a strange nonce are echoed in a token that still verifies", async () => {
-    for (const nonce of ["n".repeat(4000), 'é日本 "quoted" \\ back\u0000nul', "😀"]) {
+    for (const nonce of ["n".repeat(2000), 'é日本 "quoted" \\ back\u0000nul', "😀"]) {
       const token = await openidToken({ orcid: ids.alder, nonce });
       const { payload } = await verifyIdToken(server, token.id_token, {
         issuer: server.publicBaseUrl,
