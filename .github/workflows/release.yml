@@ -535,7 +535,7 @@ jobs:
       # cache, which a publishing job must not restore.
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: "24.21.0"
+          node-version: "24.22.3"
           package-manager-cache: false
       # npm is the one package installed outside a lockfile here, so zizmor's adhoc-packages
       # finding is accepted inline: the tarball must match NPM_INTEGRITY before it is installed,
