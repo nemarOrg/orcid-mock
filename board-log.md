@@ -59,6 +59,8 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-30T01:44-08:00 | lead cp-s-5: npm latest=rc.1 on first publish is expected; rc.2 moves only next, v1.0.0 moves latest; no owner dist-tag needed (A4.3 note) | lead |  |
 | 2026-11-30T01:44-08:00 | lead cp-s-6: A3.2's Linux form is script -q -e -c | lead |  |
 | 2026-11-30T01:54-08:00 | lead cp1: CP1 done: rc.1 public 2026-11-30 (run 46386483765 at a2cbcd5); A4.2 now waits only for A2.3; A4.3 re-checked against npm trusted-publisher page (read 2026-11-30, last edited 2026-10-06) and edited; Track A a week earlier (sandbox 2026-12-03, rc.2 2026-12-04, 1.0.0 2026-12-11); R2, R3, R4, R10, R24 closed; rc.1 warnings and RELEASING.md item 4 carried to CP2 (7764647) | lead |  |
+| 2026-11-30T02:02-08:00 | lead cp117-1: tag exception standing but owner-asked only (A4.3 step 3, A5.4 step 2, or a later card naming it) | lead |  |
+| 2026-11-30T02:02-08:00 | lead cp117-2: id_token after name, before orcid (legacy enhancer chain ran last; 'last' impossible in observed HashMap order); marked inferred, unobserved | lead |  |
 
 ## Log
 
@@ -179,3 +181,5 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-30T01:25-08:00 | A2.2 sandbox run 46390274230: 12 checked lines (A1-A6, B1-B6 pass) but T1 fails: sandbox client-credentials reply keys [access_token, scope, orcid, token_type, expires_in] (no refresh_token), mock expects [access_token, token_type, refresh_token, expires_in, scope, orcid]; CP-S triggered |
 | 2026-11-30T01:44-08:00 | CP-S merged ae97468; A2.3 (#116) dispatched (opus xhigh); CP1 lead called |
 | 2026-11-30T01:54-08:00 | CP1 merged into pack (7764647), pack synced with main 7848257; checkpoint PR #117 (CP-S + CP1) opened, reviewer dispatched |
+| 2026-11-30T01:58-08:00 | PR #117 r1: 0 Crit, 3 Imp (tag exception too broad; A2.3 names a nonexistent oidc test; id_token placement unweighed), 6 Sugg; routed to CP-S lead; A2.3 worker told |
+| 2026-11-30T02:02-08:00 | PR #117 r1 fixed by lead (a801652..a51318e), merged into pack; r2 delta review next |
