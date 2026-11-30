@@ -1,7 +1,7 @@
 # orcid-mock
 
 An ephemeral mock of the Open Researcher and Contributor ID (ORCID) service for tests and continuous integration (CI):
-the OAuth 2.0 authorization-code flow, OpenID Connect, and the public record API,
+the OAuth 2.0 authorization-code flow, OpenID Connect, and the public record application programming interface (API),
 with users defined in a JSON file and all state kept in memory.
 
 Status: the first minimum viable product (MVP1) is complete ([epic #1](https://github.com/nemarOrg/orcid-mock/issues/1)); releases are listed on the [GitHub Releases](https://github.com/nemarOrg/orcid-mock/releases) page.
@@ -9,6 +9,7 @@ See [`.context/plan.md`](.context/plan.md) for the roadmap and [`.context/resear
 
 ## Contents
 
+- [Which way to run it](#which-way-to-run-it): the four distribution paths
 - [Quick start](#quick-start)
 - [What it does](#what-it-does) and [Why](#why)
 - [Install and run](#install-and-run): `bunx`, a container, a binary, a GitHub Action, a `services:` container, and the Cloudflare Worker entry
@@ -16,7 +17,21 @@ See [`.context/plan.md`](.context/plan.md) for the roadmap and [`.context/resear
 - [Test helpers](#test-helpers) for Node and Python
 - [OAuth](#oauth), [OpenID Connect](#openid-connect), and the [Record API](#record-api)
 - [Conformance](#conformance): one suite against the mock and ORCID's sandbox
-- [What comes after MVP1](#what-comes-after-mvp1), [Contributing](#contributing), and [License](#license)
+- [What comes after MVP1](#what-comes-after-mvp1), [Versioning](#versioning), [Contributing](#contributing), and [License](#license)
+
+## Which way to run it
+
+One codebase, four ways to run it, in order of how much you control:
+
+| Path | Who it suits | What you run | Status |
+|---|---|---|---|
+| 1. A local process | a developer or a test suite on one machine | [`bunx orcid-mock`](#with-bunx), [a container](#as-a-container), or [a binary](#as-a-binary) | available from 1.0.0 |
+| 2. A CI service container | a GitHub Actions job that needs a fresh instance | [the GitHub Action](#as-a-github-action) or [a `services:` container](#as-a-services-container) | available from 1.0.0 |
+| 3. A self-hosted Worker | a team that wants a private instance on its own Cloudflare account | none yet | planned for 1.1.0 |
+| 4. Hosted by the Neuroelectromagnetic Data Archive and Tools Resource (NEMAR) | anyone who only wants to point a staging system somewhere, with nothing to install | none yet | planned for 1.2.0 |
+
+Every path is controlled the same way: the users file, `PUBLIC_BASE_URL`, and the admin API; the hosted path adds a tenant token and a time-to-live.
+Path 3 is not [the Cloudflare Worker entry](#the-cloudflare-worker-entry) of today, which is a portability check and not a way to host the mock.
 
 ## Quick start
 
@@ -72,7 +87,7 @@ ORCID's sandbox is shared, cannot be reset from an API, delivers mail only to on
 so nobody can drive a brand-new ORCID sign-up from an automated test.
 No open-source project mocks ORCID's identity layer and its record API together:
 ORCID retired its own mock in 2012, and the generic OAuth and OpenID Connect mocks would still need the whole ORCID surface built on top.
-It was built first for the Neuroelectromagnetic Data Archive and Tools Resource (NEMAR), whose command-line sign-in goes through ORCID, and it is meant for anyone with the same problem.
+It was built first for NEMAR, whose command-line sign-in goes through ORCID, and it is meant for anyone with the same problem.
 
 ## Install and run
 
@@ -238,8 +253,8 @@ Leave `orcid` empty and the mock mints a checksum-valid iD in the `0009-9...` bl
 An iD from any block is accepted if its checksum is right, for example `0000-0002-1825-0097`, ORCID's own fictional demo record.
 Put-codes you leave out are assigned above the largest one in the file.
 The rules a schema cannot express (checksums, duplicate iDs and emails, one primary email, a public or limited email being verified) are checked when the file loads.
-A user or client holds at most 5,000 JSON values (every object, array, string, number, boolean, and null in it), and validation reports at most 100 issues, both orcid-mock's own limits ([ADR 0016](.context/decisions/0016-fixture-size-limits.md)).
-The Architecture Decision Record (ADR) [0003](.context/decisions/0003-fixture-schema-and-id-minting.md) records the reasoning, including the small risk that a minted iD belongs to someone.
+A user or client holds at most 5,000 JSON values (every object, array, string, number, boolean, and null in it), and validation reports at most 100 issues, both orcid-mock's own limits (Architecture Decision Record (ADR) [0016](.context/decisions/0016-fixture-size-limits.md)).
+[ADR 0003](.context/decisions/0003-fixture-schema-and-id-minting.md) records the reasoning, including the small risk that a minted iD belongs to someone.
 
 ### The admin API
 
@@ -316,7 +331,7 @@ They are separate packages in this repository, [`clients/node`](clients/node) (`
 - **Proxies.**
   A proxy named by `HTTP_PROXY` or `ALL_PROXY` must not capture the traffic to a mock on this machine, so the clients ignore those variables:
   the Python client sets `trust_env=False`,
-  and the Node client talks through `node:http` with an agent of its own, because Bun's `fetch` sends even a request to localhost through `HTTP_PROXY` (checked on Bun 1.4.2) and Node's does when `NODE_USE_ENV_PROXY` is set.
+  and the Node client talks through `node:http` with an agent of its own, because Bun's `fetch` sends even a request to localhost through `HTTP_PROXY` (checked on Bun 1.4.5) and Node's does when `NODE_USE_ENV_PROXY` is set.
   Your own code is not covered: an application under test that reaches the mock through a proxy needs `NO_PROXY=localhost`.
 - **Reset.**
   `reset()` restores the loaded file: users, clients, counters, and the clock, and clears codes, tokens, and sessions.
@@ -388,7 +403,7 @@ Set the container's image and users with `test.use({ orcidMockOptions: { image, 
 `signInAs(page, iD, { baseUrl })` is also exported for a plain Playwright `Page`; `baseUrl` is the address the browser reaches the mock at and the address the mock puts in its own URLs (`PUBLIC_BASE_URL`), which are the same for a container and can differ for a running instance, so pass both as an array then (the fixture does).
 
 - **Both runtimes.**
-  Playwright's runner loads the package under Node and under Bun (`bun --bun x playwright test`); both are tested, with `@playwright/test` 1.63.
+  Playwright's runner loads the package under Node and under Bun (`bun --bun x playwright test`); both are tested, with `@playwright/test` 1.65.
 - **A running instance is shared.**
   Workers get a container each, but with `ORCID_MOCK_URL` every worker talks to the same mock and its state, so set `workers: 1` in `playwright.config.ts` and call `orcidMock.client.reset()` between tests (and register your client again after it).
 - **Popups.**
@@ -823,6 +838,26 @@ It runs only on a manual dispatch (input `job` set to `services-smoke` or `both`
 ## What comes after MVP1
 
 The second minimum viable product (MVP2) is planned to add member-API writes for works and employments, the hosted multi-tenant service, XML and other representations, webhooks, and rate-limit emulation.
+
+## Versioning
+
+orcid-mock follows semantic versioning from `1.0.0`, and `1.0.0` freezes this public surface:
+
+- the command-line commands, flags, and environment variables ([Run it from a checkout](#run-it-from-a-checkout));
+- the admin API ([The admin API](#the-admin-api));
+- the users-file schema, [`fixtures/users.schema.json`](fixtures/users.schema.json), with its limits;
+- the package exports in [`package.json`](package.json) (`orcid-mock`, `orcid-mock/bootstrap`, `orcid-mock/server`, and the two fixture files);
+- the image tags ([As a container](#as-a-container));
+- the GitHub Action's inputs and outputs ([`action.yml`](action.yml));
+- the public interfaces of the two helpers, `orcid-mock-testing` on npm and on PyPI ([Test helpers](#test-helpers)).
+
+An additive change to that surface is a minor version.
+A fidelity correction, which makes the mock answer more like ORCID does, is also a minor version, and the release notes call it out, because a test that relied on the old answer may need a change.
+Anything that breaks the named surface is a major version.
+[`SECURITY.md`](SECURITY.md) says which versions get security fixes, and [`RELEASING.md`](RELEASING.md) how a release is cut.
+
+A prerelease gets only its exact tags, so until `1.0.0` is out, the floating forms above (`ghcr.io/nemarorg/orcid-mock:1`, `nemarOrg/orcid-mock@v1`, and `releases/latest/download`) do not resolve:
+use the exact prerelease version instead, the latest on the [Releases](https://github.com/nemarOrg/orcid-mock/releases) page (for `1.0.0-rc.1`, that is `:1.0.0-rc.1`, `@v1.0.0-rc.1` with `version: 1.0.0-rc.1`, and `releases/download/v1.0.0-rc.1`).
 
 ## Contributing
 

@@ -2,7 +2,7 @@
 // It has no dependencies; the Testcontainers module and the Playwright fixture build on it.
 //
 // It talks through `node:http` and `node:https` with an agent of its own, not through `fetch`:
-// Bun's `fetch` honors HTTP_PROXY and ALL_PROXY even for localhost (Bun 1.4.2 sends a request to
+// Bun's `fetch` honors HTTP_PROXY and ALL_PROXY even for localhost (Bun 1.4.5 sends a request to
 // http://localhost:9700 to the proxy unless NO_PROXY names it), and Node's `fetch` and global agent
 // do the same when NODE_USE_ENV_PROXY is set. A proxy must not capture the traffic to a mock on
 // this machine, and neither runtime's own agent can be told to ignore the environment per request.

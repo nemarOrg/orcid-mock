@@ -8,7 +8,7 @@ or go straight to [the report form](https://github.com/nemarOrg/orcid-mock/secur
 Please do not open a public issue or pull request for a vulnerability.
 
 Say which version or image tag you ran, what you did, what you expected, and what happened.
-Security fixes go to the latest release.
+Security fixes go to the latest minor release of the latest major version.
 
 ## Threat model
 
