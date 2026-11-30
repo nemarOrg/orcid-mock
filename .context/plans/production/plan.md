@@ -571,11 +571,12 @@ Q13's commands, run in order; the second line is one command:
 
 ```bash
 printf 'client id: '; read -r CID; printf 'client secret: '; read -rs CSEC; echo
-printf %s "$CSEC" | curl -s https://sandbox.orcid.org/oauth/token -H 'Accept: application/json' --data-urlencode "client_id=$CID" --data-urlencode 'client_secret@-' -d grant_type=client_credentials -d scope=/read-public | CID="$CID" jq -r 'if (has("access_token") | not) then "error: " + (.error // "no token") elif .orcid == null then "null" elif (.orcid | type) != "string" then "a " + (.orcid | type) elif .orcid == env.CID then "the client id" elif (.orcid | test("^[0-9]{4}-[0-9]{4}-[0-9]{4}-[0-9]{3}[0-9X]$")) then "iD: " + .orcid else "another string (not printed)" end'
+printf %s "$CSEC" | curl -sS https://sandbox.orcid.org/oauth/token -H 'Accept: application/json' --data-urlencode "client_id=$CID" --data-urlencode 'client_secret@-' -d grant_type=client_credentials -d scope=/read-public | CID="$CID" jq -r 'if (has("access_token") | not) then "error: " + (.error // "no token") elif (has("orcid") | not) then "no orcid key" elif .orcid == null then "null" elif (.orcid | type) != "string" then "a " + (.orcid | type) elif .orcid == env.CID then "the client id" elif (.orcid | test("^[0-9]{4}-[0-9]{4}-[0-9]{4}-[0-9]{3}[0-9X]$")) then "iD: " + .orcid else "another string (not printed)" end'
 unset CID CSEC
 ```
 
-It prints one of `null`, `the client id`, `iD: ` and the iD, `another string (not printed)`, `a TYPE`, or `error: ` and the error code; the access token is never printed.
+It prints one of `no orcid key`, `null`, `the client id`, `iD: ` and the iD, `another string (not printed)`, `a TYPE`, or `error: ` and the error code, and a network failure goes to standard error; the access token is never printed.
+It prints an iD on its pattern alone, without the check-character test of A2.4's observe round, because it prints the iD in full and the manager compares it with A2.4's value.
 
 ## Appendix A. Pack review dispositions
 
