@@ -41,6 +41,7 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-29T22:12-08:00 | lead cpw-nit: PR #111 r2 suggestion fixed (no nested parentheses around PR numbers in B3.1 and R7) (commit 3fdd54d) | lead |  |
 | 2026-11-29T22:32-08:00 | owner: the manager pushes tag v1.0.0-rc.1 (A3.2 step 7) on 275c8ad; held until both @nemar-org packages show next=1.0.0-rc.1 on npm (card step 5), because the tag's Release run has no npm token and would fail on unpublished versions | owner |  |
 | 2026-11-29T22:36-08:00 | owner: npm packages move to unscoped names orcid-mock and orcid-mock-testing (like nemar-cli), superseding ADR 0017's @nemar-org; the @nemar-org rc.1 already submitted to npm review is abandoned; tag v1.0.0-rc.1 held until the rename lands and is republished | owner |  |
+| 2026-11-29T22:38-08:00 | owner: delete both @nemar-org npm packages (confirmed permanent); manager deleted both via npmjs.com Settings 06:40 UTC; registry returns Not found for both; Staged Packages empty; @nemar-org 1.0.0-rc.1 can never be reused | owner |  |
 
 ## Log
 
