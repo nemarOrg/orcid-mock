@@ -169,3 +169,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-30T01:10-08:00 | A3.2 done; CP1 due |
 | 2026-11-30T01:19-08:00 | A2.2: sandbox record ready (0009-0007-4764-972X), developer app saved; manager did not view the credentials page |
 | 2026-11-30T01:21-08:00 | A2.2: sandbox run 46389691997 skipped: both client secrets stored empty (set via ! with no paste prompt); variable set; owner resets the two secrets in a real terminal |
+| 2026-11-30T01:25-08:00 | A2.2 sandbox run 46390274230: 12 checked lines (A1-A6, B1-B6 pass) but T1 fails: sandbox client-credentials reply keys [access_token, scope, orcid, token_type, expires_in] (no refresh_token), mock expects [access_token, token_type, refresh_token, expires_in, scope, orcid]; CP-S triggered |
