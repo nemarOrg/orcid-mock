@@ -185,3 +185,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-30T01:58-08:00 | PR #117 r1: 0 Crit, 3 Imp (tag exception too broad; A2.3 names a nonexistent oidc test; id_token placement unweighed), 6 Sugg; routed to CP-S lead; A2.3 worker told |
 | 2026-11-30T02:02-08:00 | PR #117 r1 fixed by lead (a801652..a51318e), merged into pack; r2 delta review next |
 | 2026-11-30T02:08-08:00 | A2.3: PR #118 (9671308) green; local conformance 21 pass incl. T1; review panel (code+tests, docs) dispatched. Patch note for .memory: bun hides pass lines when CLAUDECODE/AI_AGENT set |
+| 2026-11-30T02:09-08:00 | PR #117 merged 7f12a2f (regular); epic sync ce802f6 (pack-only) |
