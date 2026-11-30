@@ -39,7 +39,8 @@ interface DurableObjectNamespaceLike {
 
 /** What `OrcidMockTenant` uses of its state: the SQLite-backed storage (ADR 0012). */
 interface TenantState {
-  storage: DurableObjectSqlStorage;
+  /** `deleteAll` drops every table of a SQLite-backed object, as ADR 0013's expiry relies on. */
+  storage: DurableObjectSqlStorage & { deleteAll(): Promise<void> };
 }
 
 /**
@@ -225,7 +226,7 @@ function starterSnapshot(nowMs: number): Snapshot {
  * or every deployer's data would be left behind.
  */
 export class OrcidMockTenant {
-  readonly #storage: DurableObjectSqlStorage;
+  readonly #storage: TenantState["storage"];
   readonly #env: WorkerEnv;
   /** The app's `fetch`, built on the first request; a build that fails is not kept. */
   #handler: Promise<FetchHandler> | undefined;
@@ -266,7 +267,18 @@ export class OrcidMockTenant {
     // without a baseline.
     const starter = DurableObjectStore.exists(this.#storage) ? null : starterSnapshot(Date.now());
     const store = new DurableObjectStore(this.#storage);
-    if (starter !== null) await store.setBaseline(starter);
+    if (starter !== null) {
+      try {
+        await store.setBaseline(starter);
+      } catch (error) {
+        // The schema is committed in a transaction of its own, so a seed that fails would leave
+        // a store that exists but was never seeded, and every later build would skip the seed
+        // and serve an empty mock. The storage held nothing before this build, so it goes back to
+        // empty, and the next build seeds it again.
+        await this.#storage.deleteAll();
+        throw error;
+      }
+    }
     const mock = await createMockApp({
       store,
       config: { publicBaseUrl: baseUrl, logLevel: "info" },
