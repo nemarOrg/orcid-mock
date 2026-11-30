@@ -45,17 +45,17 @@ describe("the npm package", () => {
 
   test("the package imports itself through its own exports map", async () => {
     // Bun resolves a package's own name through `exports`, so these are the paths a consumer uses.
-    const app = await import("@nemar-org/orcid-mock");
+    const app = await import("orcid-mock");
     expect(typeof app.createApp).toBe("function");
-    const bootstrap = await import("@nemar-org/orcid-mock/bootstrap");
+    const bootstrap = await import("orcid-mock/bootstrap");
     expect(typeof bootstrap.createMockApp).toBe("function");
-    const server = await import("@nemar-org/orcid-mock/server");
+    const server = await import("orcid-mock/server");
     expect(typeof server.startServer).toBe("function");
-    const schema = await import("@nemar-org/orcid-mock/fixtures/users.schema.json", {
+    const schema = await import("orcid-mock/fixtures/users.schema.json", {
       with: { type: "json" },
     });
     expect(schema.default.$schema).toContain("json-schema.org");
-    const example = await import("@nemar-org/orcid-mock/fixtures/users.example.json", {
+    const example = await import("orcid-mock/fixtures/users.example.json", {
       with: { type: "json" },
     });
     expect(Array.isArray(example.default.users)).toBe(true);

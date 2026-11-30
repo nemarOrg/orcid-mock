@@ -117,9 +117,9 @@ describe("the npm package", () => {
 
   test("the installed package loads under Node, and its entry points are what they claim", async () => {
     const script = `
-      const client = await import("@nemar-org/orcid-mock-testing/client");
-      const containers = await import("@nemar-org/orcid-mock-testing/testcontainers");
-      const playwright = await import("@nemar-org/orcid-mock-testing/playwright");
+      const client = await import("orcid-mock-testing/client");
+      const containers = await import("orcid-mock-testing/testcontainers");
+      const playwright = await import("orcid-mock-testing/playwright");
       console.log(JSON.stringify({
         client: typeof client.OrcidMockClient,
         error: typeof client.OrcidMockError,
@@ -157,7 +157,7 @@ describe("the npm package", () => {
         "node",
         "--input-type=module",
         "-e",
-        `import { OrcidMockClient } from "@nemar-org/orcid-mock-testing/client";
+        `import { OrcidMockClient } from "orcid-mock-testing/client";
          console.log(new OrcidMockClient("http://localhost:1/").baseUrl);`,
       ],
       bare,
@@ -186,9 +186,9 @@ describe("the npm package", () => {
     // unused, and the compiler would say so.
     await writeFile(
       join(consumer, "check.ts"),
-      `import { OrcidMockClient, type OrcidMockTokenResponse } from "@nemar-org/orcid-mock-testing/client";
-import { OrcidMockContainer, type StartedOrcidMockContainer } from "@nemar-org/orcid-mock-testing/testcontainers";
-import { signInAs, test } from "@nemar-org/orcid-mock-testing/playwright";
+      `import { OrcidMockClient, type OrcidMockTokenResponse } from "orcid-mock-testing/client";
+import { OrcidMockContainer, type StartedOrcidMockContainer } from "orcid-mock-testing/testcontainers";
+import { signInAs, test } from "orcid-mock-testing/playwright";
 
 const client = new OrcidMockClient("http://localhost:1");
 const offset: Promise<number> = client.advanceClock(1);

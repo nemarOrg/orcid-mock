@@ -20,7 +20,7 @@ The production plan pack, which takes all four distribution paths below to produ
 5. Users come from a JSON file (`USERS_FILE`) validated by a published JSON Schema, and can be added at run time through the admin API.
 6. A fixed `PUBLIC_BASE_URL` decides the issuer and every absolute URL; nothing is derived from the `Host` header.
 7. Fidelity first: ORCID's real response shapes, status codes, error bodies, visibility rules, and put-code semantics, each with a citation.
-8. MIT license; published to npm as `@nemar-org/orcid-mock` and as a container image on GitHub's registry.
+8. MIT license; published to npm as `orcid-mock` and as a container image on GitHub's registry.
 
 ## First minimum viable product (MVP1): everything easy, all read-only
 
@@ -86,7 +86,7 @@ Sequencing (production plan, decisions D1, D7, and D11): the self-hosted Worker 
 
 One codebase, four ways to run it, in order of how much the user controls:
 
-1. Local process: `bunx @nemar-org/orcid-mock --users users.json`; the user owns everything, nothing leaves the machine.
+1. Local process: `bunx orcid-mock --users users.json`; the user owns everything, nothing leaves the machine.
 2. CI service container: `ghcr.io/nemarorg/orcid-mock` in a GitHub Actions `services:` block with a health check; one fresh instance per job, gone when the job ends; the fixture file ships with the repository under test.
 3. Self-hosted Worker: `wrangler deploy` from the repository (or a deploy button) puts a private instance on the user's own Cloudflare account; the same code, the Durable Object store, their own base URL.
 4. Hosted by NEMAR: one public multi-tenant instance where a caller creates a tenant, uploads a fixture, and receives an isolated base URL that expires; nothing to install, for people who only want to point a staging system somewhere.

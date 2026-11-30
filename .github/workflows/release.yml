@@ -230,7 +230,7 @@ jobs:
           mkdir -p server-dist
           bun pm pack --destination server-dist
           ls -l server-dist
-          tarball="server-dist/nemar-org-orcid-mock-${VERSION}.tgz"
+          tarball="server-dist/orcid-mock-${VERSION}.tgz"
           test -f "${tarball}"
           test "$(find server-dist -type f | wc -l)" -eq 1
           listing="$(tar -tzf "${tarball}")"
@@ -282,7 +282,7 @@ jobs:
           mkdir -p ../../node-dist
           bun pm pack --destination ../../node-dist
           ls -l ../../node-dist
-          test -f "../../node-dist/nemar-org-orcid-mock-testing-${VERSION}.tgz"
+          test -f "../../node-dist/orcid-mock-testing-${VERSION}.tgz"
           test "$(find ../../node-dist -type f | wc -l)" -eq 1
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -643,8 +643,8 @@ jobs:
             if [ "${move}" = true ]; then move_next "${name}"; fi
           }
           # The leading ./ matters: npm reads a bare dir/file.tgz as a GitHub owner/repository.
-          publish "@nemar-org/orcid-mock" "./server-dist/nemar-org-orcid-mock-${VERSION}.tgz"
-          publish "@nemar-org/orcid-mock-testing" "./node-dist/nemar-org-orcid-mock-testing-${VERSION}.tgz"
+          publish "orcid-mock" "./server-dist/orcid-mock-${VERSION}.tgz"
+          publish "orcid-mock-testing" "./node-dist/orcid-mock-testing-${VERSION}.tgz"
 
   # The Python helper, through PyPI trusted publishing: no stored token, the job's OpenID Connect
   # identity is the credential. The PyPI project must name this repository, this workflow, and the
