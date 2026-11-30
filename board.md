@@ -47,7 +47,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 
 | Item | Limit | Used | Resets | Notes |
 |---|---|---|---|---|
-| Agents today | 30 | 32 | daily | proposed for owner approval (template 40); about 4 steps x 6 agents + a lead call, seam, or advisor; below the agent-fanout hard cap of 40 |
+| Agents today | 30 | 33 | daily | proposed for owner approval (template 40); about 4 steps x 6 agents + a lead call, seam, or advisor; below the agent-fanout hard cap of 40 |
 | Agents this wave | 15 | 0 | wave | template default; no named waves in this plan (D13); applies only if a checkpoint names one |
 | Advisor consults | 10 | 0 | never | whole plan; lead tier, or Fable on the plan's frontier triggers (section 0.6); each also spends Agents today |
 
@@ -100,7 +100,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | A1.5 | [npm scope @nemar-org (ADR 0017)](../orcid-mock-plan/.context/plans/production/cards/A1.5.md) | - | worker | network | claude-worker | done | A4.1 | 109 | r1 code+tests clean, comments 1 Imp+5 Sugg fixed; r2 comments 2 Sugg fixed; manager-verified final 2-line nits | 2026-11-29T17:15-08:00 | 4h | merged 275c8ad; post-merge scope grep shows only ADRs 0005/0008/0010 |
 | A1.6 | [Node pins and two Actions pins, in one pull request](../orcid-mock-plan/.context/plans/production/cards/A1.6.md) | - | worker-light | network | - | done | A4.1 | 112 | r1 code clean (rev-a1-6.md), 0 findings | 2026-11-29T22:20-08:00 | 4h | merged d13a969; #50 #56 closed as superseded |
 | A1.7 | [Unscoped npm names (ADR 0018)](../orcid-mock-plan/.context/plans/production/cards/A1.7.md) | - | worker | network | - | done | A1.5 | 115 | r1 code 0C/0I/2S, docs 0C/3I/5S; r2 0C/0I/3S; all fixed or rejected by lead; manager-verified 849842a | 2026-11-29T22:55-08:00 | 4h | merged a2cbcd5; scope grep 4 lines; epic sync f5e8a20 (1032 pass) |
-| A2.4 | [Client-credentials orcid (ADR 0020)](../orcid-mock-plan/.context/plans/production/cards/A2.4.md) | - | worker | network | claude-worker | active | - | - | - | 2026-11-30T07:46 | 4h | fix round (c) dispatched on feature/issue-119-a2-4-cc-orcid-2, ORCID_VALUE=the empty string |
+| A2.4 | [Client-credentials orcid (ADR 0020)](../orcid-mock-plan/.context/plans/production/cards/A2.4.md) | - | worker | network | claude-worker | review | - | 124 | - | 2026-11-30T07:46 | 4h | r1 one reviewer (code, tests, comments) on da39216; after merge sandbox run, A2.2 acceptance |
 
 ## Questions
 
@@ -174,6 +174,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | b4-review-code | reviewer | - | Opus medium | B4 | 2026-11-30T07:36 | done |
 | b4-review-tests | reviewer | - | Opus medium | B4 | 2026-11-30T07:36 | done |
 | b4-review-errors | reviewer | - | Opus medium | B4 | 2026-11-30T07:36 | done |
-| a24-worker | implementer | claude-worker | Opus medium | A2.4 | 2026-11-30T08:25 | running |
+| a24-worker | implementer | claude-worker | Opus medium | A2.4 | 2026-11-30T08:25 | done |
 | a24-review | reviewer | - | Opus medium | A2.4 | 2026-11-30T07:55 | done |
 | b4-review-r2 | reviewer | - | Opus medium | B4 | 2026-11-30T08:30 | running |
+| a24-review-fix | reviewer | - | Opus medium | A2.4 | 2026-11-30T08:32 | running |

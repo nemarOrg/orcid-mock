@@ -231,3 +231,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-30T08:03-08:00 | B4 r1 fixes c64c725 (1070 pass, CI green); S4 escalated to lead: DO keeps old version up to 300s after deploy, old admin token valid that long. Agents today 30/30 |
 | 2026-11-30T08:25-08:00 | lead-a24-3, lead-b4-3, lead-b4-4 merged d5254ca; owner allowed Agents today up to 40; A2.4 fix round (c) dispatched; B4 S4 docs sent |
 | 2026-11-30T08:25-08:00 | A2.4 fix round (c) and B4 S4 docs running |
+| 2026-11-30T08:32-08:00 | A2.4 fix round (c) PR #124 (da39216, 928 pass, CI green, ADR 0020). rc.2 notes: client-credentials orcid null -> "" |
