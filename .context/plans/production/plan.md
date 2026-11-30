@@ -192,6 +192,7 @@ Either way A4.1 lands before rc.1, so the workflow holds no token and the dry ru
 A short-lived bypass token, used by hand and deleted the same day, is the last resort only if both fail (risk R3); npm's changelog does not settle whether such a token may create a new package (withdrawn on 2026-11-30, decision D18: A3.2 creates no token).
 The owner answered A2.1 on 2026-11-29: npm offers no trusted publisher for a package that does not exist yet, so A3.2 is the minimal hand creation, through npm's web login with no token (A3.2's route since 2026-11-30, decision D18), and rc.2's run is the trusted publishers' first publish (A4.3).
 The owner also planned to add the trusted publishers on rc.1's day; npm expires a configuration that has not published within two days (read 2026-11-29), so A4.3 removes and adds them again if they are older than that, and question Q12 asks which day the owner prefers.
+A3.2's report of 2026-11-30 settles it: none was added on rc.1's day (Q12's recommended answer), so A4.3 adds both on rc.2's tag day; npm's page, read again at CP1 the same day, still states these rules (last edited 2026-10-06).
 
 **D6. The sandbox gate is real before `1.0.0`.**
 The weekly sandbox job has never run (it skips with a warning: no client is registered).
@@ -303,7 +304,7 @@ Gates use the repository's own commands; four are named once here and used throu
 
 Every PR also needs `gh pr checks N` green on its final head (the merge gate), which runs the helpers' Docker tests that no local machine here can.
 Every card that edits Markdown also runs the em-dash check of the worker preamble.
-The owner answered Q0 to Q5 on 2026-11-28, so the answer gates of A3.1, A4.1, A5.1, and B1 are met; A4.2 still waits on the lead's CP1 decision (runbook section 6, "Gates on answers").
+The owner answered Q0 to Q5 on 2026-11-28, so the answer gates of A3.1, A4.1, A5.1, and B1 are met; A4.2 waited on the lead's CP1 decision (runbook section 6, "Gates on answers"), made on 2026-11-30, and now waits only for A2.3.
 
 ### Step P0: the pack reaches `main`
 
@@ -358,9 +359,11 @@ Gate: `gh api repos/nemarOrg/orcid-mock/environments/release/secrets --jq .total
 Goal: the weekly sandbox conformance job runs for real and passes, with all twelve reads checked.
 Gate: `gh api repos/nemarOrg/orcid-mock/environments/conformance/secrets --jq '[.secrets[].name]|sort|join(",")'` prints `ORCID_SANDBOX_CLIENT_ID,ORCID_SANDBOX_CLIENT_SECRET`; then the manager dispatches the sandbox run (runbook section 8, "Run lookup"), `gh run watch RUN --repo nemarOrg/orcid-mock --exit-status` exits 0, and `gh run view RUN --repo nemarOrg/orcid-mock --log | grep -cE '[AB][0-9] .* checked$'` prints exactly `12`.
 
-**A2.3 Sandbox conformance fixes** · host `claude` · tier worker-hard · depends none · **outline** · [card](cards/A2.3.md)
+**A2.3 Sandbox conformance fixes, ADR 0019** · host `claude` · tier worker-hard · depends none · [card](cards/A2.3.md)
 Goal: every case that fails against the sandbox is fixed in the mock or in the assertion, with the reason recorded, and the sandbox run is green.
-Completed by the lead when the first real sandbox run fails (checkpoint CP-S); after it merges, the manager reruns A2.2's check; if A2.2 finishes green without it, the manager sets A2.3 `dropped` (this plan authorizes exactly that state change).
+Completed by the lead at checkpoint CP-S on 2026-11-30, after A2.2's run 46390274230 failed only case T1: the sandbox's client-credentials reply has no `refresh_token` and writes its keys in the order of ORCID's new authorization server, which a production reply of 2026-04-27 shows for the authorization-code grant too, so the mock's token replies take that order and ADR 0019 records it.
+Gate: `SERVER_GATES`, `NODE_GATES`, and `PYTHON_GATES`; the suite against a local mock passes; after it merges, the manager reruns A2.2's check (runbook section 8), which must conclude `success` with exactly `12` checked lines and T1 passed.
+Owns: `src/oauth/token-response.ts`, the comments of `src/oauth/token.ts`, `conformance/shapes.ts` (`clientCredentialsGrant` and `check`), the T1 entry of the header comment of `conformance/conformance.test.ts`, `tests/oauth-token.test.ts`, `tests/oauth-revoke.test.ts`, the `id_token` key-order test of `tests/oidc.test.ts`, `tests/conformance-support.test.ts`, `tests/helpers/oauth.ts`, the token-reply parts of `README.md` that its card's Scope lists, line 47 of `.context/plan.md`, the doc comments of the helpers' token-reply types, and ADR 0019 (new) with its index entry.
 
 **A4.1 Trusted publishing for npm (ADR 0010)** · host `claude` · tier worker-hard · depends A1.2 · [card](cards/A4.1.md)
 Goal: the Release workflow publishes both npm packages through trusted publishing with provenance, moves `next` forward on stable releases, holds no npm token, and documents the first hand publish.
@@ -376,11 +379,11 @@ Owns: `package.json`, `clients/node/package.json`, `clients/python/pyproject.tom
 Goal: rc.1 is public on every channel, its npm packages `orcid-mock` and `orcid-mock-testing` created by the owner's minimal hand publish from a dry run of `main`'s head after A1.7 (decision D5, path H, which A2.1's answer of 2026-11-29 chose; decision D18), once npm has released both from its staged-release hold.
 Gate (the manager runs these after the owner reports): the registry checks of runbook section 8 for `1.0.0-rc.1` (npm `next` on both packages, PyPI `1.0.0rc1`, an anonymous image manifest), `gh release view v1.0.0-rc.1 --repo nemarOrg/orcid-mock --json isPrerelease --jq .isPrerelease` prints `true`, and the services smoke run on `ghcr.io/nemarorg/orcid-mock:1.0.0-rc.1` exits 0 under `gh run watch --exit-status`.
 
-**A4.2 Release cut `1.0.0-rc.2`** · host `claude` · tier worker-light · depends A3.2, A1.6 · [card](cards/A4.2.md)
-Goal and gate as A3.1, for `1.0.0-rc.2`; it waits for the CP1 decision row (runbook section 6).
+**A4.2 Release cut `1.0.0-rc.2`** · host `claude` · tier worker-light · depends A3.2, A1.6, A2.3 · [card](cards/A4.2.md)
+Goal and gate as A3.1, for `1.0.0-rc.2`; it waited for the CP1 decision row (runbook section 6), made on 2026-11-30, and from then on waits only for A2.3 (A3.2 and A1.6 are done).
 
 **A4.3 Owner: trusted publishers, tag `v1.0.0-rc.2`, lock publishing** · host `owner` · depends A4.2 · [card](cards/A4.3.md)
-Goal: rc.2 is on npm with provenance through trusted publishing (added today, or removed and added again if the owner added them on rc.1's day and they expired), both packages refuse tokens, and no npm token exists anywhere.
+Goal: rc.2 is on npm with provenance through trusted publishing (both configurations added on rc.2's tag day, as A3.2 added none on rc.1's), both packages refuse tokens, and no npm token exists anywhere.
 Gate: `curl -s https://registry.npmjs.org/orcid-mock/1.0.0-rc.2 | jq -e '.dist.attestations'` and the same for `orcid-mock-testing` succeed; `gh api repos/nemarOrg/orcid-mock/environments/release/secrets --jq .total_count` prints `0`.
 
 **A5.1 README: which way to run it, versioning; supported versions** · host `claude` · tier worker · depends A3.2 · [card](cards/A5.1.md)
@@ -494,10 +497,10 @@ Targets, not deadlines; the risks in [`risks.md`](risks.md) carry the dates on w
 | Plan approved, pack on `main` | Q0, P0 | 2026-11-30 |
 | Security, fixture limits, and pins on `main` | A1.1, A1.4, A1.2 | 2026-12-02 |
 | Trusted-publishing job on `main` | A4.1 | 2026-12-04 |
-| `v1.0.0-rc.1` public | A2.1, A3.1, A1.5, A1.7, A3.2 | 2026-12-07 |
-| Sandbox green | A2.2 (and A2.3 if needed) | 2026-12-10 |
-| `v1.0.0-rc.2` on trusted publishing | A1.6, A4.2, A4.3 | 2026-12-11 |
-| `v1.0.0` public | A1.3, A5.1 to A5.4 | 2026-12-18 |
+| `v1.0.0-rc.1` public | A2.1, A3.1, A1.5, A1.7, A3.2 | 2026-12-07; met 2026-11-30 |
+| Sandbox green | A2.2 (and A2.3 if needed) | 2026-12-03 (2026-12-10 before CP1) |
+| `v1.0.0-rc.2` on trusted publishing | A1.6, A4.2, A4.3 | 2026-12-04 (2026-12-11 before CP1) |
+| `v1.0.0` public | A1.3, A5.1 to A5.4 | 2026-12-11 (2026-12-18 before CP1) |
 | Epic B verified on a real account | B1 to B5 | 2026-12-18 |
 | Epic B on `main`, CP4 | B6 | 2026-12-21 |
 | `v1.1.0` public | B7, B8 | 2027-01-08 |
@@ -505,10 +508,15 @@ Targets, not deadlines; the risks in [`risks.md`](risks.md) carry the dates on w
 
 Read at CP-W on 2026-11-30: the first three milestones were met on 2026-11-28 and 2026-11-29, ahead of their targets (P0 #69, A1.1 #95, A1.4 #100, A1.2 #99, A4.1 #102), and rc.1 waits only on the owner's A3.2; no target moved (risk R10).
 Later that day A3.2 went back to wait for A1.7, the unscoped rename (decision D18); A1.7 is about half a day, so the rc.1 target of 2026-12-07 still stands.
+Read at CP1 on 2026-11-30: rc.1 went public that day (A3.2, Release run 46386483765 at `a2cbcd5`), a week before its target, so the three Track A milestones after it move a week earlier.
+The sandbox-green date follows A2.3, a one-day card in progress since CP-S, with its review and the sandbox rerun; rc.2 follows a day later (A4.2's two hours, then the owner's half day of A4.3); and `1.0.0` keeps its week after rc.2 (A1.3 merged on 2026-11-29, and A5.1 is ready).
+Epic B's dates stay: B6 waits for B5 (2026-12-18) as well as A5.4, and nothing from Epic B reaches `main` before `v1.0.0` (decision D2), so `1.1.0` and `1.2.0` stay too.
+The dates in [`risks.md`](risks.md) stay as they are (R1 on 2026-12-19, R5 on 2026-12-10): they are the days on which nobody may keep hoping, not targets.
 
 The critical path is Q0, P0, A1.1, A1.2, A4.1, A3.1, A1.5, A1.7, A3.2, A4.2, A4.3, A5.2, A5.3, A5.4, then B6, then CP4 and all of Epic C.
 A1.4 runs beside A1.1, A1.2, and A4.1, and joins the critical path at A3.1 only if it takes longer than they do (risk R21).
-A1.6 runs during rc.1's release freeze and joins the critical path at A4.2 only if it is not merged when A3.2 is done; the lead then decides at CP1 whether A4.2 waits for it or the dependency moves to A5.3.
+A1.6 merged on 2026-11-30 (PR #112, `d13a969`), before A3.2 was done, so it never joined the critical path, and A4.2 keeps it in Depends, already met (CP1).
+A2.3, completed at CP-S on 2026-11-30, joins the critical path at A4.2: rc.2 must carry the token replies of ADR 0019, which `1.0.0` freezes, and A2.3's target is the sandbox-green date, 2026-12-03 since CP1, a day before rc.2's; from CP1 it is the only step A4.2 still waits for.
 The owner's steps and answers are the likeliest delays; the manager notifies on each the tick it becomes ready, and at most once a day after.
 
 ## 6. Open judgment calls for the owner
