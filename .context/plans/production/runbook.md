@@ -116,10 +116,11 @@ Issue and PR bodies keep each paragraph on one line; use only existing labels (`
   The script checks each side against the merge base and refuses everything except three shapes: main adding whole index entries for ADR numbers the epic branch lacks; main adding ADR numbers to an index entry's "(amended by ...)" ending, where the epic branch changed that entry only by adding to the same ending; and both sides appending "amended by" notes for different ADRs to one ADR's status line, where the rest of that ADR merges without a conflict.
   It writes each merged ending and status line in ADR order (for example "(amended by ADR 0008, ADR 0010, and ADR 0011)"), and it writes nothing when it prints `STOP`.
   On a merge conflict in any path outside `.context/decisions/`, first run `E="$E" zsh /Users/yahya/Documents/git/nemar/orcid-mock-plan/.context/plans/production/scripts/merge-scope-rename.sh`.
-  It resolves only paths that `main` changed by A1.5's npm scope rename and nothing else (each becomes the epic branch's version with the same rename), stages them, and refuses the merge if any other tracked path outside `.context/decisions/` and the pack still names `@nemarorg`.
+  It resolves only paths that `main` changed by the npm renames and nothing else (A1.5's scope `@nemar-org`, then A1.7's unscoped names, applied in order; each path becomes the epic branch's version with the same renames), stages them, and refuses the merge if any other tracked path outside `.context/decisions/` and the pack still names `@nemarorg` or `@nemar-org`.
   If it prints `SCOPE-OK` and names paths still conflicted, run `merge-adr-index.sh` as above; if it prints `SCOPE-OK` and none, commit with `git -C "$E" commit --no-edit`; then the gates and push line above, and log the lines it prints.
   The lead decided on 2026-11-29 (scope) that this needs no sync card: a trial of A1.5's change merged into the epic branch at `f44b82b` on a scratch clone conflicted only in `clients/node/README.md` (three rows of the import table, two of which B2.2 changed) and in the ADR index and the status lines of ADRs 0005 and 0008, and the two scripts resolved all of it.
-  The epic sync that first takes in A1.5, and every later one until B6, clean or resolved, also runs `git -C "$E" grep -c -e '@nemarorg' -e 'nemarorg-orcid-mock' HEAD -- . ':!.context/plans/production/' ':!.context/decisions/0017-npm-scope.md'` before pushing, which must print only the three lines of ADRs 0005, 0008, and 0010 (A1.5's acceptance); any other line is a lead call, and the merge is not pushed.
+  On 2026-11-30 (unscoped) the lead extended both scripts to A1.7 (`merge-adr-index.sh` now also takes main marking an index entry "(superseded by ADR NNNN)" for an entry it adds, where the epic branch left the marked entry alone) and tested them the same way: A1.7's change merged into the epic branch at `e7db472` conflicted only in `clients/node/README.md`, the ADR index, and the status lines of ADRs 0005 and 0008, both scripts printed their OK line, and the epic's gates passed (1032 tests).
+  The epic sync that first takes in A1.7, and every later one until B6, clean or resolved, also runs `git -C "$E" grep -c -e '@nemarorg' -e 'nemarorg-orcid-mock' -e '@nemar-org' -e 'nemar-org-orcid-mock' HEAD -- . ':!.context/plans/production/' ':!.context/decisions/0017-npm-scope.md' ':!.context/decisions/0018-unscoped-npm-names.md'` before pushing, which must print only the four lines of A1.7's acceptance (ADRs 0005, 0008, and 0010 with `:2`, the ADR index with `:1`); any other line is a lead call, and the merge is not pushed.
   On any other conflict, or a `STOP` line: `git -C "$E" merge --abort`, set the in-flight epic step's Next to `epic sync conflict`, and call the lead for a sync card.
   On red gates after the merge, clean or resolved by the script: `git -C "$E" reset --hard origin/feature/issue-EPIC-epic-SLUG` (it drops only your unpushed merge), treat it as a red gate on the epic branch, and call the advisor; never push a red merge.
 - **Epic final PR** (B6, C7), after the epic sync and before dispatching the seam reviewer:
@@ -250,6 +251,8 @@ gh run watch "$RUN" --repo nemarOrg/orcid-mock --exit-status
 
 **After A1.5 merges.** Run the last Acceptance command of card A1.5 on `origin/main` (it must print only the three lines of ADRs 0005, 0008, and 0010), then the epic sync of section 3, which takes the rename in with `merge-scope-rename.sh` and `merge-adr-index.sh`; A3.2 becomes ready once A2.1 is `done` too.
 
+**After A1.7 merges.** Run the last Acceptance command of card A1.7 on `origin/main` (it must print only its four lines), then the epic sync of section 3 with the same two scripts; A3.2 is then ready, and setting it `owner` starts rc.1's release freeze again.
+
 **After A1.3 merges.** For each of the 19 Dependabot PRs open on 2026-11-28:
 ```bash
 for n in 32 33 35 39 43 44 45 46 50 51 52 53 55 56 58 61 66 67 68; do
@@ -260,8 +263,8 @@ Close each still `OPEN` whose dependency `main` now has at or above the proposed
 
 **Registry checks** (after each owner tag step; `V` is the version, `PYV` its Python spelling such as `1.0.0rc1`):
 ```bash
-curl -s https://registry.npmjs.org/@nemar-org%2forcid-mock | jq -r '."dist-tags"'
-curl -s https://registry.npmjs.org/@nemar-org%2forcid-mock-testing | jq -r '."dist-tags"'
+curl -s https://registry.npmjs.org/orcid-mock | jq -r '."dist-tags"'
+curl -s https://registry.npmjs.org/orcid-mock-testing | jq -r '."dist-tags"'
 curl -s "https://pypi.org/pypi/orcid-mock-testing/$PYV/json" | jq -r .info.version
 TOKEN=$(curl -s "https://ghcr.io/token?scope=repository:nemarorg/orcid-mock:pull" | jq -r .token)
 curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $TOKEN" \
