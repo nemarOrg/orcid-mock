@@ -66,6 +66,9 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-30T02:25-08:00 | lead cp-s2-1: observe the client-credentials orcid value first (Q13 to owner; fallback diagnostic-only A2.4 step by 2026-12-01) | lead |  |
 | 2026-11-30T02:25-08:00 | lead cp-s2-2: A2.4 with branches (a) client_id or (b) owner iD, ADR 0020; A4.2 waits for A2.4 | lead |  |
 | 2026-11-30T02:25-08:00 | lead cp-s2-3: T1 never compares orcid with ORCID_PUBLIC_ID | lead |  |
+| 2026-11-30T02:49-08:00 | lead cp120-1: A2.4 waits for Q13 or 2026-12-01; an unexpected Q13 answer goes to the lead before dispatch (4df1398..fc537f6) | lead |  |
+| 2026-11-30T02:49-08:00 | lead cp120-2: owner keeps the Q13 command already sent; the plan's version only adds diagnostics | lead |  |
+| 2026-11-30T02:50-08:00 | lead cp120r2-1: A2.4 observe-round value words corrected (135799d); manager-verified | lead |  |
 
 ## Log
 
@@ -193,3 +196,5 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-30T02:11-08:00 | A2.3 r1: code 0C/0I/2S (helper types, test cast), docs 0C/2I/3S (TokenResponse comment order, ADR 0019 enhancer links); sent to worker |
 | 2026-11-30T02:19-08:00 | A2.3 r2: head 5f6ad6a green; 6 fixed, plan.md:47 left (scope); deviation: helper exported types narrowed at manager's request, outside card Scope; lead asked to rule; r2 delta review dispatched |
 | 2026-11-30T02:21-08:00 | A2.3 merged 94e2c8e; epic sync 1695439 (1035 pass); sandbox rerun 46399126638: 12 checked, T1 key order passes but value check fails '$.orcid: expected null, got string'; routed to lead (CP-S) |
+| 2026-11-30T02:46-08:00 | PR #120 r1: 0 Crit, 5 Imp (queue gate, no Q13 gate, merge authority, A2.4 scope, A2.2/A5.2 refs), 4 Sugg; routed to lead |
+| 2026-11-30T02:50-08:00 | PR #120 converged (r1 9 fixed, r2 1 Sugg fixed); merge after checks |
