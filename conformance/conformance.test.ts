@@ -13,7 +13,9 @@
 //      T1  client credentials with /read-public: 200, JSON, the keys access_token, scope, orcid,
 //          token_type, expires_in in that order, as the sandbox answered on 2026-11-30
 //          (ADR 0019); scope "/read-public", orcid null, token_type "bearer", no name and no
-//          refresh token, and expires_in above ten years.
+//          refresh token, and expires_in an integer above ten years. It first prints a line,
+//          `T1 orcid: ` and a description of the reply's orcid that never holds a credential
+//          (describeOrcid), and then reports every problem it found at once.
 //
 //   A  Public reads of ORCID_PUBLIC_ID with no token (needs nothing)
 //      A1-A6  personal-details, person, record, works, employments, email: 200, JSON, the
@@ -56,6 +58,7 @@ import {
   check,
   clientCredentialsGrant,
   countItems,
+  describeOrcid,
   invalidClient,
   invalidToken,
   recordShapes,
@@ -180,13 +183,23 @@ if (target.anonymousOnly) {
 describe.skipIf(target.anonymousOnly)(`T: token endpoint${NEEDS_CLIENT}`, () => {
   test("T1 client credentials with /read-public", async () => {
     const reply = await client.clientCredentials();
-    expect(reply.status).toBe(200);
-    expect(contentType(reply)).toStartWith("application/json");
+    // What the reply's orcid is, described without printing a credential: the observation that
+    // ADR 0020 settles the mock's value from.
+    console.log(`T1 orcid: ${describeOrcid(reply.json, target.clientId)}`);
+    // Every problem goes into one list, so one run reports them all.
+    const problems: string[] = [];
+    if (reply.status !== 200) problems.push(`status: expected 200, got ${reply.status}`);
+    if (!contentType(reply).startsWith("application/json")) {
+      problems.push(`content-type: expected application/json, got ${contentType(reply)}`);
+    }
     // The keys, their order, and their types; a `name` key would break the order.
-    expect(check(reply.json, clientCredentialsGrant)).toEqual([]);
-    const grant = reply.json as { expires_in: number };
-    expect(Number.isInteger(grant.expires_in)).toBe(true);
-    expect(grant.expires_in).toBeGreaterThan(TEN_YEARS_SECONDS);
+    problems.push(...check(reply.json, clientCredentialsGrant));
+    const expiresIn = (reply.json as { expires_in?: unknown } | null)?.expires_in;
+    if (!Number.isInteger(expiresIn)) problems.push("$.expires_in: not an integer");
+    if (!(typeof expiresIn === "number" && expiresIn > TEN_YEARS_SECONDS)) {
+      problems.push("$.expires_in: not above ten years");
+    }
+    expect(problems).toEqual([]);
   });
 });
 
