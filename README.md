@@ -30,7 +30,7 @@ One codebase, four ways to run it, in order of how much you control:
 | 3. A self-hosted Worker | a team that wants a private instance on its own Cloudflare account | none yet | planned for 1.1.0 |
 | 4. Hosted by the Neuroelectromagnetic Data Archive and Tools Resource (NEMAR) | anyone who only wants to point a staging system somewhere, with nothing to install | none yet | planned for 1.2.0 |
 
-Every path takes the same three settings: the users file, `PUBLIC_BASE_URL`, and the admin API.
+Every path is controlled the same way: the users file, `PUBLIC_BASE_URL`, and the admin API; the hosted path adds a tenant token and a time-to-live.
 Path 3 is not [the Cloudflare Worker entry](#the-cloudflare-worker-entry) of today, which is a portability check and not a way to host the mock.
 
 ## Quick start
