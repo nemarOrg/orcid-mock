@@ -487,6 +487,8 @@ Targets, not deadlines; the risks in [`risks.md`](risks.md) carry the dates on w
 | `v1.1.0` public | B7, B8 | 2027-01-08 |
 | `v1.2.0` live | C1 to C9 | 2027-02-12 |
 
+Read at CP-W on 2026-11-30: the first three milestones were met on 2026-11-28 and 2026-11-29, ahead of their targets (P0 #69, A1.1 #95, A1.4 #100, A1.2 #99, A4.1 #102), and rc.1 waits only on the owner's A3.2; no target moved (risk R10).
+
 The critical path is Q0, P0, A1.1, A1.2, A4.1, A3.1, A1.5, A3.2, A4.2, A4.3, A5.2, A5.3, A5.4, then B6, then CP4 and all of Epic C.
 A1.4 runs beside A1.1, A1.2, and A4.1, and joins the critical path at A3.1 only if it takes longer than they do (risk R21).
 A1.6 runs during rc.1's release freeze and joins the critical path at A4.2 only if it is not merged when A3.2 is done; the lead then decides at CP1 whether A4.2 waits for it or the dependency moves to A5.3.
