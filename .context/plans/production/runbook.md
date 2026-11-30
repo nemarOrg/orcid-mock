@@ -273,7 +273,7 @@ curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $TOKEN" \
 Then the services smoke run through "Run lookup", with `WORKFLOW=conformance.yml`, `REF=main`, `-f job=services-smoke -f image=ghcr.io/nemarorg/orcid-mock:$V`.
 Expected: npm's `next` (a prerelease) or both `latest` and `next` (a stable release) equal `V` on both packages, PyPI prints `PYV`, the manifest request prints `200` without credentials, and the smoke run's watch exits 0.
 
-**After A2.2's owner report, and again after A2.3 merges.** Dispatch the sandbox run through "Run lookup" (`WORKFLOW=conformance.yml`, `REF=main`, `-f job=sandbox`), then apply A2.2's Acceptance; red means CP-S.
+**After A2.2's owner report, and again after A2.3 merges and after each A2.4 round merges.** Dispatch the sandbox run through "Run lookup" (`WORKFLOW=conformance.yml`, `REF=main`, `-f job=sandbox`), then apply A2.2's Acceptance (after A2.4's observe round, its Acceptance instead: the `T1 orcid:` line becomes the live fact `ORCID_VALUE`); red means CP-S.
 
 ## 9. Never
 

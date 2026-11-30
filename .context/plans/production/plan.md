@@ -365,6 +365,12 @@ Completed by the lead at checkpoint CP-S on 2026-11-30, after A2.2's run 4639027
 Gate: `SERVER_GATES`, `NODE_GATES`, and `PYTHON_GATES`; the suite against a local mock passes; after it merges, the manager reruns A2.2's check (runbook section 8), which must conclude `success` with exactly `12` checked lines and T1 passed.
 Owns: `src/oauth/token-response.ts`, the comments of `src/oauth/token.ts`, `conformance/shapes.ts` (`clientCredentialsGrant` and `check`), the T1 entry of the header comment of `conformance/conformance.test.ts`, `tests/oauth-token.test.ts`, `tests/oauth-revoke.test.ts`, the `id_token` key-order test of `tests/oidc.test.ts`, `tests/conformance-support.test.ts`, `tests/helpers/oauth.ts`, the token-reply parts of `README.md` that its card's Scope lists, line 47 of `.context/plan.md`, the doc comments of the helpers' token-reply types, and ADR 0019 (new) with its index entry.
 
+**A2.4 The client-credentials `orcid`, ADR 0020** · host `claude` · tier worker · depends none · [card](cards/A2.4.md)
+Goal: the `orcid` of the client-credentials reply is what the sandbox answers, in the mock and in T1, recorded in ADR 0020, and the sandbox run after it is green.
+Written by the lead at CP-S's second reading on 2026-11-30, after rerun 46399126638 on A2.3's merge failed only T1 with `$.orcid: expected null, got string`; question Q13 or the card's observe round supplies the value, and the card fixes the change for the client's own `client_id` and for the registering record's iD in advance.
+Gate: `SERVER_GATES`; the suite against a local mock passes; after the fix round merges, the manager reruns A2.2's check (runbook section 8), which must conclude `success` with exactly `12` checked lines and T1 passed.
+Owns: `src/oauth/token-response.ts` and the client-passing lines and comments of `src/oauth/token.ts`, `clientCredentialsGrant` and a describing function in `conformance/shapes.ts`, T1 and its header entry in `conformance/conformance.test.ts`, the `client_credentials` tests of `tests/oauth-token.test.ts`, `tests/conformance-support.test.ts`, the `client_credentials` row, one unobserved bullet, and the Conformance `T` row of `README.md`, line 47 of `.context/plan.md`, and ADR 0020 (new) with the status line and index entry of ADR 0019.
+
 **A4.1 Trusted publishing for npm (ADR 0010)** · host `claude` · tier worker-hard · depends A1.2 · [card](cards/A4.1.md)
 Goal: the Release workflow publishes both npm packages through trusted publishing with provenance, moves `next` forward on stable releases, holds no npm token, and documents the first hand publish.
 Gate: `grep -cE 'NPM_TOKEN|NODE_AUTH_TOKEN|NPM_CONFIG_TOKEN' .github/workflows/release.yml` prints `0`; `WORKFLOW_GATES`; `SERVER_GATES`; a dry run of `release.yml` on the PR branch exits 0 under `gh run watch --exit-status` and uploads the `server-dist` and `node-dist` artifacts.
@@ -379,8 +385,8 @@ Owns: `package.json`, `clients/node/package.json`, `clients/python/pyproject.tom
 Goal: rc.1 is public on every channel, its npm packages `orcid-mock` and `orcid-mock-testing` created by the owner's minimal hand publish from a dry run of `main`'s head after A1.7 (decision D5, path H, which A2.1's answer of 2026-11-29 chose; decision D18), once npm has released both from its staged-release hold.
 Gate (the manager runs these after the owner reports): the registry checks of runbook section 8 for `1.0.0-rc.1` (npm `next` on both packages, PyPI `1.0.0rc1`, an anonymous image manifest), `gh release view v1.0.0-rc.1 --repo nemarOrg/orcid-mock --json isPrerelease --jq .isPrerelease` prints `true`, and the services smoke run on `ghcr.io/nemarorg/orcid-mock:1.0.0-rc.1` exits 0 under `gh run watch --exit-status`.
 
-**A4.2 Release cut `1.0.0-rc.2`** · host `claude` · tier worker-light · depends A3.2, A1.6, A2.3 · [card](cards/A4.2.md)
-Goal and gate as A3.1, for `1.0.0-rc.2`; it waited for the CP1 decision row (runbook section 6), made on 2026-11-30, and from then on waits only for A2.3 (A3.2 and A1.6 are done).
+**A4.2 Release cut `1.0.0-rc.2`** · host `claude` · tier worker-light · depends A3.2, A1.6, A2.3, A2.4 · [card](cards/A4.2.md)
+Goal and gate as A3.1, for `1.0.0-rc.2`; it waited for the CP1 decision row (runbook section 6), made on 2026-11-30, and from then on waits only for A2.3 and, since CP-S's second reading on 2026-11-30, A2.4 (A3.2 and A1.6 are done).
 
 **A4.3 Owner: trusted publishers, tag `v1.0.0-rc.2`, lock publishing** · host `owner` · depends A4.2 · [card](cards/A4.3.md)
 Goal: rc.2 is on npm with provenance through trusted publishing (both configurations added on rc.2's tag day, as A3.2 added none on rc.1's), both packages refuse tokens, and no npm token exists anywhere.
@@ -498,7 +504,7 @@ Targets, not deadlines; the risks in [`risks.md`](risks.md) carry the dates on w
 | Security, fixture limits, and pins on `main` | A1.1, A1.4, A1.2 | 2026-12-02 |
 | Trusted-publishing job on `main` | A4.1 | 2026-12-04 |
 | `v1.0.0-rc.1` public | A2.1, A3.1, A1.5, A1.7, A3.2 | 2026-12-07; met 2026-11-30 |
-| Sandbox green | A2.2 (and A2.3 if needed) | 2026-12-03 (2026-12-10 before CP1) |
+| Sandbox green | A2.2 (and A2.3 and A2.4 if needed) | 2026-12-03 (2026-12-10 before CP1) |
 | `v1.0.0-rc.2` on trusted publishing | A1.6, A4.2, A4.3 | 2026-12-04 (2026-12-11 before CP1) |
 | `v1.0.0` public | A1.3, A5.1 to A5.4 | 2026-12-11 (2026-12-18 before CP1) |
 | Epic B verified on a real account | B1 to B5 | 2026-12-18 |
@@ -516,13 +522,14 @@ The dates in [`risks.md`](risks.md) stay as they are (R1 on 2026-12-19, R5 on 20
 The critical path is Q0, P0, A1.1, A1.2, A4.1, A3.1, A1.5, A1.7, A3.2, A4.2, A4.3, A5.2, A5.3, A5.4, then B6, then CP4 and all of Epic C.
 A1.4 runs beside A1.1, A1.2, and A4.1, and joins the critical path at A3.1 only if it takes longer than they do (risk R21).
 A1.6 merged on 2026-11-30 (PR #112, `d13a969`), before A3.2 was done, so it never joined the critical path, and A4.2 keeps it in Depends, already met (CP1).
+A2.4, written at CP-S's second reading on 2026-11-30 after A2.3's merge, joins the critical path at A4.2 in the same way; with Q13 answered by 2026-12-01 it is one round and the sandbox-green target of 2026-12-03 holds, and with its observe round it is two, which can move that target and rc.2's by a day.
 A2.3, completed at CP-S on 2026-11-30, joins the critical path at A4.2: rc.2 must carry the token replies of ADR 0019, which `1.0.0` freezes, and A2.3's target is the sandbox-green date, 2026-12-03 since CP1, a day before rc.2's; from CP1 it is the only step A4.2 still waits for.
 The owner's steps and answers are the likeliest delays; the manager notifies on each the tick it becomes ready, and at most once a day after.
 
 ## 6. Open judgment calls for the owner
 
 Each is on the board as a question with the same identifier.
-Six are asked now, in one batch; five are asked later at the named moment; Q11 (A4.1, 2026-11-28, on the board) and Q12 (below) came up during the work.
+Six are asked now, in one batch; five are asked later at the named moment; Q11 (A4.1, 2026-11-28, on the board), Q12, and Q13 (below) came up during the work.
 
 ### Now (before the first dispatch)
 
@@ -558,6 +565,17 @@ Recorded in the board log's Decisions; each question is closed on the board.
 | Q9 | CP2 | Which Cloudflare account and plan host it? | **A dedicated account on Workers Paid (5 US dollars a month) with a billing alert and the `CREATION_ENABLED` and `SERVING_ENABLED` switches**; a dedicated account on the Free plan (account-wide daily caps of 100,000 requests and 100,000 rows written fail hard until 00:00 Coordinated Universal Time (UTC)); NEMAR's existing account (shares its caps or its bill with the production `nemar-api` Worker) | 2027-01-08 |
 | Q10 | CP2 | Who approves the hosted service's policy text (best effort, fictional data only, deletion at TTL, abuse removal, contact)? | **You, from C4's draft**; NEMAR's institutional review as well, which adds its own lead time | 2027-01-08 |
 | Q12 | 2026-11-29, with A2.1's answers | On which day do you add the two npm trusted publishers (decision D5)? | **On rc.2's tag day, in A4.3: rc.1's run publishes nothing to npm, and a configuration expires unless it publishes within two days**; on rc.1's day as you planned, and A4.3 removes and adds both again if rc.2 is tagged more than two days later; on rc.1's day, with rc.2 tagged within two days of it (A4.2 and the CP1 decision then come first, the same or the next day) | A3.2's day |
+| Q13 | 2026-11-30, at CP-S's second reading (rerun 46399126638) | What does the sandbox's client-credentials reply hold in `orcid` (card A2.4)? Run the three commands below in your own terminal, in zsh or bash: they read the client id and secret from you, send the secret on standard input so that it is never an argument, and print one line that names the kind of value and prints it only if it is an iD; tell the manager that line | **Run it and report the line: about a minute, and A2.4 then needs one round**; leave it to A2.4's observe round, which costs an extra pull request, its review, and a sandbox run | 2026-12-01 (after that, A2.4 starts with its observe round) |
+
+Q13's commands, run in order; the second line is one command:
+
+```bash
+printf 'client id: '; read -r CID; printf 'client secret: '; read -rs CSEC; echo
+printf %s "$CSEC" | curl -s https://sandbox.orcid.org/oauth/token -H 'Accept: application/json' --data-urlencode "client_id=$CID" --data-urlencode 'client_secret@-' -d grant_type=client_credentials -d scope=/read-public | CID="$CID" jq -r 'if (has("access_token") | not) then "error: " + (.error // "no token") elif .orcid == null then "null" elif (.orcid | type) != "string" then "a " + (.orcid | type) elif .orcid == env.CID then "the client id" elif (.orcid | test("^[0-9]{4}-[0-9]{4}-[0-9]{4}-[0-9]{3}[0-9X]$")) then "iD: " + .orcid else "another string (not printed)" end'
+unset CID CSEC
+```
+
+It prints one of `null`, `the client id`, `iD: ` and the iD, `another string (not printed)`, `a TYPE`, or `error: ` and the error code; the access token is never printed.
 
 ## Appendix A. Pack review dispositions
 
