@@ -236,7 +236,11 @@ export class OrcidMockTenant {
   }
 
   async fetch(request: Request): Promise<Response> {
-    // The Worker checked the bindings before it forwarded the request; they are the object's too.
+    // An object's bindings are fixed for its life, so these are the settings its app was built
+    // with. A new secret or variable is a new version of the Worker, which a running object adopts
+    // only when it restarts: at once with the `immediate` code update strategy, and otherwise when
+    // it hibernates, or after 300 seconds by default (Cloudflare, "Durable Objects code updates").
+    // Until then the Worker in front may run the new version while the object keeps the old one.
     const checked = readSettings(this.#env);
     if (!checked.ok) return checked.response;
     this.#handler ??= this.#build(checked.settings);
