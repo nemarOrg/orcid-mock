@@ -165,6 +165,8 @@ and the five Bun pins are already split on `main` (`packageManager` 1.4.3 in bot
 So: A1.1 fixes the seven security alerts (hono, zod, certifi) with regression tests for the admin guard; A1.2 moves the five Bun pins together to one version and the GitHub Actions pins; A1.3 takes the remaining tool bumps off the release path (it must merge before the seam review A5.2, not before rc.1).
 Each Dependabot PR is closed by Dependabot itself once `main` passes its version, or by the manager with a comment naming the superseding PR (runbook section 8, "After A1.3 merges").
 Dependabot PRs that open during the loop wait for the weekly checkpoint, where the lead may batch them into a card; a new alert graded high or critical is an event the same tick.
+At the first weekly checkpoint (CP-W, 2026-11-30) the week's three proposals (#66 `oven/bun` 1.4.5, #67 ty 0.0.107, #68 Ruff 0.17.6) were already closed as superseded by A1.2 and A1.3, and the lead batched the Node pins with the two proposals that A1.2's versions left open (#50 `docker/login-action` v4.8.0, #56 `astral-sh/setup-uv` v10.4.0) into A1.6.
+A4.2 depends on A1.6, because the login step runs only on a tag: rc.2's Release run is then the first to execute v4.8.0, so a release candidate, not `1.0.0`, absorbs a surprise there.
 
 **D4. npm publishing moves to trusted publishing through the npm command line, in the `npm` job only (ADR 0010, written in A4.1, before rc.1).**
 npm targets about January 2027 to stop direct publishing with tokens that bypass two-factor authentication (2FA), leaving trusted publishing (OpenID Connect (OIDC)) and staged publishing with a human approval (GitHub changelogs of 2026-07-08 and 2026-09-18, read 2026-11-28).
@@ -321,6 +323,11 @@ Goal: `main` names both npm packages under `@nemar-org` everywhere except in the
 Gate: `git grep -c -e '@nemarorg' -e 'nemarorg-orcid-mock' HEAD -- . ':!.context/plans/production/' ':!.context/decisions/0017-npm-scope.md'` prints only the three lines of ADRs 0005, 0008, and 0010; every other changed file equals its base under the substitution; `SERVER_GATES`; `NODE_GATES`; `WORKFLOW_GATES`; a dry run of `release.yml` on the PR branch exits 0 and uploads `nemar-org-orcid-mock-1.0.0-rc.1.tgz` and `nemar-org-orcid-mock-testing-1.0.0-rc.1.tgz`.
 Owns: the 15 files the substitution touches (the two manifests and lockfiles, `clients/node/README.md`, `clients/node/src/playwright.ts`, the two package tests, `tests/npm-tags.test.ts`, `scripts/npm-tags.ts`, `.github/workflows/release.yml`, `README.md`, `RELEASING.md` with three reworded sentences of owner checklist item 4, `.context/plan.md`, and `.memory/playwright-runner-and-ts-packages.md`), ADR 0017 (new), the ADR index, and the status lines of ADRs 0005, 0008, and 0010 (ADR 0010's taken over from A5.1).
 
+**A1.6 Node pins and two Actions pins** · host `claude` · tier worker-light · depends A4.1 · [card](cards/A1.6.md)
+Goal: the Node 24 and Node 22 pins of `ci.yml` and the Node 24 pin of `release.yml`'s `npm` job are the newest releases past the seven-day cooldown (24.22.3 and 22.23.5 on 2026-11-30), and `docker/login-action` v4.8.0 and `astral-sh/setup-uv` v10.4.0 replace Dependabot's #50 and #56, in one PR that may be built during a release freeze but merges outside one, before A4.2's release cut (decision D3).
+Gate: the card's two pin counts; `WORKFLOW_GATES`; a dry run of `release.yml` on the PR branch exits 0 and prints `npm 11.21.3 on Node v24.22.3`; after the merge, the manager closes #50 and #56 as superseded.
+Owns: in `.github/workflows/ci.yml` and `release.yml`, the three `node-version:` values, the five `astral-sh/setup-uv` `uses:` lines, and the two `docker/login-action` `uses:` lines.
+
 **A2.1 Owner: npm scope, OIDC check, Python Package Index (PyPI) pending publisher, public packages** · host `owner` · depends none · [card](cards/A2.1.md)
 Goal: everything rc.1 needs from the owner's accounts exists (the `@nemar-org` scope of the npm account `nemar-org`, which publishes nemar-cli, decision D17), the owner reports whether npm allows a trusted publisher before a package exists, and no npm token is stored anywhere.
 Answered on 2026-11-29: the scope is `@nemar-org`; npm allows no trusted publisher before a package exists (path H); the PyPI pending publisher is saved; left are the organization's package setting and a look at whether a granular token can be limited to the scope.
@@ -348,7 +355,7 @@ Owns: `package.json`, `clients/node/package.json`, `clients/python/pyproject.tom
 Goal: rc.1 is public on every channel, its npm packages `@nemar-org/orcid-mock` and `@nemar-org/orcid-mock-testing` created by the owner's minimal hand publish from a dry run of `main`'s head after A1.5 (decision D5, path H, which A2.1's answer of 2026-11-29 chose; decision D17).
 Gate (the manager runs these after the owner reports): the registry checks of runbook section 8 for `1.0.0-rc.1` (npm `next` on both packages, PyPI `1.0.0rc1`, an anonymous image manifest), `gh release view v1.0.0-rc.1 --repo nemarOrg/orcid-mock --json isPrerelease --jq .isPrerelease` prints `true`, and the services smoke run on `ghcr.io/nemarorg/orcid-mock:1.0.0-rc.1` exits 0 under `gh run watch --exit-status`.
 
-**A4.2 Release cut `1.0.0-rc.2`** · host `claude` · tier worker-light · depends A3.2 · [card](cards/A4.2.md)
+**A4.2 Release cut `1.0.0-rc.2`** · host `claude` · tier worker-light · depends A3.2, A1.6 · [card](cards/A4.2.md)
 Goal and gate as A3.1, for `1.0.0-rc.2`; it waits for the CP1 decision row (runbook section 6).
 
 **A4.3 Owner: trusted publishers, tag `v1.0.0-rc.2`, lock publishing** · host `owner` · depends A4.2 · [card](cards/A4.3.md)
@@ -468,7 +475,7 @@ Targets, not deadlines; the risks in [`risks.md`](risks.md) carry the dates on w
 | Trusted-publishing job on `main` | A4.1 | 2026-12-04 |
 | `v1.0.0-rc.1` public | A2.1, A3.1, A1.5, A3.2 | 2026-12-07 |
 | Sandbox green | A2.2 (and A2.3 if needed) | 2026-12-10 |
-| `v1.0.0-rc.2` on trusted publishing | A4.2, A4.3 | 2026-12-11 |
+| `v1.0.0-rc.2` on trusted publishing | A1.6, A4.2, A4.3 | 2026-12-11 |
 | `v1.0.0` public | A1.3, A5.1 to A5.4 | 2026-12-18 |
 | Epic B verified on a real account | B1 to B5 | 2026-12-18 |
 | Epic B on `main`, CP4 | B6 | 2026-12-21 |
@@ -477,6 +484,7 @@ Targets, not deadlines; the risks in [`risks.md`](risks.md) carry the dates on w
 
 The critical path is Q0, P0, A1.1, A1.2, A4.1, A3.1, A1.5, A3.2, A4.2, A4.3, A5.2, A5.3, A5.4, then B6, then CP4 and all of Epic C.
 A1.4 runs beside A1.1, A1.2, and A4.1, and joins the critical path at A3.1 only if it takes longer than they do (risk R21).
+A1.6 runs during rc.1's release freeze and joins the critical path at A4.2 only if it is not merged when A3.2 is done; the lead then decides at CP1 whether A4.2 waits for it or the dependency moves to A5.3.
 The owner's steps and answers are the likeliest delays; the manager notifies on each the tick it becomes ready, and at most once a day after.
 
 ## 6. Open judgment calls for the owner
