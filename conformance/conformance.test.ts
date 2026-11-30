@@ -12,7 +12,8 @@
 //   T  Token endpoint (needs a registered client; skipped when CONFORMANCE_ANONYMOUS_ONLY=1)
 //      T1  client credentials with /read-public: 200, JSON, the keys access_token, scope, orcid,
 //          token_type, expires_in in that order, as the sandbox answered on 2026-11-30
-//          (ADR 0019); scope "/read-public", orcid null, token_type "bearer", no name and no
+//          (ADR 0019); scope "/read-public", orcid the empty string, as the sandbox answered
+//          in run 46457195670 on 2026-11-30 (ADR 0020), token_type "bearer", no name and no
 //          refresh token, and expires_in an integer above ten years. It first prints a line,
 //          `T1 orcid: ` and a description of the reply's orcid that never holds a credential
 //          (describeOrcid), and then reports every problem it found at once.
@@ -184,8 +185,9 @@ describe.skipIf(target.anonymousOnly)(`T: token endpoint${NEEDS_CLIENT}`, () => 
   test("T1 client credentials with /read-public", async () => {
     const reply = await client.clientCredentials();
     // What the reply's orcid is, described without printing a credential: the observation that
-    // ADR 0020 settles the mock's value from.
-    console.log(`T1 orcid: ${describeOrcid(reply.json, target.clientId)}`);
+    // ADR 0020 settled the mock's value from.
+    const orcid = describeOrcid(reply.json, target.clientId);
+    console.log(`T1 orcid: ${orcid}`);
     // Every problem goes into one list, so one run reports them all.
     const problems: string[] = [];
     if (reply.status !== 200) problems.push(`status: expected 200, got ${reply.status}`);
@@ -194,6 +196,11 @@ describe.skipIf(target.anonymousOnly)(`T: token endpoint${NEEDS_CLIENT}`, () => 
     }
     // The keys, their order, and their types; a `name` key would break the order.
     problems.push(...check(reply.json, clientCredentialsGrant));
+    // The shape says only "string", so a mismatch never prints the value; the description says
+    // what came instead (ADR 0020).
+    if ((reply.json as { orcid?: unknown } | null)?.orcid !== "") {
+      problems.push(`$.orcid: expected the empty string, got ${orcid}`);
+    }
     const expiresIn = (reply.json as { expires_in?: unknown } | null)?.expires_in;
     if (!Number.isInteger(expiresIn)) problems.push("$.expires_in: not an integer");
     if (!(typeof expiresIn === "number" && expiresIn > TEN_YEARS_SECONDS)) {

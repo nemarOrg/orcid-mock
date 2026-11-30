@@ -347,11 +347,14 @@ export const invalidToken: Shape = keys({
  * (https://github.com/nemarOrg/orcid-mock/actions/runs/46390274230); the values are those of
  * ORCID's tutorial, "Read data on a record" (ADR 0019):
  * https://info.orcid.org/documentation/api-tutorials/api-tutorial-read-data-on-a-record/
+ * except `orcid`, which the tutorial shows as null and the sandbox wrote as the empty string in
+ * run 46457195670 on 2026-11-30 (ADR 0020). It is checked here as a string, never with `is`,
+ * whose mismatch would print the value; T1 checks that it is empty.
  */
 export const clientCredentialsGrant: Shape = keys({
   access_token: "string",
   scope: { is: "/read-public" },
-  orcid: "null",
+  orcid: "string",
   token_type: { is: "bearer" },
   expires_in: "number",
 });

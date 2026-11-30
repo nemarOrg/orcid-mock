@@ -187,18 +187,26 @@ describe("check", () => {
 });
 
 describe("clientCredentialsGrant", () => {
-  // What sandbox.orcid.org answered in conformance run 46390274230 on 2026-11-30, with a
-  // placeholder in place of the token.
+  // What sandbox.orcid.org answered in conformance runs 46390274230 and 46457195670 on
+  // 2026-11-30, with a placeholder in place of the token.
   const sandbox = {
     access_token: "a-token-placeholder",
     scope: "/read-public",
-    orcid: null,
+    orcid: "",
     token_type: "bearer",
     expires_in: 631138518,
   };
 
   test("passes the sandbox's answer", () => {
     expect(check(sandbox, clientCredentialsGrant)).toEqual([]);
+  });
+
+  test("refuses an orcid that is not a string, naming only its kind", () => {
+    expect(check({ ...sandbox, orcid: null }, clientCredentialsGrant)).toEqual([
+      "$.orcid: expected string, got null",
+    ]);
+    // A string is a string here; T1 holds it to the empty string through describeOrcid.
+    expect(check({ ...sandbox, orcid: "an-opaque-value" }, clientCredentialsGrant)).toEqual([]);
   });
 
   test("refuses a refresh token, a name, another order, and a wrong value, naming each", () => {
@@ -219,10 +227,10 @@ describe("clientCredentialsGrant", () => {
       '$.token_type: expected "bearer", got "Bearer"',
     ]);
     // A token is checked by its kind, so a mismatch names a kind and never the token.
-    const problems = check({ ...sandbox, access_token: 7, orcid: "0000" }, clientCredentialsGrant);
+    const problems = check({ ...sandbox, access_token: 7, orcid: 0 }, clientCredentialsGrant);
     expect(problems).toEqual([
       "$.access_token: expected string, got number",
-      "$.orcid: expected null, got string",
+      "$.orcid: expected string, got number",
     ]);
   });
 });
