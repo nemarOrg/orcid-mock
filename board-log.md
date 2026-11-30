@@ -38,6 +38,7 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-29T22:01-08:00 | lead cpw: R10 reads good; rc.1 target 2026-12-07, no plan-5 date moves; if untagged on 12-07, that CP-W moves rc.2, 1.0.0, B6 | lead |  |
 | 2026-11-29T22:01-08:00 | lead cpw: miniflare5 memory recheck stays with B4; uv, zizmor, BuildKit pins carried to CP2 | lead |  |
 | 2026-11-29T22:10-08:00 | lead cpw-review: PR #111 review r1 (0 Critical, 2 Important, 6 Suggestion) all fixed, none rejected; merge scripts run through uv and split paths on NUL; replay of sync e7db472 tree-identical (5ea141f..11fcaa2) | lead |  |
+| 2026-11-29T22:12-08:00 | lead cpw-nit: PR #111 r2 suggestion fixed (no nested parentheses around PR numbers in B3.1 and R7) (commit 3fdd54d) | lead |  |
 
 ## Log
 
@@ -133,3 +134,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-29T22:06-08:00 | PR #111 review r1: 0 Critical, 2 Important, 6 Suggestions (rev-cpw-111.md); routed to lead |
 | 2026-11-29T22:10-08:00 | PR #111: lead fixes merged (874edda, pushed); r2 reviewer dispatched |
 | 2026-11-29T22:11-08:00 | A1.6: PR #112 opened, head d4ca8eb, 16/16 checks, dry run 46363905244 success; manager re-ran acceptance greps (match) and tag hashes via ls-remote and gh api (match; worker's 404 was local) |
+| 2026-11-29T22:12-08:00 | PR #111: review converged (r1 8 fixed, r2 clean + 1 Sugg fixed, manager-verified 3fdd54d); waits for freeze end to merge |
