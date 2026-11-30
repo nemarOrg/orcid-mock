@@ -125,12 +125,12 @@ Goal: a stranger can use orcid-mock on each of the four paths, from published ar
 
 | Path | Done when (each command is the literal check) |
 |---|---|
-| 1. Local process | `bun x @nemarorg/orcid-mock@1 --version` prints a `1.x.y` version, and `uv add orcid-mock-testing` resolves in a scratch project |
+| 1. Local process | `bun x @nemar-org/orcid-mock@1 --version` prints a `1.x.y` version, and `uv add orcid-mock-testing` resolves in a scratch project |
 | 2. CI service container | an anonymous manifest request for `ghcr.io/nemarorg/orcid-mock:1` succeeds (runbook section 8, "Registry checks"), and the services smoke run on that image concludes `success` |
 | 3. Self-hosted Worker | from the `v1.1.0` tag, `bun x wrangler@4 deploy` on a scratch Cloudflare account serves a discovery `issuer` equal to its `PUBLIC_BASE_URL`, refuses `POST /__admin/reset` without the admin token (401), keeps an admin-created user across a redeploy, and passes `bun run conformance` |
 | 4. Hosted by the Neuroelectromagnetic Data Archive and Tools Resource (NEMAR) | a fresh tenant is created through the creation route the owner chooses (question Q7), gets an expiring base URL, and the scheduled conformance probe against a fresh tenant is green in production |
 
-Also done: npm publishes through trusted publishing with provenance and no stored token (`curl -s https://registry.npmjs.org/@nemarorg%2forcid-mock/1.0.0 | jq -e '.dist.attestations'` succeeds), a sandbox conformance run has passed with all twelve reads checked before `1.0.0` was tagged, and the README names the public surface that `1.0.0` freezes (question Q5).
+Also done: npm publishes through trusted publishing with provenance and no stored token (`curl -s https://registry.npmjs.org/@nemar-org%2forcid-mock/1.0.0 | jq -e '.dist.attestations'` succeeds), a sandbox conformance run has passed with all twelve reads checked before `1.0.0` was tagged, and the README names the public surface that `1.0.0` freezes (question Q5).
 NEMAR adopts the mock in nemar-cli's backend tests (A6, issue #17).
 
 ## 2. Scope
@@ -183,6 +183,8 @@ So the owner checks in A2.1, without saving anything, whether npm offers a trust
 - **Minimal hand creation first** (npm does not allow it): the owner publishes rc.1's two tarballs, built by a dry run of the release-cut commit, by hand with interactive 2FA (`bun publish`, or the npm command line); the tag's Release run skips npm because the versions exist; the trusted publishers are added on the day rc.2 is tagged, and rc.2's run is their first publish.
 Either way A4.1 lands before rc.1, so the workflow holds no token and the dry run uploads both tarballs.
 A short-lived bypass token, used by hand and deleted the same day, is the last resort only if both fail (risk R3); npm's changelog does not settle whether such a token may create a new package.
+The owner answered A2.1 on 2026-11-29: npm offers no trusted publisher for a package that does not exist yet, so A3.2 is the minimal hand creation, any token it uses is limited to the `@nemar-org` scope because the same account publishes nemar-cli (decision D17), and rc.2's run is the trusted publishers' first publish (A4.3).
+The owner also planned to add the trusted publishers on rc.1's day; npm expires a configuration that has not published within two days (read 2026-11-29), so A4.3 removes and adds them again if they are older than that, and question Q12 asks which day the owner prefers.
 
 **D6. The sandbox gate is real before `1.0.0`.**
 The weekly sandbox job has never run (it skips with a warning: no client is registered).
@@ -320,8 +322,9 @@ Gate: `git grep -c -e '@nemarorg' -e 'nemarorg-orcid-mock' HEAD -- . ':!.context
 Owns: the 15 files the substitution touches (the two manifests and lockfiles, `clients/node/README.md`, `clients/node/src/playwright.ts`, the two package tests, `tests/npm-tags.test.ts`, `scripts/npm-tags.ts`, `.github/workflows/release.yml`, `README.md`, `RELEASING.md` with three reworded sentences of owner checklist item 4, `.context/plan.md`, and `.memory/playwright-runner-and-ts-packages.md`), ADR 0017 (new), the ADR index, and the status lines of ADRs 0005, 0008, and 0010 (ADR 0010's taken over from A5.1).
 
 **A2.1 Owner: npm scope, OIDC check, Python Package Index (PyPI) pending publisher, public packages** · host `owner` · depends none · [card](cards/A2.1.md)
-Goal: everything rc.1 needs from the owner's accounts exists (the npm account behind nemar-cli owns the `@nemarorg` scope), the owner reports whether npm allows a trusted publisher before a package exists, and no npm token is stored anywhere.
-Gate: `gh api repos/nemarOrg/orcid-mock/environments/release/secrets --jq .total_count` prints `0`; the owner's report confirms the `@nemarorg` organization, the PyPI pending publisher's four values, and the organization setting that allows public packages.
+Goal: everything rc.1 needs from the owner's accounts exists (the `@nemar-org` scope of the npm account `nemar-org`, which publishes nemar-cli, decision D17), the owner reports whether npm allows a trusted publisher before a package exists, and no npm token is stored anywhere.
+Answered on 2026-11-29: the scope is `@nemar-org`; npm allows no trusted publisher before a package exists (path H); the PyPI pending publisher is saved; left are the organization's package setting and a look at whether a granular token can be limited to the scope.
+Gate: `gh api repos/nemarOrg/orcid-mock/environments/release/secrets --jq .total_count` prints `0`; `curl -s https://registry.npmjs.org/-/user/nemar-org/package` lists `nemar-cli`; the owner's report confirms the PyPI pending publisher's four values and the organization setting that allows public packages, and says whether a granular token can be limited to `@nemar-org`.
 
 **A2.2 Owner: sandbox client and a green sandbox run** · host `owner` · depends none · [card](cards/A2.2.md)
 Goal: the weekly sandbox conformance job runs for real and passes, with all twelve reads checked.
@@ -341,16 +344,16 @@ Goal: a PR that sets all three versions to `1.0.0-rc.1` and passes a release dry
 Gate: the three-version check in the card; `SERVER_GATES`; a dry run of `release.yml` on the PR branch exits 0 under `gh run watch --exit-status`.
 Owns: `package.json`, `clients/node/package.json`, `clients/python/pyproject.toml` (the `version` lines), `clients/python/uv.lock`.
 
-**A3.2 Owner: merge, trusted publishers or a minimal hand creation, tag `v1.0.0-rc.1`, make the image public** · host `owner` · depends A3.1, A2.1, A1.5 · [card](cards/A3.2.md)
-Goal: rc.1 is public on every channel, its npm packages published through OIDC if npm allowed it in A2.1, or created by the owner's minimal hand publish otherwise (decision D5).
+**A3.2 Owner: minimal hand creation, tag `v1.0.0-rc.1`, make the image public** · host `owner` · depends A3.1, A2.1, A1.5 · [card](cards/A3.2.md)
+Goal: rc.1 is public on every channel, its npm packages `@nemar-org/orcid-mock` and `@nemar-org/orcid-mock-testing` created by the owner's minimal hand publish from a dry run of `main`'s head after A1.5 (decision D5, path H, which A2.1's answer of 2026-11-29 chose; decision D17).
 Gate (the manager runs these after the owner reports): the registry checks of runbook section 8 for `1.0.0-rc.1` (npm `next` on both packages, PyPI `1.0.0rc1`, an anonymous image manifest), `gh release view v1.0.0-rc.1 --repo nemarOrg/orcid-mock --json isPrerelease --jq .isPrerelease` prints `true`, and the services smoke run on `ghcr.io/nemarorg/orcid-mock:1.0.0-rc.1` exits 0 under `gh run watch --exit-status`.
 
 **A4.2 Release cut `1.0.0-rc.2`** · host `claude` · tier worker-light · depends A3.2 · [card](cards/A4.2.md)
 Goal and gate as A3.1, for `1.0.0-rc.2`; it waits for the CP1 decision row (runbook section 6).
 
 **A4.3 Owner: trusted publishers, tag `v1.0.0-rc.2`, lock publishing** · host `owner` · depends A4.2 · [card](cards/A4.3.md)
-Goal: rc.2 is on npm with provenance through trusted publishing (added today unless rc.1 already used them), both packages refuse tokens, and no npm token exists anywhere.
-Gate: `curl -s https://registry.npmjs.org/@nemarorg%2forcid-mock/1.0.0-rc.2 | jq -e '.dist.attestations'` and the same for `@nemarorg%2forcid-mock-testing` succeed; `gh api repos/nemarOrg/orcid-mock/environments/release/secrets --jq .total_count` prints `0`.
+Goal: rc.2 is on npm with provenance through trusted publishing (added today, or removed and added again if the owner added them on rc.1's day and they expired), both packages refuse tokens, and no npm token exists anywhere.
+Gate: `curl -s https://registry.npmjs.org/@nemar-org%2forcid-mock/1.0.0-rc.2 | jq -e '.dist.attestations'` and the same for `@nemar-org%2forcid-mock-testing` succeed; `gh api repos/nemarOrg/orcid-mock/environments/release/secrets --jq .total_count` prints `0`.
 
 **A5.1 README: which way to run it, versioning; supported versions** · host `claude` · tier worker · depends A3.2 · [card](cards/A5.1.md)
 Goal: the README opens with a table of the four paths, has a "Versioning" section naming the public surface, every install command works against rc.1, and `SECURITY.md` says which versions get fixes.
@@ -369,7 +372,7 @@ Goal: `1.0.0` is public, the floating tags point at it, `next` no longer points 
 Gate: the registry checks for `1.0.0` (npm `latest` and `next`, PyPI, anonymous manifests for `1.0.0`, `1`, and `latest`), `git ls-remote https://github.com/nemarOrg/orcid-mock refs/tags/v1 'refs/tags/v1.0.0^{}'` shows one commit, `gh attestation verify oci://ghcr.io/nemarorg/orcid-mock:1.0.0 --repo nemarOrg/orcid-mock` succeeds, and the services smoke run on `:1` exits 0.
 
 **A6 Adopt orcid-mock in nemar-cli (#17)** · host `claude` · tier worker · depends A5.4 · **outline** · [card](cards/A6.md)
-Goal: no nemar-cli backend test starts its own ORCID stand-in; they use `@nemarorg/orcid-mock` pinned to `1.0.0`.
+Goal: no nemar-cli backend test starts its own ORCID stand-in; they use `@nemar-org/orcid-mock` pinned to `1.0.0`.
 Completed by the lead at CP2, after reading nemar-cli's `AGENTS.md`, its testing policy, and `backend/test`.
 Its PR is in nemarOrg/nemar-cli, which deploys from `main`, so the owner merges it.
 
@@ -479,7 +482,7 @@ The owner's steps and answers are the likeliest delays; the manager notifies on 
 ## 6. Open judgment calls for the owner
 
 Each is on the board as a question with the same identifier.
-Six are asked now, in one batch; five are asked later at the named moment.
+Six are asked now, in one batch; five are asked later at the named moment; Q11 (A4.1, 2026-11-28, on the board) and Q12 (below) came up during the work.
 
 ### Now (before the first dispatch)
 
@@ -499,7 +502,7 @@ Recorded in the board log's Decisions; each question is closed on the board.
 | ID | Answer | Effect on the plan |
 |---|---|---|
 | Q0 | Approve as written | The plan, its budgets, parity, and merge authority stand; the owner merges PR #69 as step P0 |
-| Q1 | "We have it on ../nemar-cli, the same org will make this" | The npm account behind nemar-cli (which publishes `nemar-cli` through trusted publishing) owns the packages; A2.1 confirms the `@nemarorg` scope, and renaming the scope stays a stop condition there, not a question |
+| Q1 | "We have it on ../nemar-cli, the same org will make this" | The npm account behind nemar-cli (which publishes `nemar-cli` through trusted publishing) owns the packages; A2.1 confirms the `@nemarorg` scope, and renaming the scope stays a stop condition there, not a question. Corrected on 2026-11-29: the owner named that account's own scope, `@nemar-org`, so A1.5 renames the packages (decision D17) |
 | Q2 | "I make oidc for it" | Decision D5: OIDC from rc.1 if npm allows a trusted publisher before a package exists (checked in A2.1), else a minimal hand creation first; a hand-used bypass token is the last resort |
 | Q3 | Yes | A4.1 writes ADR 0010 with nemar-cli's `npm-publish.yml` as precedent |
 | Q4 | Cloudflare; Epic B starts now; nothing from it on `main` before `v1.0.0`; "we can also use NEMAR infra if that would cost a lot of CPU time" | Decision D7's revisit trigger at CP2, recorded in ADR 0011; B5 measures CPU time per request |
@@ -514,6 +517,7 @@ Recorded in the board log's Decisions; each question is closed on the board.
 | Q8 | CP2 | Which hostname serves the hosted mode (decision D12)? | **A dedicated registrable domain, outside `nemar.org`**; the Worker's `workers.dev` address only | 2027-01-08 |
 | Q9 | CP2 | Which Cloudflare account and plan host it? | **A dedicated account on Workers Paid (5 US dollars a month) with a billing alert and the `CREATION_ENABLED` and `SERVING_ENABLED` switches**; a dedicated account on the Free plan (account-wide daily caps of 100,000 requests and 100,000 rows written fail hard until 00:00 UTC); NEMAR's existing account (shares its caps or its bill with the production `nemar-api` Worker) | 2027-01-08 |
 | Q10 | CP2 | Who approves the hosted service's policy text (best effort, fictional data only, deletion at TTL, abuse removal, contact)? | **You, from C4's draft**; NEMAR's institutional review as well, which adds its own lead time | 2027-01-08 |
+| Q12 | 2026-11-29, with A2.1's answers | On which day do you add the two npm trusted publishers (decision D5)? | **On rc.2's tag day, in A4.3: rc.1's run publishes nothing to npm, and a configuration expires unless it publishes within two days**; on rc.1's day as you planned, and A4.3 removes and adds both again if rc.2 is tagged more than two days later; on rc.1's day, with rc.2 tagged within two days of it (A4.2 and the CP1 decision then come first, the same or the next day) | A3.2's day |
 
 ## Appendix A. Pack review dispositions
 
