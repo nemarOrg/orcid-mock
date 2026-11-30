@@ -30,6 +30,13 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-29T17:15-08:00 | lead scope: new step A1.5 renames npm scope to @nemar-org with ADR 0017 amending 0005/0008/0010 status lines; A3.2 Depends A1.5 and is path H only; Epic B takes rename at next sync via merge-scope-rename.sh; new risk R23 (trusted publisher 2-day expiry) (commit b72151a, merge 44179e1) | lead |  |
 | 2026-11-29T17:16-08:00 | Q12: npm trusted publishers are added on rc.2's tag day, in A4.3 (matches the lead's recommendation; no card change) | owner |  |
 | 2026-11-29T17:21-08:00 | A2.1 steps 4-5: GitHub org public packages already on; npm offers a granular token limited to the @nemar-org scope (nemar-org is an individual account), so A3.2's hand publish uses that scoped token | owner |  |
+| 2026-11-29T22:01-08:00 | lead cpw: new step A1.6 (Node 24.22.3/22.23.5, login-action v4.8.0, setup-uv v10.4.0); dispatchable during freeze, merges outside one; manager closes #50 and #56 after merge | lead |  |
+| 2026-11-29T22:01-08:00 | lead cpw: A4.2 depends on A3.2 and A1.6; if A1.6 is not merged when A3.2 is done, the lead decides at CP1 | lead |  |
+| 2026-11-29T22:01-08:00 | lead cpw: Dependabot #66/#67/#68 closed as superseded; none goes into A1.6 | lead |  |
+| 2026-11-29T22:01-08:00 | lead cpw: owner's merge rule of 2026-11-28 folded into plan 0.4, D1, D15, runbook 6/7/9 and cards; manager never merges A6 or Dependabot PRs | lead |  |
+| 2026-11-29T22:01-08:00 | lead cpw: R7 closed (hono 4.13.19, no advisory, guard tests green); CP-W also reads open alerts of any severity | lead |  |
+| 2026-11-29T22:01-08:00 | lead cpw: R10 reads good; rc.1 target 2026-12-07, no plan-5 date moves; if untagged on 12-07, that CP-W moves rc.2, 1.0.0, B6 | lead |  |
+| 2026-11-29T22:01-08:00 | lead cpw: miniflare5 memory recheck stays with B4; uv, zizmor, BuildKit pins carried to CP2 | lead |  |
 
 ## Log
 
@@ -119,3 +126,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-29T20:46-08:00 | tick: still waiting on owner A3.2 (no tag, npm not found) and A2.2 (sandbox signup); CP-W after 05:23 UTC |
 | 2026-11-29T21:45-08:00 | CP-W: Monday sandbox run 46359808903 success but sandbox job skipped (secrets missing, A2.2 open); lead called for CP-W |
 | 2026-11-29T21:45-08:00 | CP-W in progress: lead running |
+| 2026-11-29T22:01-08:00 | CP-W: lead merged (100f658, 5 commits); A1.6 added (#110); checkpoint PR #111 opened (33 pack files), merges after A3.2 done |
