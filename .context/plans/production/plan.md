@@ -502,6 +502,7 @@ Targets, not deadlines; the risks in [`risks.md`](risks.md) carry the dates on w
 | `v1.2.0` live | C1 to C9 | 2027-02-12 |
 
 Read at CP-W on 2026-11-30: the first three milestones were met on 2026-11-28 and 2026-11-29, ahead of their targets (P0 #69, A1.1 #95, A1.4 #100, A1.2 #99, A4.1 #102), and rc.1 waits only on the owner's A3.2; no target moved (risk R10).
+Later that day A3.2 went back to wait for A1.7, the unscoped rename (decision D18); A1.7 is about half a day, so the rc.1 target of 2026-12-07 still stands.
 
 The critical path is Q0, P0, A1.1, A1.2, A4.1, A3.1, A1.5, A1.7, A3.2, A4.2, A4.3, A5.2, A5.3, A5.4, then B6, then CP4 and all of Epic C.
 A1.4 runs beside A1.1, A1.2, and A4.1, and joins the critical path at A3.1 only if it takes longer than they do (risk R21).
