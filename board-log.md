@@ -219,3 +219,5 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-30T07:36-08:00 | B4 r1 panel + lead call running; Q13 owner retrying the command |
 | 2026-11-30T07:38-08:00 | lead-b4-1/2 merged to docs/production-plan 2681a10 (B4 card wording, CP4 carried item for C2) |
 | 2026-11-30T07:39-08:00 | B4 r1 fixes running; Q13 owner rerunning the command |
+| 2026-11-30T07:46-08:00 | lead-a24-2 card edit merged 586210e; A2.4 observe round dispatched (issue #119, worktree a2-4-cc-orcid from ef90158, ORCID_VALUE=unknown) |
+| 2026-11-30T07:46-08:00 | B4 r1 fixes and A2.4 observe round running |
