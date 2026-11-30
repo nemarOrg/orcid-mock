@@ -834,8 +834,8 @@ A fidelity correction, which makes the mock answer more like ORCID does, is also
 Anything that breaks the named surface is a major version.
 [`SECURITY.md`](SECURITY.md) says which versions get security fixes, and [`RELEASING.md`](RELEASING.md) how a release is cut.
 
-A prerelease such as `1.0.0-rc.1` gets only its exact tags, so until `1.0.0` is out, the floating forms above (`ghcr.io/nemarorg/orcid-mock:1`, `nemarOrg/orcid-mock@v1`, and `releases/latest/download`) do not resolve:
-use the exact version instead (`:1.0.0-rc.1`, `@v1.0.0-rc.1` with `version: 1.0.0-rc.1`, and `releases/download/v1.0.0-rc.1`).
+A prerelease gets only its exact tags, so until `1.0.0` is out, the floating forms above (`ghcr.io/nemarorg/orcid-mock:1`, `nemarOrg/orcid-mock@v1`, and `releases/latest/download`) do not resolve:
+use the exact prerelease version instead, the latest on the [Releases](https://github.com/nemarOrg/orcid-mock/releases) page (for `1.0.0-rc.1`, that is `:1.0.0-rc.1`, `@v1.0.0-rc.1` with `version: 1.0.0-rc.1`, and `releases/download/v1.0.0-rc.1`).
 
 ## Contributing
 
