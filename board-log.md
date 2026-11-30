@@ -47,6 +47,7 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-29T22:50-08:00 | lead unscoped: merge-scope-rename.sh applies both renames; merge-adr-index.sh accepts a superseded marker; sync grep covers both old names (e093376, 3806a2e, 8b3d406) | lead |  |
 | 2026-11-29T22:50-08:00 | lead unscoped: R2 reopened until A1.7 merges, R3 read good, R23 names updated, new R24 (staged hold or refused name); no date moves (b0ee91b, 2cd2f96) | lead |  |
 | 2026-11-29T22:50-08:00 | owner: the manager types A3.2's publish commands while the owner approves 2FA in the owner's browser (owner messages 2026-11-30: drive it yourself; create the unscoped one properly and move forward) | owner |  |
+| 2026-11-29T23:26-08:00 | owner: Agents today may go to 40 on 2026-11-30 (A1.7 review, a second round, one lead call) | owner |  |
 
 ## Log
 
@@ -149,3 +150,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-29T22:36-08:00 | A3.2: npm holds both new packages as 'Temporary Holding Version' (0.0.0-stage), 1.0.0-rc.1 submitted for review, awaiting a staged release; tag held until next=1.0.0-rc.1 is live (card step 5) |
 | 2026-11-29T22:52-08:00 | freeze ended (A3.2 todo, waits A1.7); merged #111 (41539eb, regular) and #112 (d13a969, squash); closed #50 #56; epic sync 03cdd1a (1032 pass); lead unscoped plan merged 5209ea3; PR #114 opened; A1.7 (#113) dispatched |
 | 2026-11-29T22:52-08:00 | A1.7 worker and PR #114 reviewer running |
+| 2026-11-29T23:27-08:00 | A1.7: PR #115 (646e3a2) green, dry run 46370184739 ok; review panel (code+tests, docs) dispatched. PR #114 r1: 0 Crit, 2 Imp, 6 Sugg; routed to lead. Agents today 35/40 (owner approved 40) |
