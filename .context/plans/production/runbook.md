@@ -105,11 +105,23 @@ Issue and PR bodies keep each paragraph on one line; use only existing labels (`
 - **Epic sync.** After every merge into `main` while an epic branch exists, and before opening an epic's final PR:
   ```bash
   E=/Users/yahya/Documents/git/nemar/orcid-mock-worktrees/epic-SLUG
-  git -C "$E" fetch origin && git -C "$E" merge --no-ff origin/main -m "chore: merge main into the epic branch"
+  git -C "$E" fetch origin && git -C "$E" merge --ff-only origin/feature/issue-EPIC-epic-SLUG
+  git -C "$E" merge --no-ff origin/main -m "chore: merge main into the epic branch"
   (cd "$E" && bun install --frozen-lockfile && bun run lint && bun run typecheck && bun run test) && git -C "$E" push
   ```
-  On a merge conflict: `git -C "$E" merge --abort`, set the in-flight epic step's Next to `epic sync conflict`, and call the lead for a sync card.
-  On red gates after a clean merge: `git -C "$E" reset --hard origin/feature/issue-EPIC-epic-SLUG` (it drops only your unpushed merge), treat it as a red gate on the epic branch, and call the advisor; never push a red merge.
+  The `--ff-only` line takes in the phase PRs merged on GitHub since the last sync; if it fails, the local epic branch holds a commit that `origin` lacks: stop and call the lead.
+  On a merge conflict whose conflicted paths are all under `.context/decisions/` (the ADR index, or an ADR's status line), run `E="$E" zsh /Users/yahya/Documents/git/nemar/orcid-mock-plan/.context/plans/production/scripts/merge-adr-index.sh`.
+  If it prints `ADR-OK`, run `git -C "$E" add -u .context/decisions && git -C "$E" commit --no-edit`, then the gates and push line above, and log the lines it prints.
+  The lead decided that these cases need no sync card: index entries on 2026-11-28 (sync-1), and amendment notes on 2026-11-29 (sync-2), when A4.1 on `main` and B1 on the epic branch both amended ADR 0005.
+  The script checks each side against the merge base and refuses everything except three shapes: main adding whole index entries for ADR numbers the epic branch lacks; main adding ADR numbers to an index entry's "(amended by ...)" ending, where the epic branch changed that entry only by adding to the same ending; and both sides appending "amended by" notes for different ADRs to one ADR's status line, where the rest of that ADR merges without a conflict.
+  It writes each merged ending and status line in ADR order (for example "(amended by ADR 0008, ADR 0010, and ADR 0011)"), and it writes nothing when it prints `STOP`.
+  On a merge conflict in any path outside `.context/decisions/`, first run `E="$E" zsh /Users/yahya/Documents/git/nemar/orcid-mock-plan/.context/plans/production/scripts/merge-scope-rename.sh`.
+  It resolves only paths that `main` changed by A1.5's npm scope rename and nothing else (each becomes the epic branch's version with the same rename), stages them, and refuses the merge if any other tracked path outside `.context/decisions/` and the pack still names `@nemarorg`.
+  If it prints `SCOPE-OK` and names paths still conflicted, run `merge-adr-index.sh` as above; if it prints `SCOPE-OK` and none, commit with `git -C "$E" commit --no-edit`; then the gates and push line above, and log the lines it prints.
+  The lead decided on 2026-11-29 (scope) that this needs no sync card: a trial of A1.5's change merged into the epic branch at `f44b82b` on a scratch clone conflicted only in `clients/node/README.md` (three rows of the import table, two of which B2.2 changed) and in the ADR index and the status lines of ADRs 0005 and 0008, and the two scripts resolved all of it.
+  The epic sync that first takes in A1.5, and every later one until B6, clean or resolved, also runs `git -C "$E" grep -c -e '@nemarorg' -e 'nemarorg-orcid-mock' HEAD -- . ':!.context/plans/production/' ':!.context/decisions/0017-npm-scope.md'` before pushing, which must print only the three lines of ADRs 0005, 0008, and 0010 (A1.5's acceptance); any other line is a lead call, and the merge is not pushed.
+  On any other conflict, or a `STOP` line: `git -C "$E" merge --abort`, set the in-flight epic step's Next to `epic sync conflict`, and call the lead for a sync card.
+  On red gates after the merge, clean or resolved by the script: `git -C "$E" reset --hard origin/feature/issue-EPIC-epic-SLUG` (it drops only your unpushed merge), treat it as a red gate on the epic branch, and call the advisor; never push a red merge.
 - **Epic final PR** (B6, C7), after the epic sync and before dispatching the seam reviewer:
   ```bash
   gh pr create --repo nemarOrg/orcid-mock --base main --head feature/issue-EPIC-epic-SLUG \
@@ -183,7 +195,7 @@ Exactly the skill's tick ("The tick", steps 1 to 9), with these project rules:
 
   | Step | Unblocked when |
   |---|---|
-  | A3.1 | Q1 and Q2 are closed (met: Q1 "the account behind nemar-cli", Q2 "OIDC"; A3.2's card covers OIDC from rc.1 and the minimal hand creation) |
+  | A3.1 | Q1 and Q2 are closed (met: Q1 "the account behind nemar-cli", Q2 "OIDC"; A3.2's card is the minimal hand creation, path H, after A2.1's answer of 2026-11-29) |
   | A4.1 | Q3 is closed "yes" (met) |
   | A4.2 | the board log has the lead's decision row for CP1 |
   | A5.1 | Q5 is closed with the recommended option (met: "minor for fixes") |
@@ -192,7 +204,7 @@ Exactly the skill's tick ("The tick", steps 1 to 9), with these project rules:
   Q6 (sandbox fallback) is asked on 2026-12-08 only if the sandbox client is still not registered (A2.2's first Acceptance command does not print both secret names; a registered client whose run fails is CP-S, not Q6); an answer other than the recommended goes to the lead, who edits A2.2's acceptance before A2.2 can be `done`.
   Q7 to Q10 are asked at CP2 and settled into Epic C's cards at CP4.
   Only Q0 to Q5 are on the board from the start; record Q6 to Q10 with `MB ask` when you ask them, with the question, options, and needed-by date of plan section 6, `--default none`.
-- **Merging:** only within plan section 0.4, after the skill's merge gate; Track A and phase PRs with `gh pr merge N --repo nemarOrg/orcid-mock --squash --delete-branch`; checkpoint PRs with `--merge`.
+- **Merging:** only within plan section 0.4 (the owner's rule of 2026-11-28), after the skill's merge gate; Track A, release-cut, and phase PRs with `gh pr merge N --repo nemarOrg/orcid-mock --squash --delete-branch`; checkpoint PRs and an epic's final PR with `gh pr merge N --repo nemarOrg/orcid-mock --merge`.
   Release freeze: while A3.2, A4.3, A5.4, B8, or C9 is `owner`, merge nothing into `main` (phase PRs into an epic branch may still merge).
 - **Write and wake:** `MB log` one line per event; commit the board in `BOARDROOT` (`git -C /Users/yahya/Documents/git/nemar/orcid-mock-board commit -am "docs: board, WHAT"`); push `production-board` at every checkpoint, CP-W included, after its first push in section 5, step 1 (`git -C /Users/yahya/Documents/git/nemar/orcid-mock-board push -u origin production-board`; no workflow runs on it; never a force push); then `MB tick BOARD --next 30m` (or `60m`) and ScheduleWakeup.
 
@@ -202,8 +214,8 @@ Exactly the skill's tick ("The tick", steps 1 to 9), with these project rules:
 |---|---|
 | A worker report arrives | Verify by observation (the skill's five checks, in order: head and base, diff inside Scope with `gh pr diff N --name-only`, the card's Acceptance run by you on the final head where it runs locally, a revert check or failing-first test per fix, deviations triaged); send back on any failure, inside the round. Then start the review while CI runs; `MB set BOARD Steps ID State=review PR=N`. |
 | A review returns | Every finding gets fix, reject (one-sentence reason in the PR), or issue (code the PR did not touch); at most two rounds per `review-convergence.md`; one reviewer for docs-only PRs and PRs under 50 changed lines, a panel of up to three otherwise. When it converges, `MB set BOARD Steps ID Review="r1 LENSES N fixed; r2 clean"`. |
-| A seam review returns (A5.2, B6, C7) | Call the lead with the report: it reproduces every Critical finding and every `unmet` row and owns the verdict. All goals `met`: `MB set BOARD Steps ID Review="seam r1 met"`, then `done` (A5.2) or `owner` (B6, C7). Any `partial` or `unmet`: `MB set BOARD Steps ID State=blocked Next="lead fix card"`; the lead's fix cards become new steps this step depends on; after they merge, dispatch one delta seam review (`seam-review.md`, mode `delta`), at most once. |
-| The merge gate passes | Merge if plan section 0.4 lets you; then `MB set BOARD Steps ID State=done`, close the agent, remove the worktree, and run the epic sync if an epic branch exists. A release cut (A3.1, A4.2, A5.3, B7, C8) is not merged by you: set it `done` with Next "PR #N ready; the owner merges it in STEP", because the owner step that follows (A3.2, A4.3, A5.4, B8, C9) merges it first. An epic final PR (B6, C7) or the pack PR (P0) goes to `State=owner` with Next "owner merges #N with a regular merge" and one notification, and is set `done` only after `gh pr view N --repo nemarOrg/orcid-mock --json mergedAt` shows the merge. |
+| A seam review returns (A5.2, B6, C7) | Call the lead with the report: it reproduces every Critical finding and every `unmet` row and owns the verdict. All goals `met`: `MB set BOARD Steps ID Review="seam r1 met"`, then `done` (A5.2), or for B6 and C7 the merge gate and the merge below. Any `partial` or `unmet`: `MB set BOARD Steps ID State=blocked Next="lead fix card"`; the lead's fix cards become new steps this step depends on; after they merge, dispatch one delta seam review (`seam-review.md`, mode `delta`), at most once. |
+| The merge gate passes | Merge if plan section 0.4 lets you; then `MB set BOARD Steps ID State=done`, close the agent, remove the worktree, and run the epic sync if an epic branch exists. A release cut (A3.1, A4.2, A5.3, B7, C8) is merged the same way, outside a release freeze, and set `done` with Next "merged as SHA; the owner tags in STEP"; the owner step that follows (A3.2, A4.3, A5.4, B8, C9) is set `owner` as soon as it is ready (section 6, "Owner steps"), in the same tick and before any other merge, which starts its freeze, and its notification says that its merge step is already done. An epic final PR (B6, C7) is merged with a regular merge once its seam review found every goal `met` and the merge gate passed; it ends that epic's sync. |
 | A check fails because of the diff | Two fix attempts by the worker; then the advisor with the failing log. |
 | A check fails without the diff (fails on the base, infrastructure, flaky) | `gh run rerun RUN --repo nemarOrg/orcid-mock --failed` once; then file an issue with the log and continue other steps. |
 | A merge conflict | The branch's worker merges the base into the branch and reruns its gates; never a rebase, never a force-push. |
@@ -236,6 +248,8 @@ gh run watch "$RUN" --repo nemarOrg/orcid-mock --exit-status
 
 **After A1.1 merges.** Within an hour, `gh api "repos/nemarOrg/orcid-mock/dependabot/alerts?state=open" --jq length` must print `0`; if not, call the lead (an alert the bump did not clear).
 
+**After A1.5 merges.** Run the last Acceptance command of card A1.5 on `origin/main` (it must print only the three lines of ADRs 0005, 0008, and 0010), then the epic sync of section 3, which takes the rename in with `merge-scope-rename.sh` and `merge-adr-index.sh`; A3.2 becomes ready once A2.1 is `done` too.
+
 **After A1.3 merges.** For each of the 19 Dependabot PRs open on 2026-11-28:
 ```bash
 for n in 32 33 35 39 43 44 45 46 50 51 52 53 55 56 58 61 66 67 68; do
@@ -246,8 +260,8 @@ Close each still `OPEN` whose dependency `main` now has at or above the proposed
 
 **Registry checks** (after each owner tag step; `V` is the version, `PYV` its Python spelling such as `1.0.0rc1`):
 ```bash
-curl -s https://registry.npmjs.org/@nemarorg%2forcid-mock | jq -r '."dist-tags"'
-curl -s https://registry.npmjs.org/@nemarorg%2forcid-mock-testing | jq -r '."dist-tags"'
+curl -s https://registry.npmjs.org/@nemar-org%2forcid-mock | jq -r '."dist-tags"'
+curl -s https://registry.npmjs.org/@nemar-org%2forcid-mock-testing | jq -r '."dist-tags"'
 curl -s "https://pypi.org/pypi/orcid-mock-testing/$PYV/json" | jq -r .info.version
 TOKEN=$(curl -s "https://ghcr.io/token?scope=repository:nemarorg/orcid-mock:pull" | jq -r .token)
 curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $TOKEN" \
@@ -264,7 +278,7 @@ The skill's "Never" list, and for this project:
 
 - Push or move a tag, create or edit a GitHub Release, approve an environment deployment, or rerun a release job that waits on an environment.
 - Run `npm publish`, `npm dist-tag`, `bun publish`, `uv publish`, `wrangler deploy`, `wrangler secret`, or `wrangler delete`, or change repository, organization, environment, secret, variable, ruleset, or package-visibility settings.
-- Merge a release cut, an epic final PR, the pack PR, a PR from an epic branch into `main`, or a PR in another repository; merge anything into `main` during a release freeze.
+- Merge a PR in another repository or a Dependabot PR; merge any PR before its `project:pr-review-toolkit` review has converged, every finding is addressed, and every check is green on its final head (the owner's rule of 2026-11-28, plan section 0.4); merge anything into `main` during a release freeze.
 - Use `[skip ci]` in any commit.
 - Dispatch the frontier tier except on a trigger in plan section 0.6.
 - Stop a server by name or pattern (`pkill -f`, `killall`): parallel worktrees run their own servers (`.memory/pkill-by-pattern-kills-other-worktrees.md`); stop only a process id you started.

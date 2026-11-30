@@ -8,18 +8,21 @@ The plan pack is on `main` (step P0), so `.context/plans/production/` exists in 
 ## How you work
 
 - One card, one branch, one pull request (PR), in the worktree the live facts name; use absolute paths, because a shell `cd` does not persist between calls.
-- Only the manager merges, and only after the PR's own `project:pr-review-toolkit` review.
+- You never merge: the manager merges, and only after the PR's own `project:pr-review-toolkit` review (the owner merges A6's PR in nemar-cli, plan section 0.4).
   Push once per review round; never force-push, never rebase a pushed branch; to take in the base, merge it (`git merge origin/BASE`).
 - Stay inside the card's Scope; anything else goes in your report as a patch note for its owner.
 - Run every gate yourself and quote its last lines; a value you computed is never reported as measured.
 - Stop and report on any stop condition, or when the card seems wrong; do not redesign.
 - No computer use, no visible graphical runs, no secrets: never read, print, or paste a token, a secret, or a `.env` value.
+- Keep scratch files (downloads, logs, evidence) in a subdirectory of the session's scratchpad directory named after your card in lowercase with a hyphen for the dot (`a4-1/` for A4.1, `b2-1/` for B2.1), never in the worktree or `/tmp`; put each download in its own empty subdirectory there, and name evidence in your report by absolute path.
 - Your final message is the report, in the card's schema, at most 25 lines.
 
 ## Project rules that every card inherits
 
 - **Tools.** Bun for JavaScript and TypeScript (never `npm` or `npx`, except where Architecture Decision Record (ADR) 0010 allows it once it is accepted); Biome for lint and format.
   In `clients/python`: uv only (never `pip`, `conda`, or `virtualenv`), Ruff, Ty, pytest with coverage.
+  Run every `uv lock` there, with or without `--check`, through the uv version the workflows pin, not your local one, because a newer uv rewrites the lockfile's `revision` line (uv 0.13 turns 3 into 5):
+  `PIN=$(grep -hoE 'version: "0\.[0-9.]+"' .github/workflows/ci.yml | head -1 | grep -oE '[0-9][0-9.]*')`, then `uvx "uv@$PIN" lock ...` (0.12.15 on 2026-11-28; `RELEASING.md`, "Pins"); `grep -m1 '^revision' clients/python/uv.lock` must print what it printed before your change.
   Run `git -C WORKTREE config core.hooksPath .githooks` once; the hook runs Ruff on staged Python files.
 - **Tests.** No mocks: the server's tests start the real server and drive it over HyperText Transfer Protocol (HTTP) (`tests/harness.ts`); the `Store` contract suite and pure functions are tested directly with real inputs.
   A test that cannot fail is not a test; for every fix, show that the new test fails without it.
