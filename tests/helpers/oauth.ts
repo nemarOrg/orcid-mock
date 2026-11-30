@@ -203,7 +203,7 @@ export interface TokenReply {
  * A successful signed-in token response (authorization code or refresh), keys in the order the
  * mock writes them (ADR 0019). A client-credentials reply shares only `access_token`, `scope`,
  * `token_type`, and `expires_in` with it: it has no `refresh_token` and no `name`, and its
- * `orcid` is null.
+ * `orcid` is the empty string (ADR 0020).
  */
 export interface TokenResponse {
   access_token: string;

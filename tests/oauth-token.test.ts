@@ -660,7 +660,7 @@ describe("refresh_token", () => {
 });
 
 describe("client_credentials", () => {
-  test("gives a /read-public token with orcid null, no name, and no refresh token, in ORCID's key order", async () => {
+  test("gives a /read-public token with an empty-string orcid, no name, and no refresh token, in ORCID's key order", async () => {
     for (const client of ["public", "member"] as const) {
       for (const scope of [undefined, "/read-public", "", "  /read-public  "]) {
         const reply = await clientCredentials(server, { client, scope });
@@ -670,12 +670,14 @@ describe("client_credentials", () => {
           token_type: "bearer",
           expires_in: 631138518,
           scope: "/read-public",
-          orcid: null,
+          orcid: "",
         });
+        // Exactly the empty string, for both clients and every accepted scope (ADR 0020).
+        expect(reply.json?.orcid).toBe("");
         expect(reply.json).not.toHaveProperty("refresh_token");
         expect(reply.text).toMatch(
           new RegExp(
-            `^\\{"access_token":"${UUID}","scope":"/read-public","orcid":null,` +
+            `^\\{"access_token":"${UUID}","scope":"/read-public","orcid":"",` +
               `"token_type":"bearer","expires_in":631138518\\}$`,
           ),
         );
