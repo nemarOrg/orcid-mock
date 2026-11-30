@@ -101,3 +101,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-29T01:08-08:00 | B2.2 r1 fixes pushed (b117aa0, CI green); r2 delta to the tests reviewer |
 | 2026-11-29T11:03-08:00 | B2.2 merged into epic branch (squash) |
 | 2026-11-29T11:03-08:00 | paused: everything left waits on the owner (A2.1 then A3.2 tag; A2.2); CP-W (2026-11-30) runs when the loop resumes |
+| 2026-11-29T16:49-08:00 | resumed: A2.1 and A2.2 not done (no tag, npm and PyPI 404, no conformance secrets or variable); nothing ready; CP-W waits for the Monday 05:23 UTC sandbox run |
