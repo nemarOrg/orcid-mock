@@ -830,7 +830,7 @@ describe("userinfo refuses with ORCID's one 403", () => {
     const rotated = await obtainToken(server, { orcid: ids.alder, scope: "openid" });
     expect((await refreshTokens(server, { refreshToken: rotated.refresh_token })).status).toBe(200);
 
-    const credentials = String((await clientCredentials(server)).json?.access_token);
+    const credentials = (await clientCredentials(server)).json as unknown as TokenResponse;
     const limitedOnly = await obtainToken(server, {
       orcid: ids.alder,
       scope: "/read-limited",
@@ -842,7 +842,7 @@ describe("userinfo refuses with ORCID's one 403", () => {
       ["a revoked token", bearer(revoked.access_token)],
       ["an access token that a refresh rotated out", bearer(rotated.access_token)],
       ["a refresh token", bearer(live.refresh_token)],
-      ["a /read-public client-credentials token", bearer(credentials)],
+      ["a /read-public client-credentials token", bearer(credentials.access_token)],
       ["a /read-limited token, which has no /authenticate", bearer(limitedOnly.access_token)],
       ["a bearer header with nothing after it", () => getUserinfo("Bearer")],
       ["another scheme", () => getUserinfo(`Basic ${live.access_token}`)],
