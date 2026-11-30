@@ -61,6 +61,7 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-30T01:54-08:00 | lead cp1: CP1 done: rc.1 public 2026-11-30 (run 46386483765 at a2cbcd5); A4.2 now waits only for A2.3; A4.3 re-checked against npm trusted-publisher page (read 2026-11-30, last edited 2026-10-06) and edited; Track A a week earlier (sandbox 2026-12-03, rc.2 2026-12-04, 1.0.0 2026-12-11); R2, R3, R4, R10, R24 closed; rc.1 warnings and RELEASING.md item 4 carried to CP2 (7764647) | lead |  |
 | 2026-11-30T02:02-08:00 | lead cp117-1: tag exception standing but owner-asked only (A4.3 step 3, A5.4 step 2, or a later card naming it) | lead |  |
 | 2026-11-30T02:02-08:00 | lead cp117-2: id_token after name, before orcid (legacy enhancer chain ran last; 'last' impossible in observed HashMap order); marked inferred, unobserved | lead |  |
+| 2026-11-30T02:04-08:00 | lead cp117r2-1: A2.3 citations fixed (OpenIDConnectTokenEnhancer#L79, OrcidTokenEnhancer#L32-L49 at 7eeb1e7; explicit-list wording) (002f4cc); manager-verified | lead |  |
 
 ## Log
 
@@ -183,3 +184,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-30T01:54-08:00 | CP1 merged into pack (7764647), pack synced with main 7848257; checkpoint PR #117 (CP-S + CP1) opened, reviewer dispatched |
 | 2026-11-30T01:58-08:00 | PR #117 r1: 0 Crit, 3 Imp (tag exception too broad; A2.3 names a nonexistent oidc test; id_token placement unweighed), 6 Sugg; routed to CP-S lead; A2.3 worker told |
 | 2026-11-30T02:02-08:00 | PR #117 r1 fixed by lead (a801652..a51318e), merged into pack; r2 delta review next |
+| 2026-11-30T02:08-08:00 | A2.3: PR #118 (9671308) green; local conformance 21 pass incl. T1; review panel (code+tests, docs) dispatched. Patch note for .memory: bun hides pass lines when CLAUDECODE/AI_AGENT set |
