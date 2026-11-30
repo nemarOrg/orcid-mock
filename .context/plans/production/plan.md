@@ -192,6 +192,7 @@ Either way A4.1 lands before rc.1, so the workflow holds no token and the dry ru
 A short-lived bypass token, used by hand and deleted the same day, is the last resort only if both fail (risk R3); npm's changelog does not settle whether such a token may create a new package (withdrawn on 2026-11-30, decision D18: A3.2 creates no token).
 The owner answered A2.1 on 2026-11-29: npm offers no trusted publisher for a package that does not exist yet, so A3.2 is the minimal hand creation, through npm's web login with no token (A3.2's route since 2026-11-30, decision D18), and rc.2's run is the trusted publishers' first publish (A4.3).
 The owner also planned to add the trusted publishers on rc.1's day; npm expires a configuration that has not published within two days (read 2026-11-29), so A4.3 removes and adds them again if they are older than that, and question Q12 asks which day the owner prefers.
+A3.2's report of 2026-11-30 settles it: none was added on rc.1's day (Q12's recommended answer), so A4.3 adds both on rc.2's tag day; npm's page, read again at CP1 the same day, still states these rules (last edited 2026-10-06).
 
 **D6. The sandbox gate is real before `1.0.0`.**
 The weekly sandbox job has never run (it skips with a warning: no client is registered).
@@ -381,7 +382,7 @@ Gate (the manager runs these after the owner reports): the registry checks of ru
 Goal and gate as A3.1, for `1.0.0-rc.2`; it waits for the CP1 decision row (runbook section 6).
 
 **A4.3 Owner: trusted publishers, tag `v1.0.0-rc.2`, lock publishing** · host `owner` · depends A4.2 · [card](cards/A4.3.md)
-Goal: rc.2 is on npm with provenance through trusted publishing (added today, or removed and added again if the owner added them on rc.1's day and they expired), both packages refuse tokens, and no npm token exists anywhere.
+Goal: rc.2 is on npm with provenance through trusted publishing (both configurations added on rc.2's tag day, as A3.2 added none on rc.1's), both packages refuse tokens, and no npm token exists anywhere.
 Gate: `curl -s https://registry.npmjs.org/orcid-mock/1.0.0-rc.2 | jq -e '.dist.attestations'` and the same for `orcid-mock-testing` succeed; `gh api repos/nemarOrg/orcid-mock/environments/release/secrets --jq .total_count` prints `0`.
 
 **A5.1 README: which way to run it, versioning; supported versions** · host `claude` · tier worker · depends A3.2 · [card](cards/A5.1.md)
