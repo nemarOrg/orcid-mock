@@ -138,3 +138,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-29T22:12-08:00 | PR #111: review converged (r1 8 fixed, r2 clean + 1 Sugg fixed, manager-verified 3fdd54d); waits for freeze end to merge |
 | 2026-11-29T22:12-08:00 | A1.6: PR #112 review r1 clean; waits for freeze end |
 | 2026-11-29T22:12-08:00 | waiting on owner A3.2 and A2.2; PRs #111 and #112 converged, held by freeze |
+| 2026-11-29T22:35-08:00 | A3.2: hand publish by npm web login (owner signed in and approved 2FA with security key); both 1.0.0-rc.1 tarballs from dry run 46336345376 published --tag next; npm logout done; waiting for registry propagation before tagging |
