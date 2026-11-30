@@ -56,15 +56,20 @@ Nothing is dispatched before the owner approves this plan (question Q0) and the 
 
 ### 0.4 Merge authority
 
+The owner's rule of 2026-11-28 (board log, Decisions), which overrides the narrower table the owner approved with this plan (Q0):
+the manager may merge any PR in the rows below that name it, once the PR's `project:pr-review-toolkit` review has converged, every finding is addressed (fixed, rejected with a reason in the PR, or filed as an issue), and every check is green on the final head.
+Tags, publishing, deploys, account and secret settings, and the release freeze stay as written below.
+
 | PR | Who merges | How |
 |---|---|---|
-| P0, the pack PR from `docs/production-plan` (it also changes `AGENTS.md` and `.context/plan.md`) | the owner, after its one-reviewer review | regular merge |
-| A later checkpoint docs PR from `docs/production-plan` that touches only `.context/plans/production/**` | the manager, after a one-reviewer review | regular merge |
-| A Track A step PR into `main` that is not a release cut (A1.1, A1.2, A1.3, A1.4, A1.5, A2.3, A4.1, A5.1) | the manager, after the merge gate | squash |
+| P0, the pack PR from `docs/production-plan` (it also changes `AGENTS.md` and `.context/plan.md`) | the manager, under the owner's rule (it merged #69 on 2026-11-28) | regular merge |
+| A later checkpoint docs PR from `docs/production-plan` | the manager, after a one-reviewer review | regular merge |
+| A Track A step PR into `main` that is not a release cut (A1.1 to A1.6, A2.3, A4.1, A5.1) | the manager, after the merge gate | squash |
 | An Epic B or Epic C phase PR into its epic branch | the manager, after the merge gate | squash |
 | A review-fix or lead fix-card PR into the branch it fixes | the manager, after its review | squash |
-| A release-cut PR (A3.1, A4.2, A5.3, B7, C8): the version bump that the owner tags next | the owner, as the first action of the owner step that follows | squash |
-| An epic's final PR into `main` (B6, C7) | the owner, after the seam review | regular merge |
+| A release-cut PR (A3.1, A4.2, A5.3, B7, C8): the version bump that the owner tags next | the manager, after the merge gate and outside a release freeze, before the owner step that follows, which then skips its merge step | squash |
+| An epic's final PR into `main` (B6, C7) | the manager, after the seam review finds every goal met and the merge gate passes | regular merge |
+| A Dependabot PR | nobody: a card takes its change in one reviewed PR, and the manager closes it as superseded (runbook section 3) | none |
 | A PR in another repository (A6, in nemar-cli, which deploys from `main`) | the owner | that repository's rule |
 
 The manager never pushes a tag, never approves a GitHub environment deployment, and never merges anything that publishes or deploys.
@@ -151,7 +156,7 @@ Each decision that needs an Architecture Decision Record (ADR) names the step wh
 **D1. Three tracks map to one tracking epic and two epics with branches.**
 Epic A, "1.0.0 release and adoption", is a GitHub epic issue with a sub-issue per step and **no epic branch**: each Track A step is a single-phase PR to `main`, as `AGENTS.md` prescribes for single-phase changes.
 Reason: the Release workflow refuses a tag that is not on `main`, and each release candidate needs its pieces on `main`; an epic branch would put an owner-gated epic merge in front of every candidate.
-Epic B, "self-hosted Worker (path 3), 1.1.0", and Epic C, "hosted service (path 4), 1.2.0", each get an epic issue, a long-lived epic branch (`feature/issue-N-epic-worker`, `feature/issue-N-epic-hosted`), and a child issue, worktree, and branch per phase, squash-merged into the epic branch after a `project:pr-review-toolkit` review; each epic reaches `main` by one regular merge that the owner makes after a seam review.
+Epic B, "self-hosted Worker (path 3), 1.1.0", and Epic C, "hosted service (path 4), 1.2.0", each get an epic issue, a long-lived epic branch (`feature/issue-N-epic-worker`, `feature/issue-N-epic-hosted`), and a child issue, worktree, and branch per phase, squash-merged into the epic branch after a `project:pr-review-toolkit` review; each epic reaches `main` by one regular merge after a seam review (section 0.4 names who merges).
 Two epics, not one: path 3 is useful on its own and ships as `1.1.0` without waiting for the hosted service's account, hostname, and policy decisions.
 
 **D2. Epic B runs in parallel with Track A, and nothing from it reaches `main` before `v1.0.0`.**
@@ -252,7 +257,7 @@ The board and its log live on the orphan branch `production-board` in `/Users/ya
 The closeout docs PR (CP6) copies the final board into the pack.
 
 **D15. Releases are cut from `main` as `RELEASING.md` describes, and `1.0.0` names its public surface.**
-`1.0.0-rc.1`, `1.0.0-rc.2`, `1.0.0`, `1.1.0`, `1.2.0`; each starts with a release-cut PR (A3.1, A4.2, A5.3, B7, C8) that a worker-light implementer opens, the manager reviews, and the owner merges and tags.
+`1.0.0-rc.1`, `1.0.0-rc.2`, `1.0.0`, `1.1.0`, `1.2.0`; each starts with a release-cut PR (A3.1, A4.2, A5.3, B7, C8) that a worker-light implementer opens, the manager reviews and merges (section 0.4, the owner's rule of 2026-11-28), and the owner tags.
 `package.json` already says `1.0.0`, and nothing has been published, so rc.1 sets the version back to `1.0.0-rc.1`.
 Before `1.0.0`, A5.1 adds a README "Versioning" section (the public surface: command-line flags and environment variables, the admin API, the fixture schema, the package exports, image tags, the Action's inputs and outputs, the helpers' interfaces; additive changes and fidelity corrections are minors, called out in the release notes) and a supported-versions line in `SECURITY.md`, as the owner decides (question Q5).
 
@@ -419,9 +424,9 @@ Owns: `src/worker.ts`, `src/bootstrap.ts` (only to accept a caller-built store),
 Goal: path 3's definition of done (section 1) holds on a real Cloudflare account, deployed with the current Wrangler 4 rather than the test harness's pin, and the Worker's CPU time per request is measured for decision D7's revisit trigger.
 Gate: the owner's report quotes the five checks of the card, each as expected, and the median and 99th-percentile CPU time per request.
 
-**B6 Epic B final PR: seam review, then the owner merges** · host `claude` · tier reviewer · depends B5, A5.4 · [card](cards/B6.md)
+**B6 Epic B final PR: seam review, then a regular merge** · host `claude` · tier reviewer · depends B5, A5.4 · [card](cards/B6.md)
 Goal: the epic branch merges into `main` after a seam review finds every Epic B goal met.
-Gate: the lead-confirmed goal matrix lists each goal `met` and its Review is recorded; `gh pr checks N` green; the owner merges with a regular merge.
+Gate: the lead-confirmed goal matrix lists each goal `met` and its Review is recorded; `gh pr checks N` green; the manager merges with a regular merge (section 0.4).
 
 **B7 Release cut `1.1.0`** · host `claude` · tier worker-light · depends B6 · [card](cards/B7.md)
 Goal and gate as A3.1, for `1.1.0`.
@@ -455,7 +460,7 @@ Goal: `hosted-staging` and `hosted-production` deploy through their own environm
 **C6 Owner: Cloudflare account, two environments, keys, DNS, staging** · host `owner` · depends C5 · **outline** · [card](cards/C6.md)
 Goal: staging serves the hosted mode on the chosen hostname, and the probe passes against it.
 
-**C7 Epic C final PR: seam review, then the owner merges** · host `claude` · tier reviewer · depends C4, C6 · [card](cards/C7.md)
+**C7 Epic C final PR: seam review, then a regular merge** · host `claude` · tier reviewer · depends C4, C6 · [card](cards/C7.md)
 Goal: the epic branch merges into `main` after a seam review finds every Epic C goal met.
 
 **C8 Release cut `1.2.0`** · host `claude` · tier worker-light · depends C7 · [card](cards/C8.md)

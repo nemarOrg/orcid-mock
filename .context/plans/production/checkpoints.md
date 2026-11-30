@@ -28,11 +28,6 @@ Every other checkpoint uses the lead tier.
 
 Notes the lead left for a named checkpoint; the lead reads each at that checkpoint and then deletes it here.
 
-- **CP-W, 2026-11-30, the npm scope (decision D17).**
-  The lead's scope commits of 2026-11-29 changed pack files, so this CP-W opens a checkpoint PR, which takes the corrected cards, runbook, and plan to `main`; until it merges, the copy of the pack on `main` still names `@nemarorg` in cards that workers never read from there (they read the live pack).
-  After it merges, `git -C /Users/yahya/Documents/git/nemar/orcid-mock-plan grep -n '@nemarorg' origin/main -- .context/plans/production/` prints only history: the advisor consult of 2026-11-28, the A2.1 and A3.2 cards' notes on the old name, D17, A1.5's card, the Q1 rows of plan section 6, risk R2, the two scripts and the runbook's epic sync paragraph, and the scope checks that grep for the old name.
-  The owner's rule of 2026-11-28 (the manager may merge release cuts and epic final PRs after a converged review) is still to be folded into plan section 0.4 and runbook section 9 at this checkpoint; A3.2 and A4.3 already say that a release cut may be merged before the owner's step.
-
 - **CP-W, 2027-01-04.**
   Three memories recorded on Bun 1.4.2 come due on 2027-01-02 (`bun-byte-bodies-get-octet-stream`, `coverage-ignores-child-processes`, `playwright-runner-and-ts-packages`, A1.2's patch note): the lead assigns their recheck on the pinned Bun to the next card that touches their surface, or to a batched card.
   The fourth, `miniflare5-dispatchfetch-under-bun` (due 2026-12-02), is B4's.
