@@ -202,3 +202,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-30T02:54-08:00 | waiting on owner Q13 (A2.4); A4.2 waits A2.4 |
 | 2026-11-30T03:54-08:00 | waiting on owner Q13 (A2.4); A4.2 waits A2.4; observe round 2026-12-01 if unanswered |
 | 2026-11-30T04:53-08:00 | waiting on owner Q13 (A2.4); A4.2 waits A2.4; observe round 2026-12-01 if unanswered |
+| 2026-11-30T05:52-08:00 | waiting on owner Q13 (A2.4); A4.2 waits A2.4; observe round 2026-12-01 if unanswered |
