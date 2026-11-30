@@ -160,3 +160,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-29T23:37-08:00 | A1.7 r2: 0 Crit/0 Imp, 3 Sugg (Linux script -e, ADR 0018:28 wording, RELEASING.md:146 line break); worker fixes; manager verifies. A3.2 card's Linux form has the same -e gap: carried to the next lead call |
 | 2026-11-29T23:39-08:00 | PR #114 merged (regular); epic sync af893dd (pack-only, 1032 pass) |
 | 2026-11-29T23:43-08:00 | A1.7 merged a2cbcd5 (#115); post-merge grep 4 lines; epic sync f5e8a20 via both scripts, 1032 pass; A3.2 owner (freeze); dry run 46375879434 dispatched |
+| 2026-11-29T23:58-08:00 | waiting on owner security-key approval for npm login |
