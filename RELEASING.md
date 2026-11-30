@@ -143,7 +143,8 @@ Do them in this order.
    npm offers no trusted publisher for a package that does not exist yet (the owner's check of 2026-11-29), so the first tag's packages, such as `v1.0.0-rc.1`'s, are created by a minimal hand publish, on the day of that tag and before pushing it:
    download the tarballs from the dry run of the release-cut commit (item 3) with `gh run download RUN --repo nemarOrg/orcid-mock -n server-dist -n node-dist -D DIR`, check that both file names carry the version being released,
    then sign in with `npm login --auth-type=web`, which opens a browser sign-in,
-   and publish each tarball with `script -q /dev/null npm publish ./TARBALL --access public --tag next --auth-type=web` on macOS, or `script -q -c "npm publish ./TARBALL --access public --tag next --auth-type=web" /dev/null` on Linux, approving two-factor authentication in the browser (`script` gives npm a terminal, so its web prompt can wait for the approval);
+   and publish each tarball with `script -q /dev/null npm publish ./TARBALL --access public --tag next --auth-type=web` on macOS,
+   or `script -q -e -c "npm publish ./TARBALL --access public --tag next --auth-type=web" /dev/null` on Linux (`-e` passes on npm's exit status), approving two-factor authentication in the browser (`script` gives npm a terminal, so its web prompt can wait for the approval);
    `--access public` changes nothing for an unscoped package, which is always public, and stays to match the `npm` job;
    then run `npm logout`.
    No access token is created by hand: the only token is the login session's, which `npm logout` revokes; this route worked on 2026-11-30.

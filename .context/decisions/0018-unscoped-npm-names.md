@@ -25,7 +25,8 @@ The Node helper on npm and the Python helper on PyPI share the name `orcid-mock-
 An unscoped name says nothing about its owner.
 npm refuses a later name that differs from an existing one only by punctuation ("If the names are identical without punctuation, we do not allow the package to be created", [npm's package moniker rules](https://blog.npmjs.org/post/168978377570/new-package-moniker-rules), 2017-12-26, read 2026-11-30), so the look-alikes were checked free before the rename (Receipts), but a typo name such as `orcid-mok` stays open to anyone.
 The packages' `repository` field and, from `1.0.0-rc.2` on, the provenance of trusted publishing are what tie a version to this repository.
-The first hand publish of each package needs no access token created by hand, only the owner's web login and 2FA, whose session token `npm logout` revokes (`RELEASING.md`, owner checklist item 4), and it waits out npm's staged release before the tag is pushed.
+The first hand publish of each package needs no access token created by hand, only the owner's web login and 2FA; the login's session token is revoked by `npm logout` (`RELEASING.md`, owner checklist item 4).
+Each first publish waits out npm's staged release before the tag is pushed.
 
 ## Alternatives considered
 
