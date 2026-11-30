@@ -151,7 +151,7 @@ function readSettings(env: WorkerEnv): Checked {
         response: misconfigured(
           "The ADMIN_TOKEN binding is not set. A Worker is reachable from the internet, so its " +
             "admin API always requires a bearer token: set a secret of at least 32 visible ASCII " +
-            "characters with `bun x wrangler secret put ADMIN_TOKEN`.",
+            "characters with `bun x wrangler@4 secret put ADMIN_TOKEN`.",
         ),
       };
     }
@@ -163,7 +163,7 @@ function readSettings(env: WorkerEnv): Checked {
         response: misconfigured(
           `The ADMIN_TOKEN binding is ${kindOf(rawToken)}, not text, so it is not used as a ` +
             "token (the value is not shown). Set it as a secret with " +
-            "`bun x wrangler secret put ADMIN_TOKEN`, never under [vars].",
+            "`bun x wrangler@4 secret put ADMIN_TOKEN`, never under [vars].",
         ),
       };
     }
