@@ -64,7 +64,7 @@ Tags, publishing, deploys, account and secret settings, and the release freeze s
 |---|---|---|
 | P0, the pack PR from `docs/production-plan` (it also changes `AGENTS.md` and `.context/plan.md`) | the manager, under the owner's rule (it merged #69 on 2026-11-28) | regular merge |
 | A later checkpoint docs PR from `docs/production-plan` | the manager, after a one-reviewer review | regular merge |
-| A Track A step PR into `main` that is not a release cut (A1.1 to A1.6, A2.3, A4.1, A5.1) | the manager, after the merge gate | squash |
+| A Track A step PR into `main` that is not a release cut (A1.1 to A1.6, A2.3, A2.4, A4.1, A5.1) | the manager, after the merge gate | squash |
 | An Epic B or Epic C phase PR into its epic branch | the manager, after the merge gate | squash |
 | A review-fix or lead fix-card PR into the branch it fixes | the manager, after its review | squash |
 | A release-cut PR (A3.1, A4.2, A5.3, B7, C8): the version bump that the owner tags next | the manager, after the merge gate and outside a release freeze, before the owner step that follows, which then skips its merge step | squash |
@@ -369,7 +369,7 @@ Owns: `src/oauth/token-response.ts`, the comments of `src/oauth/token.ts`, `conf
 Goal: the `orcid` of the client-credentials reply is what the sandbox answers, in the mock and in T1, recorded in ADR 0020, and the sandbox run after it is green.
 Written by the lead at CP-S's second reading on 2026-11-30, after rerun 46399126638 on A2.3's merge failed only T1 with `$.orcid: expected null, got string`; question Q13 or the card's observe round supplies the value, and the card fixes the change for the client's own `client_id` and for the registering record's iD in advance.
 Gate: `SERVER_GATES`; the suite against a local mock passes; after the fix round merges, the manager reruns A2.2's check (runbook section 8), which must conclude `success` with exactly `12` checked lines and T1 passed.
-Owns: `src/oauth/token-response.ts` and the client-passing lines and comments of `src/oauth/token.ts`, `clientCredentialsGrant` and a describing function in `conformance/shapes.ts`, T1 and its header entry in `conformance/conformance.test.ts`, the `client_credentials` tests of `tests/oauth-token.test.ts`, `tests/conformance-support.test.ts`, the `client_credentials` row, one unobserved bullet, and the Conformance `T` row of `README.md`, line 47 of `.context/plan.md`, and ADR 0020 (new) with the status line and index entry of ADR 0019.
+Owns: `src/oauth/token-response.ts` and the client-passing lines and comments of `src/oauth/token.ts`, `clientCredentialsGrant` and a describing function in `conformance/shapes.ts`, T1 and its header entry in `conformance/conformance.test.ts`, the `client_credentials` tests of `tests/oauth-token.test.ts`, `tests/conformance-support.test.ts`, the comment above `TokenResponse` in `tests/helpers/oauth.ts`, line 44 of `.context/research.md`, the `client_credentials` row, one unobserved bullet, and the Conformance `T` row of `README.md`, line 47 of `.context/plan.md`, and ADR 0020 (new) with the status line and index entry of ADR 0019.
 
 **A4.1 Trusted publishing for npm (ADR 0010)** · host `claude` · tier worker-hard · depends A1.2 · [card](cards/A4.1.md)
 Goal: the Release workflow publishes both npm packages through trusted publishing with provenance, moves `next` forward on stable releases, holds no npm token, and documents the first hand publish.
@@ -571,11 +571,12 @@ Q13's commands, run in order; the second line is one command:
 
 ```bash
 printf 'client id: '; read -r CID; printf 'client secret: '; read -rs CSEC; echo
-printf %s "$CSEC" | curl -s https://sandbox.orcid.org/oauth/token -H 'Accept: application/json' --data-urlencode "client_id=$CID" --data-urlencode 'client_secret@-' -d grant_type=client_credentials -d scope=/read-public | CID="$CID" jq -r 'if (has("access_token") | not) then "error: " + (.error // "no token") elif .orcid == null then "null" elif (.orcid | type) != "string" then "a " + (.orcid | type) elif .orcid == env.CID then "the client id" elif (.orcid | test("^[0-9]{4}-[0-9]{4}-[0-9]{4}-[0-9]{3}[0-9X]$")) then "iD: " + .orcid else "another string (not printed)" end'
+printf %s "$CSEC" | curl -sS https://sandbox.orcid.org/oauth/token -H 'Accept: application/json' --data-urlencode "client_id=$CID" --data-urlencode 'client_secret@-' -d grant_type=client_credentials -d scope=/read-public | CID="$CID" jq -r 'if (has("access_token") | not) then "error: " + (.error // "no token") elif (has("orcid") | not) then "no orcid key" elif .orcid == null then "null" elif (.orcid | type) != "string" then "a " + (.orcid | type) elif .orcid == env.CID then "the client id" elif (.orcid | test("^[0-9]{4}-[0-9]{4}-[0-9]{4}-[0-9]{3}[0-9X]$")) then "iD: " + .orcid else "another string (not printed)" end'
 unset CID CSEC
 ```
 
-It prints one of `null`, `the client id`, `iD: ` and the iD, `another string (not printed)`, `a TYPE`, or `error: ` and the error code; the access token is never printed.
+It prints one of `no orcid key`, `null`, `the client id`, `iD: ` and the iD, `another string (not printed)`, `a TYPE`, or `error: ` and the error code, and a network failure goes to standard error; the access token is never printed.
+It prints an iD on its pattern alone, without the check-character test of A2.4's observe round, because it prints the iD in full and the manager compares it with A2.4's value.
 
 ## Appendix A. Pack review dispositions
 
