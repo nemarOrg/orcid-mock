@@ -63,6 +63,9 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-30T02:02-08:00 | lead cp117-2: id_token after name, before orcid (legacy enhancer chain ran last; 'last' impossible in observed HashMap order); marked inferred, unobserved | lead |  |
 | 2026-11-30T02:04-08:00 | lead cp117r2-1: A2.3 citations fixed (OpenIDConnectTokenEnhancer#L79, OrcidTokenEnhancer#L32-L49 at 7eeb1e7; explicit-list wording) (002f4cc); manager-verified | lead |  |
 | 2026-11-30T02:20-08:00 | lead cp118-1: A2.3 Scope deviation 60fdcc5 accepted: helpers' sign-in reply types have name and orcid as plain strings in wire order, no other change; types match the reply; 1.0.0 freezes them | lead |  |
+| 2026-11-30T02:25-08:00 | lead cp-s2-1: observe the client-credentials orcid value first (Q13 to owner; fallback diagnostic-only A2.4 step by 2026-12-01) | lead |  |
+| 2026-11-30T02:25-08:00 | lead cp-s2-2: A2.4 with branches (a) client_id or (b) owner iD, ADR 0020; A4.2 waits for A2.4 | lead |  |
+| 2026-11-30T02:25-08:00 | lead cp-s2-3: T1 never compares orcid with ORCID_PUBLIC_ID | lead |  |
 
 ## Log
 
