@@ -19,7 +19,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | Manager id | mba-claude-opus |
 | State | running |
 | Cadence | 30m with workers running, 60m waiting on people |
-| Last tick | 2026-11-30T08:49-08:00 |
+| Last tick | 2026-11-30T09:52-08:00 |
 | Next tick | 2026-11-30T09:49-08:00 |
 | Stop when | every step done, or all remaining work waits on the owner |
 | Created | 2026-11-28T14:33-08:00 |
@@ -82,7 +82,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | B3 | [Versioned Durable Object store, contract in workerd](../orcid-mock-plan/.context/plans/production/cards/B3.md) | - | worker-hard | network | claude-worker | done | B1 | 98 | r1 code/tests+errors/types 7 fixed + lead docs; r2 clean | 2026-11-28T19:11-08:00 | 2d | merged into epic branch |
 | B2.2 | [Helpers and conformance send the token](../orcid-mock-plan/.context/plans/production/cards/B2.2.md) | - | worker | network | claude-worker | done | B2.1 | 107 | r1 code+tests 6 fixed; r2 clean | 2026-11-29T00:35-08:00 | 1d | merged into epic branch |
 | B4 | [Self-hosted Worker entry](../orcid-mock-plan/.context/plans/production/cards/B4.md) | - | worker-hard | network | claude-worker | done | B2.2, B3, B3.1, A5.1 | 122 | r1 panel fixed; r2 clean, 4 items fixed; manager verified | 2026-11-30T07:06 | 2d | merged into epic 53c28c2 (#122); epic sync dbf01ac, 1080 pass |
-| B5 | [Owner: scratch Cloudflare deploy (wrangler@4)](../orcid-mock-plan/.context/plans/production/cards/B5.md) | - | - | owner | - | todo | B4 | - | - | - | 1d | issue #91 |
+| B5 | [Owner: scratch Cloudflare deploy (wrangler@4)](../orcid-mock-plan/.context/plans/production/cards/B5.md) | - | - | owner | - | owner | B4 | - | - | 2026-11-30 | 1d | owner: card B5 (scratch Cloudflare deploy of the epic branch); queued behind A4.3, steps sent once A4.3 closes |
 | B6 | [Epic B final PR: seam review](../orcid-mock-plan/.context/plans/production/cards/B6.md) | - | reviewer | network | - | todo | B5, A5.4 | - | - | - | 3h | issue #92 |
 | B7 | [Release cut 1.1.0](../orcid-mock-plan/.context/plans/production/cards/B7.md) | - | worker-light | network | - | todo | B6 | - | - | - | 2h | issue #93 |
 | B8 | [Owner: tag v1.1.0, release notes, verify](../orcid-mock-plan/.context/plans/production/cards/B8.md) | - | - | owner | - | todo | B7 | - | - | - | 1d | issue #94 |
