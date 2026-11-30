@@ -12,7 +12,7 @@ See [`.context/plan.md`](.context/plan.md) for the roadmap and [`.context/resear
 - [Which way to run it](#which-way-to-run-it): the four distribution paths
 - [Quick start](#quick-start)
 - [What it does](#what-it-does) and [Why](#why)
-- [Install and run](#install-and-run): `bunx`, a container, a binary, a GitHub Action, a `services:` container, and the Cloudflare Worker entry
+- [Install and run](#install-and-run): `bunx`, a container, a binary, a GitHub Action, a `services:` container, and a self-hosted Worker on Cloudflare
 - [Run it from a checkout](#run-it-from-a-checkout): the settings, the users file, and the admin API
 - [Test helpers](#test-helpers) for Node and Python
 - [OAuth](#oauth), [OpenID Connect](#openid-connect), and the [Record API](#record-api)
@@ -27,11 +27,11 @@ One codebase, four ways to run it, in order of how much you control:
 |---|---|---|---|
 | 1. A local process | a developer or a test suite on one machine | [`bunx orcid-mock`](#with-bunx), [a container](#as-a-container), or [a binary](#as-a-binary) | available from 1.0.0 |
 | 2. A CI service container | a GitHub Actions job that needs a fresh instance | [the GitHub Action](#as-a-github-action) or [a `services:` container](#as-a-services-container) | available from 1.0.0 |
-| 3. A self-hosted Worker | a team that wants a private instance on its own Cloudflare account | none yet | planned for 1.1.0 |
+| 3. A self-hosted Worker | a team that wants a private instance on its own Cloudflare account | [`bun x wrangler@4 deploy`](#self-hosted-on-cloudflare) from a checkout | available from 1.1.0 |
 | 4. Hosted by the Neuroelectromagnetic Data Archive and Tools Resource (NEMAR) | anyone who only wants to point a staging system somewhere, with nothing to install | none yet | planned for 1.2.0 |
 
 Every path is controlled the same way: the users file, `PUBLIC_BASE_URL`, and the admin API; the hosted path adds a tenant token and a time-to-live.
-Path 3 is not [the Cloudflare Worker entry](#the-cloudflare-worker-entry) of today, which is a portability check and not a way to host the mock.
+Path 3 keeps its state in a Durable Object on your Cloudflare account, so it outlives requests and deploys; see [Self-hosted on Cloudflare](#self-hosted-on-cloudflare).
 
 ## Quick start
 
@@ -91,8 +91,7 @@ It was built first for NEMAR, whose command-line sign-in goes through ORCID, and
 
 ## Install and run
 
-One codebase runs as a `bunx` command, a container, a binary, a GitHub Action, and a `services:` container;
-a sixth section describes the Cloudflare Worker entry, which is a portability check and not a way to host the mock.
+One codebase runs as a `bunx` command, a container, a binary, a GitHub Action, a `services:` container, and a Worker on your own Cloudflare account.
 All of them take the same settings (a users file, `PUBLIC_BASE_URL`, and the admin API), described under [Run it from a checkout](#run-it-from-a-checkout).
 
 ### With `bunx`
@@ -199,13 +198,56 @@ A `services:` container starts before your repository is checked out, so it can 
 
 Point your application at it with the same variables you use for the sandbox (for NEMAR: `ORCID_API_BASE` and `ORCID_PUB_API_BASE`).
 
-### The Cloudflare Worker entry
+### Self-hosted on Cloudflare
 
-`src/worker.ts` and [`wrangler.toml`](wrangler.toml) are a smoke test that the portable layer runs in a real Workers runtime, not a way to host the mock: it serves the starter users from memory, one store per isolate, with nothing durable and no users file.
-`PUBLIC_BASE_URL` must be set as a binding (it is never taken from the request), or every request answers 500 saying so.
-`bun x wrangler deploy --dry-run --outdir dist/worker` bundles it, and `tests/worker.test.ts` runs that bundle in workerd.
-A deployed Worker is reachable from the internet and exposes the unauthenticated admin API (every fixture user and client secret, and a reset or rewrite of all state), so `wrangler.toml` sets `workers_dev = false` and says to put an access gate in front of it before you route it anywhere.
-The planned hosted mode runs the same app inside a Durable Object per tenant.
+From 1.1.0, path 3 is one private orcid-mock on your own Cloudflare account that keeps its users, clients, tokens, sessions, and signing key across requests, restarts, and deploys.
+[`src/worker.ts`](src/worker.ts) is a Worker that checks its settings and forwards every request to one SQLite-backed Durable Object, `OrcidMockTenant`, which holds the app and its store
+(Architecture Decision Records [0011](.context/decisions/0011-cloudflare-durable-objects-hosting.md) and [0012](.context/decisions/0012-durable-object-store.md)).
+You need a Cloudflare account (the Free plan is enough to try it), Bun, and a checkout of a release tag from `v1.1.0` on.
+
+```bash
+git clone --branch v1.1.0 https://github.com/nemarOrg/orcid-mock && cd orcid-mock
+bun install
+bun x wrangler@4 login
+# In wrangler.toml, set PUBLIC_BASE_URL under [vars] to the URL callers will use, then:
+bun x wrangler@4 deploy --domain orcid-mock.example.com    # or --route, on a zone you have
+export URL=https://orcid-mock.example.com ADMIN_TOKEN="$(openssl rand -hex 32)"   # keep the token
+printf %s "$ADMIN_TOKEN" | bun x wrangler@4 secret put ADMIN_TOKEN
+curl -s "$URL/.well-known/openid-configuration" | jq -r .issuer    # prints $URL
+```
+
+- **Two settings, or nothing is served.**
+  `PUBLIC_BASE_URL` is a variable: it becomes the issuer and the base of every URL the mock emits, and is never taken from the request.
+  `ADMIN_TOKEN` is a secret that follows the rules of [the setting](#run-it-from-a-checkout), at least 32 characters, and `wrangler secret put` deploys it at once.
+  Without either, every request answers `500 {"error":"misconfigured"}` with a message that names the missing or refused setting and never shows the token.
+- **Where it answers.**
+  `wrangler.toml` keeps `workers_dev = false`, so the Worker is reachable only where you route it: a custom domain (`--domain`) or a route on a zone you have (`--route`).
+  To use the `workers.dev` address instead, set `workers_dev = true`; the first deploy prints the address, which is then your `PUBLIC_BASE_URL`.
+  Cloudflare's Browser Integrity Check sits in front of `workers.dev` and refuses some default library `User-Agent` values (error 1010), so send a descriptive one.
+  A path in `PUBLIC_BASE_URL`, for a route such as `example.com/orcid/*`, is removed from each request before the app sees it, and any other path answers `404 {"error":"not_found"}`.
+- **The admin API needs the token**, as `Authorization: Bearer <token>` on every call except `GET /__admin/health` ([The admin API](#the-admin-api)).
+  The first request seeds the bundled starter users; load your own users file with `PUT /__admin/baseline`, and `POST /__admin/reset` returns to the last upload:
+  ```bash
+  curl -s -X PUT "$URL/__admin/baseline" -H "Authorization: Bearer $ADMIN_TOKEN" \
+    -H 'Content-Type: application/json' --data-binary @users.json
+  ```
+- **Request bodies are capped at 2 MiB** (`413`), not the server's 8 MiB, because a Worker has 128 MB of memory and parsing a users file takes many times its size.
+- **The conformance suite runs against it** as [against a local mock](#against-the-mock), with the token on the admin calls; its round trip resets the mock:
+  ```bash
+  CONFORMANCE_TARGET=mock ORCID_API_BASE="$URL" ORCID_PUB_API_BASE="$URL" \
+    ORCID_CLIENT_ID=APP-ORCIDMOCK000001 ORCID_CLIENT_SECRET=orcid-mock-secret ORCID_MOCK_ADMIN_TOKEN="$ADMIN_TOKEN" \
+    ORCID_PUBLIC_ID="$(curl -s -H "Authorization: Bearer $ADMIN_TOKEN" "$URL/__admin/users" | jq -er '[.[] | select(.name.visibility == "public")][0].orcid')" \
+    bun run conformance
+  ```
+- **Plans.** Every request is both a Worker request and a Durable Object request, and every sign-in writes several rows, so the Free plan's daily allowance (100,000 requests of each kind, 100,000 rows written) suits trying it; a busy CI setup belongs on the Workers Paid plan.
+- **Upgrading** is deploying a later tag over it: the store migrates its storage forward on its first request, and an earlier release cannot open storage that a later one migrated.
+  The binding `TENANT` and the class name `OrcidMockTenant` never change, because the storage belongs to them.
+- **Removing it:** `bun x wrangler@4 delete` deletes the Worker "and all associated Cloudflare developer platform resources" ([Wrangler's documentation](https://developers.cloudflare.com/workers/wrangler/commands/workers/#delete)).
+- `bun x wrangler@4` runs the current Wrangler 4.
+  The repository pins Wrangler 4.116.0 for its own tests only, because later releases depend on a Miniflare that its test harness cannot run under Bun;
+  `bun x wrangler deploy --dry-run --outdir dist/worker` bundles the Worker with that pin, and [`tests/worker.test.ts`](tests/worker.test.ts) and [`tests/worker-persistence.test.ts`](tests/worker-persistence.test.ts) run the bundle in workerd, the runtime Cloudflare uses.
+
+[`SECURITY.md`](SECURITY.md) has what to keep in mind for a mock on the internet.
 
 ## Run it from a checkout
 
@@ -858,6 +900,18 @@ Anything that breaks the named surface is a major version.
 
 A prerelease gets only its exact tags, so until `1.0.0` is out, the floating forms above (`ghcr.io/nemarorg/orcid-mock:1`, `nemarOrg/orcid-mock@v1`, and `releases/latest/download`) do not resolve:
 use the exact prerelease version instead, the latest on the [Releases](https://github.com/nemarOrg/orcid-mock/releases) page (for `1.0.0-rc.1`, that is `:1.0.0-rc.1`, `@v1.0.0-rc.1` with `version: 1.0.0-rc.1`, and `releases/download/v1.0.0-rc.1`).
+
+### Upgrading to 1.1.0
+
+1.1.0 adds the self-hosted Worker (path 3) and an optional admin token; paths 1 and 2 behave as before unless you set the token.
+
+- The admin token is optional for local and CI use: without `ADMIN_TOKEN` or `--admin-token-file`, the admin API needs none, as in 1.0.0.
+  The Worker requires it.
+- A `401 {"error":"unauthorized"}` from the admin API means the mock you reach has a token: set `ORCID_MOCK_ADMIN_TOKEN` to it, and the helpers and the conformance suite send it.
+  The helpers send it from `1.1.0` on, so an earlier helper cannot manage a mock that has a token.
+- `/oauth/authorize` now refuses a `nonce` or a `redirect_uri` longer than 2,000 characters, because ORCID cannot store one (its `nonce` column holds 2,000 characters, its `redirect_uri` column 355):
+  such a `nonce` goes back to the redirect URI as `#error=invalid_request`, and such a `redirect_uri` is the `400` of an unregistered one.
+- The Worker entry is no longer a portability check: `src/worker.ts` and `wrangler.toml` are the self-hosted mode, and the binding `TENANT`, the class `OrcidMockTenant`, and the storage it writes are part of the public surface from 1.1.0 on ([ADR 0011](.context/decisions/0011-cloudflare-durable-objects-hosting.md)).
 
 ## Contributing
 

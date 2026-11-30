@@ -17,5 +17,18 @@ It is meant for loopback or an isolated continuous integration (CI) network, nev
 A web page in a browser on the same machine cannot use it: the admin API refuses a foreign `Origin` and any `Host` that is neither a loopback name nor the host of `PUBLIC_BASE_URL`, which stops cross-origin pages and Domain Name System (DNS) rebinding pages alike ([Architecture Decision Record (ADR) 0009](.context/decisions/0009-admin-changes-and-live-state.md)); only `GET /__admin/health` answers any `Host`.
 An optional bearer token, `ADMIN_TOKEN` or `--admin-token-file`, closes the server's admin API to anyone without it ([ADR 0014](.context/decisions/0014-admin-token-baseline-and-body-cap.md)):
 it is optional for loopback and CI, where it is off unless set.
-`orcid-mock serve` (the command line, the binary, and the image) enforces it before the router, on the path as the router decodes it, so neither a percent-encoded path nor a routing bug can skip it, and the admin router's own middleware checks it again.
+`orcid-mock serve` (the command line, the binary, and the image) and the self-hosted Worker entry enforce it before the router, on the path as the router decodes it, so neither a percent-encoded path nor a routing bug can skip it, and the admin router's own middleware checks it again;
+the Worker entry requires the token, and answers every request `500` until it has a valid one.
 The server keeps only the token's Secure Hash Algorithm 256 (SHA-256) digest and compares digests in constant time; the token never appears on a command line, and beyond loopback it belongs on an `https` address.
+
+## Self-hosted Worker
+
+A self-hosted Worker on Cloudflare (README, "Self-hosted on Cloudflare") is reachable from the internet, so it requires `ADMIN_TOKEN`:
+without a token of at least 32 visible characters it serves nothing, and with one it refuses every admin call but the health check that lacks it.
+
+- Rotate the token with `bun x wrangler secret put ADMIN_TOKEN`, which deploys the new value at once; the old token stops working, so update `ORCID_MOCK_ADMIN_TOKEN` wherever it is set.
+- Keep fixture data fictional.
+  The token guards only the admin API: anyone who learns the Worker's address can use its OAuth flow and record API, sign in as any fixture user with `login_as`, and read whatever the fixture makes public, as with any mock reachable on the network.
+- Every value a public request makes the store keep is bounded, and request bodies are capped at 2 MiB, so one request cannot fill the storage; each sign-in still writes rows that stay until `POST /__admin/reset`.
+- Keep `workers_dev = false` unless you mean to use the `workers.dev` address, and route the Worker deliberately.
+- Cloudflare Access may sit in front of the Worker to keep it private; a test client then needs an Access service token.
