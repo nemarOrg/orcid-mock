@@ -4,7 +4,14 @@
 // silently weaken the suite.
 import { describe, expect, test } from "bun:test";
 import { createClient, retryDelayMs } from "../conformance/client";
-import { check, clientCredentialsGrant, countItems, recordShapes } from "../conformance/shapes";
+import {
+  check,
+  clientCredentialsGrant,
+  countItems,
+  describeOrcid,
+  isOrcidId,
+  recordShapes,
+} from "../conformance/shapes";
 import { loadTarget } from "../conformance/target";
 import { startTestServer } from "./harness";
 import { userIds } from "./helpers/oauth";
@@ -180,18 +187,26 @@ describe("check", () => {
 });
 
 describe("clientCredentialsGrant", () => {
-  // What sandbox.orcid.org answered in conformance run 46390274230 on 2026-11-30, with a
-  // placeholder in place of the token.
+  // What sandbox.orcid.org answered in conformance runs 46390274230 and 46457195670 on
+  // 2026-11-30, with a placeholder in place of the token.
   const sandbox = {
     access_token: "a-token-placeholder",
     scope: "/read-public",
-    orcid: null,
+    orcid: "",
     token_type: "bearer",
     expires_in: 631138518,
   };
 
   test("passes the sandbox's answer", () => {
     expect(check(sandbox, clientCredentialsGrant)).toEqual([]);
+  });
+
+  test("refuses an orcid that is not a string, naming only its kind", () => {
+    expect(check({ ...sandbox, orcid: null }, clientCredentialsGrant)).toEqual([
+      "$.orcid: expected string, got null",
+    ]);
+    // A string is a string here; T1 holds it to the empty string through describeOrcid.
+    expect(check({ ...sandbox, orcid: "an-opaque-value" }, clientCredentialsGrant)).toEqual([]);
   });
 
   test("refuses a refresh token, a name, another order, and a wrong value, naming each", () => {
@@ -212,11 +227,155 @@ describe("clientCredentialsGrant", () => {
       '$.token_type: expected "bearer", got "Bearer"',
     ]);
     // A token is checked by its kind, so a mismatch names a kind and never the token.
-    const problems = check({ ...sandbox, access_token: 7, orcid: "0000" }, clientCredentialsGrant);
+    const problems = check({ ...sandbox, access_token: 7, orcid: 0 }, clientCredentialsGrant);
     expect(problems).toEqual([
       "$.access_token: expected string, got number",
-      "$.orcid: expected null, got string",
+      "$.orcid: expected string, got number",
     ]);
+  });
+});
+
+describe("isOrcidId", () => {
+  test("accepts iDs with a correct check character, X included", () => {
+    expect(isOrcidId("0000-0002-1825-0097")).toBe(true);
+    expect(isOrcidId("0009-0007-4764-972X")).toBe(true);
+  });
+
+  test("refuses a wrong check character, a lowercase x, and other shapes", () => {
+    expect(isOrcidId("0000-0002-1825-0098")).toBe(false);
+    expect(isOrcidId("0009-0007-4764-9720")).toBe(false);
+    expect(isOrcidId("0009-0007-4764-972x")).toBe(false);
+    expect(isOrcidId("0000000218250097")).toBe(false);
+    expect(isOrcidId(" 0000-0002-1825-0097")).toBe(false);
+  });
+});
+
+describe("describeOrcid", () => {
+  const CLIENT = "APP-ABCDEFGHIJ012345";
+  const TOKEN = "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d";
+  const reply = (orcid: unknown): Record<string, unknown> => ({
+    access_token: TOKEN,
+    scope: "/read-public",
+    orcid,
+    token_type: "bearer",
+    expires_in: 631138518,
+  });
+  const describe_ = (orcid: unknown): string => describeOrcid(reply(orcid), CLIENT);
+  /** The facts, by name, of a description that is a line of facts. */
+  const facts = (orcid: string): Record<string, string> =>
+    Object.fromEntries(
+      describe_(orcid)
+        .split("; ")
+        .map((fact) => {
+          const at = fact.lastIndexOf(": ");
+          return [fact.slice(0, at), fact.slice(at + 2)];
+        }),
+    );
+
+  test("names a missing key, null, and a value of another type", () => {
+    const { orcid: _orcid, ...noKey } = reply(null);
+    expect(describeOrcid(noKey, CLIENT)).toBe("no orcid key");
+    expect(describeOrcid(null, CLIENT)).toBe("no orcid key");
+    expect(describeOrcid("<html>", CLIENT)).toBe("no orcid key");
+    expect(describe_(null)).toBe("null");
+    expect(describe_(42)).toBe("a number");
+    expect(describe_(true)).toBe("a boolean");
+    expect(describe_({ path: "x" })).toBe("a object");
+    expect(describe_(["x"])).toBe("a array");
+  });
+
+  test("names the client id, the empty string, and the four letters null", () => {
+    expect(describe_(CLIENT)).toBe("the client id");
+    expect(describe_("")).toBe("the empty string");
+    expect(describe_("null")).toBe("the four letters null");
+  });
+
+  test("prints an iD and an iD's address, which are public", () => {
+    expect(describe_("0009-0007-4764-972X")).toBe("iD: 0009-0007-4764-972X");
+    for (const uri of [
+      "https://orcid.org/0000-0002-1825-0097",
+      "https://sandbox.orcid.org/0009-0007-4764-972X",
+      "http://orcid.org/0000-0002-1825-0097",
+      "http://sandbox.orcid.org/0009-0007-4764-972X",
+    ]) {
+      expect(describe_(uri)).toBe(`iD URI: ${uri}`);
+    }
+  });
+
+  test("never prints an iD with a wrong check character or an address elsewhere", () => {
+    for (const value of [
+      "0009-0007-4764-9720",
+      "https://orcid.org/0009-0007-4764-9720",
+      "https://example.org/0000-0002-1825-0097",
+      "https://orcid.org/0000-0002-1825-0097/record",
+      // Text around a valid address: the whole value must be the address.
+      "SECRET https://orcid.org/0000-0002-1825-0097",
+      "https://orcid.org/0000-0002-1825-0097\nSECRET",
+    ]) {
+      const description = describe_(value);
+      expect(description).toStartWith(`another string: length ${value.length}; `);
+      expect(description).not.toContain(value);
+    }
+  });
+
+  test("states every fact of another string, in order", () => {
+    expect(describe_("Some Opaque-Value 7")).toBe(
+      [
+        "another string: length 19",
+        "the access token: no",
+        "the client id in another case: no",
+        "the client id without APP-: no",
+        "starts with APP-: no",
+        "an iD without hyphens: no",
+        "contains an iD: no",
+        "a UUID: no",
+        "space at either end: no",
+        "holds: lowercase, uppercase, digits, hyphens, other characters",
+      ].join("; "),
+    );
+  });
+
+  test("says yes to each fact that holds", () => {
+    expect(facts(TOKEN)["the access token"]).toBe("yes");
+    expect(facts(TOKEN)["a UUID"]).toBe("yes");
+    expect(facts(TOKEN.toUpperCase())["a UUID"]).toBe("yes");
+    expect(facts(TOKEN.toUpperCase())["the access token"]).toBe("no");
+    expect(facts(CLIENT.toLowerCase())["the client id in another case"]).toBe("yes");
+    expect(facts(CLIENT.toLowerCase())["starts with APP-"]).toBe("yes");
+    expect(facts("ABCDEFGHIJ012345")["the client id without APP-"]).toBe("yes");
+    expect(facts("abcdefghij012345")["the client id without APP-"]).toBe("yes");
+    expect(facts("ABCDEFGHIJ012345")["starts with APP-"]).toBe("no");
+    expect(facts("app-other")["starts with APP-"]).toBe("yes");
+    expect(facts("000000021825009X")["an iD without hyphens"]).toBe("yes");
+    expect(facts("000000021825009")["an iD without hyphens"]).toBe("no");
+    expect(facts("id=0000-0002-1825-0098;")["contains an iD"]).toBe("yes");
+    expect(facts("0000-0002-1825-0098 ")["contains an iD"]).toBe("yes");
+    expect(facts("10000-0002-1825-0097")["contains an iD"]).toBe("no");
+    expect(facts("0000-0002-1825-00971")["contains an iD"]).toBe("no");
+    expect(facts(" x")["space at either end"]).toBe("yes");
+    expect(facts("x\t")["space at either end"]).toBe("yes");
+    expect(facts("x y")["space at either end"]).toBe("no");
+    expect(facts("abc").holds).toBe("lowercase");
+    expect(facts("ABC-123").holds).toBe("uppercase, digits, hyphens");
+    expect(facts("_").holds).toBe("other characters");
+  });
+
+  test("never returns the client id, the token, or another string's value", () => {
+    const secretish = "zQ9-opaque-value-zQ9";
+    for (const [value, hidden] of [
+      [secretish, secretish],
+      [TOKEN, TOKEN],
+      [CLIENT.toLowerCase(), CLIENT.toLowerCase()],
+      ["ABCDEFGHIJ012345", "ABCDEFGHIJ012345"],
+    ] as const) {
+      const description = describe_(value);
+      expect(description).not.toContain(hidden);
+      expect(description).not.toContain(CLIENT);
+      expect(description).not.toContain(TOKEN);
+      expect(description).not.toContain("opaque");
+    }
+    // The client id itself is named, not printed.
+    expect(describe_(CLIENT)).not.toContain(CLIENT);
   });
 });
 

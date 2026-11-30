@@ -47,6 +47,7 @@ Add new entries here as you create ADRs:
 - [ADR 0016](0016-fixture-size-limits.md): fixture size limits, at most 5,000 JSON values per user or client, counted before Zod parses it, and at most 100 issues per validation (amends ADR 0003)
 - [ADR 0017](0017-npm-scope.md): the npm scope `@nemar-org` for both npm packages, the scope of the npm account that publishes nemar-cli, with the GitHub organization, the image, the Action, and the Python package unchanged (amends ADR 0005, ADR 0008, and ADR 0010) (superseded by ADR 0018)
 - [ADR 0018](0018-unscoped-npm-names.md): the unscoped npm names `orcid-mock` and `orcid-mock-testing`, as nemar-cli is published, in place of the scope of ADR 0017, with the GitHub organization, the image, the Action, and the Python package unchanged (supersedes ADR 0017) (amends ADR 0005, ADR 0008, and ADR 0010)
-- [ADR 0019](0019-token-reply-key-order.md): token replies in the key order of ORCID's authorization server, observed since April 2026, with no `refresh_token` for client credentials and the unobserved places inferred from the same order
+- [ADR 0019](0019-token-reply-key-order.md): token replies in the key order of ORCID's authorization server, observed since April 2026, with no `refresh_token` for client credentials and the unobserved places inferred from the same order (amended by ADR 0020)
+- [ADR 0020](0020-client-credentials-orcid.md): the client-credentials reply's `orcid` is the empty string, as ORCID's sandbox answered on 2026-11-30, while the token record's stays null (amends ADR 0019)
 
 - ADR 0000 - template (do not edit)
