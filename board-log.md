@@ -222,3 +222,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-30T07:46-08:00 | lead-a24-2 card edit merged 586210e; A2.4 observe round dispatched (issue #119, worktree a2-4-cc-orcid from ef90158, ORCID_VALUE=unknown) |
 | 2026-11-30T07:46-08:00 | B4 r1 fixes and A2.4 observe round running |
 | 2026-11-30T07:55-08:00 | A2.4 PR #123 (f1ebdd2, 927 pass, CI green); r1 one reviewer with code+tests lenses to keep 2 of today's agents for B4 r2 |
+| 2026-11-30T08:02-08:00 | A2.4 observe round merged 811982f (#123); sandbox run 46457195670 dispatched on main |
