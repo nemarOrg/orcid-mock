@@ -1,6 +1,6 @@
 # Architecture Decision Record (ADR) 0017: npm scope `@nemar-org`
 
-**Status:** accepted; amends [ADR 0005](0005-distribution-and-release.md), [ADR 0008](0008-client-helpers.md), and [ADR 0010](0010-npm-trusted-publishing.md)
+**Status:** superseded by [ADR 0018](0018-unscoped-npm-names.md); amends [ADR 0005](0005-distribution-and-release.md), [ADR 0008](0008-client-helpers.md), and [ADR 0010](0010-npm-trusted-publishing.md)
 **Date:** 2026-11-29
 **Owner:** Seyed Yahya Shirazi
 
