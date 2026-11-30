@@ -43,6 +43,7 @@ An invalid file is `400 {"error":"invalid_fixture","issues":[...]}` and changes 
 
 **A body cap in the portable layer.**
 `createMockApp` takes the cap as a code option, by default 8,388,608 bytes (the Bun server's own cap), which the hosted mode lowers.
+The Worker entries pass 2,097,152 bytes (2 MiB), and the hosted mode at most that, because parsing an 8 MiB users file took about 94 MB of memory (measured in step A1.4) and a Worker isolate has 128 MB.
 A body over it is `413 {"error":"payload_too_large","max_bytes":N}`, refused by its `Content-Length` before it is read and, without one, by counting a streamed body as it arrives.
 It is not a user setting.
 
