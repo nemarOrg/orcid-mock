@@ -491,7 +491,7 @@ These are orcid-mock's own choices, each marked "orcid-mock choice" where it is 
 - A redirect URI is refused if it holds a character a header cannot carry (percent-encode it), and `%2e` counts as a dot segment, because a browser resolves it as one.
 - When several parameters are missing, only the order of `response_type` before `client_id` was observed; the order of the others is orcid-mock's.
 - The refresh reply's keys and their order are assumed to be the authorization-code reply's, because a refresh on ORCID's new authorization server was not observed ([ADR 0019](.context/decisions/0019-token-reply-key-order.md)).
-- `id_token` goes after `name` and before `orcid`, a place inferred from the old server's order: ORCID's legacy implementation added `id_token` to a reply that already held `name`.
+- `id_token` goes after `name` and before `orcid`, a place inferred from the old server's insertion order: ORCID's legacy implementation added `id_token` after `name`.
   Its place was not observed, and the server's hash map holds `id_token` and `name` in one bucket, so which comes first depends on an insertion order that is not public.
 - A client-credentials token keeps an internal refresh token, because the `Store` contract gives every token one, and the reply never sends it, so no client can refresh a client-credentials token.
 
