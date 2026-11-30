@@ -129,3 +129,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-29T22:01-08:00 | CP-W: lead merged (100f658, 5 commits); A1.6 added (#110); checkpoint PR #111 opened (33 pack files), merges after A3.2 done |
 | 2026-11-29T22:02-08:00 | dispatched A1.6 worker (haiku max, worktree a1-6-node-actions-pins) and PR #111 reviewer (opus medium) |
 | 2026-11-29T22:02-08:00 | CP-W done pending PR #111 review; A1.6 active |
+| 2026-11-29T22:06-08:00 | PR #111 review r1: 0 Critical, 2 Important, 6 Suggestions (rev-cpw-111.md); routed to lead |
