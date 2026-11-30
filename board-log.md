@@ -151,3 +151,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-29T22:52-08:00 | freeze ended (A3.2 todo, waits A1.7); merged #111 (41539eb, regular) and #112 (d13a969, squash); closed #50 #56; epic sync 03cdd1a (1032 pass); lead unscoped plan merged 5209ea3; PR #114 opened; A1.7 (#113) dispatched |
 | 2026-11-29T22:52-08:00 | A1.7 worker and PR #114 reviewer running |
 | 2026-11-29T23:27-08:00 | A1.7: PR #115 (646e3a2) green, dry run 46370184739 ok; review panel (code+tests, docs) dispatched. PR #114 r1: 0 Crit, 2 Imp, 6 Sugg; routed to lead. Agents today 35/40 (owner approved 40) |
+| 2026-11-29T23:28-08:00 | A1.7 r1: code clean (2 Sugg), docs 3 Imp + 5 Sugg; 2 items routed to lead for card scope |

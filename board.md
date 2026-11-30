@@ -99,7 +99,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | B3.1 | [Both stores agree on the refresh-token index](../orcid-mock-plan/.context/plans/production/cards/B3.1.md) | - | worker | network | claude-worker | done | B3 | 104 | r1 code+tests clean | 2026-11-28T23:07-08:00 | 4h | merged into epic branch |
 | A1.5 | [npm scope @nemar-org (ADR 0017)](../orcid-mock-plan/.context/plans/production/cards/A1.5.md) | - | worker | network | claude-worker | done | A4.1 | 109 | r1 code+tests clean, comments 1 Imp+5 Sugg fixed; r2 comments 2 Sugg fixed; manager-verified final 2-line nits | 2026-11-29T17:15-08:00 | 4h | merged 275c8ad; post-merge scope grep shows only ADRs 0005/0008/0010 |
 | A1.6 | [Node pins and two Actions pins, in one pull request](../orcid-mock-plan/.context/plans/production/cards/A1.6.md) | - | worker-light | network | - | done | A4.1 | 112 | r1 code clean (rev-a1-6.md), 0 findings | 2026-11-29T22:20-08:00 | 4h | merged d13a969; #50 #56 closed as superseded |
-| A1.7 | [Unscoped npm names (ADR 0018)](../orcid-mock-plan/.context/plans/production/cards/A1.7.md) | - | worker | network | - | review | A1.5 | 115 | - | 2026-11-29T22:55-08:00 | 4h | PR #115 head 646e3a2, checks green, dry run 46370184739 ok; review panel running |
+| A1.7 | [Unscoped npm names (ADR 0018)](../orcid-mock-plan/.context/plans/production/cards/A1.7.md) | - | worker | network | - | review | A1.5 | 115 | r1 code 0C/0I/2S; docs 0C/3I/5S | 2026-11-29T22:55-08:00 | 4h | round 2 waits on lead sign-off (RELEASING.md:6 scope, ADR 0018 look-alike wording), then worker fixes |
 
 ## Questions
 
