@@ -189,10 +189,10 @@ Exactly the skill's tick ("The tick", steps 1 to 9), with these project rules:
   Its timebox only re-notifies the owner, at most once a day; it never goes to the advisor.
   When the owner reports, run the card's Acceptance commands yourself where they are read-only, and set the step `done` only if each prints what it says.
 - **Outline steps:** never dispatched; `card` refuses them.
-  A2.3 is completed by the lead when the first real sandbox run fails (CP-S); A6 at CP2; C1 to C6 and C9 at CP4.
-  When A2.2 is `done` and A2.3 is still `outline`, set A2.3 `dropped` and log it; the plan authorizes exactly that change.
+  A2.3 is completed by the lead when the first real sandbox run fails (CP-S; completed on 2026-11-30); A6 at CP2; C1 to C6 and C9 at CP4.
+  When A2.2 is `done` and A2.3 is still `outline`, set A2.3 `dropped` and log it; the plan authorizes exactly that change (moot: A2.3 was completed at CP-S).
 - **Gates on answers:** these steps go to `todo` only when the named condition holds; any other answer goes to the lead, who corrects the card first.
-  On 2026-11-28 the owner answered Q0 to Q5 (board log, Decisions), which met the gates of A3.1, A4.1, A5.1, and B1; they start `todo`, and only A4.2's CP1 gate remains.
+  On 2026-11-28 the owner answered Q0 to Q5 (board log, Decisions), which met the gates of A3.1, A4.1, A5.1, and B1; they start `todo`, and only A4.2's CP1 gate remains (met 2026-11-30).
 
   | Step | Unblocked when |
   |---|---|
