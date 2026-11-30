@@ -224,3 +224,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-30T07:55-08:00 | A2.4 PR #123 (f1ebdd2, 927 pass, CI green); r1 one reviewer with code+tests lenses to keep 2 of today's agents for B4 r2 |
 | 2026-11-30T08:02-08:00 | A2.4 observe round merged 811982f (#123); sandbox run 46457195670 dispatched on main |
 | 2026-11-30T08:03-08:00 | A2.4 observation: T1 orcid: the empty string (sandbox run 46457195670 on 811982f; 12 checked; T1's only problem $.orcid expected null, got string) |
+| 2026-11-30T08:03-08:00 | B4 r1 fixes c64c725 (1070 pass, CI green); S4 escalated to lead: DO keeps old version up to 300s after deploy, old admin token valid that long. Agents today 30/30 |
