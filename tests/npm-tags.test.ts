@@ -6,7 +6,7 @@ import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import { npmTags, type Packument } from "../scripts/npm-tags";
 
-const NAME = "@nemarorg/orcid-mock";
+const NAME = "@nemar-org/orcid-mock";
 
 // A provenance attestation as the registry lists it in versions[V].dist.
 const ATTESTATIONS = {
