@@ -42,6 +42,11 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-29T22:32-08:00 | owner: the manager pushes tag v1.0.0-rc.1 (A3.2 step 7) on 275c8ad; held until both @nemar-org packages show next=1.0.0-rc.1 on npm (card step 5), because the tag's Release run has no npm token and would fail on unpublished versions | owner |  |
 | 2026-11-29T22:36-08:00 | owner: npm packages move to unscoped names orcid-mock and orcid-mock-testing (like nemar-cli), superseding ADR 0017's @nemar-org; the @nemar-org rc.1 already submitted to npm review is abandoned; tag v1.0.0-rc.1 held until the rename lands and is republished | owner |  |
 | 2026-11-29T22:38-08:00 | owner: delete both @nemar-org npm packages (confirmed permanent); manager deleted both via npmjs.com Settings 06:40 UTC; registry returns Not found for both; Staged Packages empty; @nemar-org 1.0.0-rc.1 can never be reused | owner |  |
+| 2026-11-29T22:50-08:00 | lead unscoped: new step A1.7 (worker, Depends A1.5) unscopes both packages in A1.5's 15 files, ADR 0018 supersedes 0017; version stays 1.0.0-rc.1 (5b3ec00) | lead |  |
+| 2026-11-29T22:50-08:00 | lead unscoped: A3.2 Depends gains A1.7 and leaves owner, ending the freeze until A1.7 merges; A3.2 publishes via npm web login under script -q, then npm logout, no token; waits for the staged hold (5b3ec00, ad71c86) | lead |  |
+| 2026-11-29T22:50-08:00 | lead unscoped: merge-scope-rename.sh applies both renames; merge-adr-index.sh accepts a superseded marker; sync grep covers both old names (e093376, 3806a2e, 8b3d406) | lead |  |
+| 2026-11-29T22:50-08:00 | lead unscoped: R2 reopened until A1.7 merges, R3 read good, R23 names updated, new R24 (staged hold or refused name); no date moves (b0ee91b, 2cd2f96) | lead |  |
+| 2026-11-29T22:50-08:00 | owner: the manager types A3.2's publish commands while the owner approves 2FA in the owner's browser (owner messages 2026-11-30: drive it yourself; create the unscoped one properly and move forward) | owner |  |
 
 ## Log
 
@@ -142,3 +147,5 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-29T22:12-08:00 | waiting on owner A3.2 and A2.2; PRs #111 and #112 converged, held by freeze |
 | 2026-11-29T22:35-08:00 | A3.2: hand publish by npm web login (owner signed in and approved 2FA with security key); both 1.0.0-rc.1 tarballs from dry run 46336345376 published --tag next; npm logout done; waiting for registry propagation before tagging |
 | 2026-11-29T22:36-08:00 | A3.2: npm holds both new packages as 'Temporary Holding Version' (0.0.0-stage), 1.0.0-rc.1 submitted for review, awaiting a staged release; tag held until next=1.0.0-rc.1 is live (card step 5) |
+| 2026-11-29T22:52-08:00 | freeze ended (A3.2 todo, waits A1.7); merged #111 (41539eb, regular) and #112 (d13a969, squash); closed #50 #56; epic sync 03cdd1a (1032 pass); lead unscoped plan merged 5209ea3; PR #114 opened; A1.7 (#113) dispatched |
+| 2026-11-29T22:52-08:00 | A1.7 worker and PR #114 reviewer running |
