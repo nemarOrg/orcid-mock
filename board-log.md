@@ -28,6 +28,7 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-29T16:54-08:00 | npm scope is @nemar-org (https://www.npmjs.com/~nemar-org, the account that owns nemar-cli), not @nemarorg; rename both npm packages before anything is public | owner |  |
 | 2026-11-29T17:04-08:00 | A2.1: PyPI pending publisher for orcid-mock-testing added; npm offers no trusted-publisher setting before a package exists, so A3.2 takes path H (hand-create both @nemar-org packages from the dry-run tarballs, then add trusted publishers) | owner |  |
 | 2026-11-29T17:15-08:00 | lead scope: new step A1.5 renames npm scope to @nemar-org with ADR 0017 amending 0005/0008/0010 status lines; A3.2 Depends A1.5 and is path H only; Epic B takes rename at next sync via merge-scope-rename.sh; new risk R23 (trusted publisher 2-day expiry) (commit b72151a, merge 44179e1) | lead |  |
+| 2026-11-29T17:16-08:00 | Q12: npm trusted publishers are added on rc.2's tag day, in A4.3 (matches the lead's recommendation; no card change) | owner |  |
 
 ## Log
 
