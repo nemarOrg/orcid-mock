@@ -246,3 +246,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-30T09:57-08:00 | owner confirmed both trusted publishers saved; manager pushed v1.0.0-rc.2 at 76b8709 (runbook section 9 exception); Release run 46478885054 |
 | 2026-11-30T10:23-08:00 | A4.3: Release run 46478885054 publishing |
 | 2026-11-30T10:54-08:00 | A4.3: npm job waits for owner's release approval |
+| 2026-11-30T11:25-08:00 | A4.3: npm job waits for owner's release approval |
