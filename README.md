@@ -1,7 +1,7 @@
 # orcid-mock
 
 An ephemeral mock of the Open Researcher and Contributor ID (ORCID) service for tests and continuous integration (CI):
-the OAuth 2.0 authorization-code flow, OpenID Connect, and the public record API,
+the OAuth 2.0 authorization-code flow, OpenID Connect, and the public record application programming interface (API),
 with users defined in a JSON file and all state kept in memory.
 
 Status: the first minimum viable product (MVP1) is complete ([epic #1](https://github.com/nemarOrg/orcid-mock/issues/1)); releases are listed on the [GitHub Releases](https://github.com/nemarOrg/orcid-mock/releases) page.
