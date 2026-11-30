@@ -139,16 +139,17 @@ Do them in this order.
    Actions, Release, Run workflow, from `main`, with "dry-run" on.
    Expect green, with notices that the npm and PyPI trusted publishers were not checked ([Dry run](#dry-run)).
 4. **npm: a hand publish first, then trusted publishing.**
-   Both packages live under the scope `@nemar-org`, the scope of the npm account `nemar-org`, which also publishes nemar-cli ([ADR 0017](.context/decisions/0017-npm-scope.md), the owner's answer of 2026-11-29).
+   Both packages are unscoped, `orcid-mock` and `orcid-mock-testing`, and owned by the npm account `nemar-org`, which also publishes nemar-cli ([ADR 0018](.context/decisions/0018-unscoped-npm-names.md), the owner's decision of 2026-11-30).
    npm offers no trusted publisher for a package that does not exist yet (the owner's check of 2026-11-29), so the first tag's packages, such as `v1.0.0-rc.1`'s, are created by a minimal hand publish, on the day of that tag and before pushing it:
    download the tarballs from the dry run of the release-cut commit (item 3) with `gh run download RUN --repo nemarOrg/orcid-mock -n server-dist -n node-dist -D DIR`, check that both file names carry the version being released,
-   then create a granular access token on npmjs.com that does not bypass two-factor authentication, with read and write permission on the `@nemar-org` scope only, chosen under "Only select packages and scopes", which offers that scope (the owner's check of 2026-11-29), and never "All packages", which would also reach nemar-cli (the packages do not exist yet, so they cannot be named),
-   export it as `NPM_CONFIG_TOKEN` without it reaching your shell history or the screen (`read -rs NPM_CONFIG_TOKEN && export NPM_CONFIG_TOKEN`),
-   and, from your checkout of this repository (`bun publish` needs a `package.json` in the current directory even when it is given a tarball), publish each with `bun publish TARBALL --access public --tag next`, approving the interactive two-factor authentication prompt;
-   then `unset NPM_CONFIG_TOKEN`, and delete the token on npmjs.com right after.
-   Any path to the tarball works for `bun publish`.
-   The exported token is for `bun publish` only: the npm command line does not read `NPM_CONFIG_TOKEN` as a credential.
-   If that route fails, publish without a granular token instead: run `npm login`, then, for each tarball, `npm publish ./TARBALL --access public --tag next --otp CODE`, where `CODE` is a current two-factor authentication code, then `npm logout`, which revokes the session token;
+   then sign in with `npm login --auth-type=web`, which opens a browser sign-in,
+   and publish each tarball with `script -q /dev/null npm publish ./TARBALL --access public --tag next --auth-type=web`, approving two-factor authentication in the browser (`script` gives npm a terminal, so its web prompt can wait for the approval);
+   then run `npm logout`, which revokes the session token.
+   No token is created; this route worked on 2026-11-30.
+   npm holds a new package's first publish as a staged release: its page on npmjs.com shows a "Temporary Holding Version" `0.0.0-stage` while the registry answers Not found (one of the two cleared in about three minutes on 2026-11-30).
+   So before pushing the tag, wait until `curl -s https://registry.npmjs.org/NAME | jq -r '."dist-tags".next'` prints the version being released for both packages, approving any version that npmjs.com's Staged Packages tab lists as waiting;
+   a tag pushed earlier makes the `npm` job try to publish through a trusted publisher that does not exist yet, and fail.
+   If the web route fails, publish with a one-time code instead: run `npm login`, then, for each tarball, `npm publish ./TARBALL --access public --tag next --otp CODE`, where `CODE` is a current two-factor authentication code, then `npm logout`, which revokes the session token;
    the npm command line needs a path that is absolute or starts with `./`, because it reads a bare `dir/file.tgz` as a GitHub repository.
    The first tag's Release run then skips npm, because both versions exist.
    The trusted publishers follow on the day of the next tag, `v1.0.0-rc.2` (the owner's answer to question Q12 of the production plan, 2026-11-29), whose run is their first publish.
