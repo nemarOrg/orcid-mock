@@ -64,7 +64,7 @@ Tags, publishing, deploys, account and secret settings, and the release freeze s
 |---|---|---|
 | P0, the pack PR from `docs/production-plan` (it also changes `AGENTS.md` and `.context/plan.md`) | the manager, under the owner's rule (it merged #69 on 2026-11-28) | regular merge |
 | A later checkpoint docs PR from `docs/production-plan` | the manager, after a one-reviewer review | regular merge |
-| A Track A step PR into `main` that is not a release cut (A1.1 to A1.6, A2.3, A4.1, A5.1) | the manager, after the merge gate | squash |
+| A Track A step PR into `main` that is not a release cut (A1.1 to A1.6, A2.3, A2.4, A4.1, A5.1) | the manager, after the merge gate | squash |
 | An Epic B or Epic C phase PR into its epic branch | the manager, after the merge gate | squash |
 | A review-fix or lead fix-card PR into the branch it fixes | the manager, after its review | squash |
 | A release-cut PR (A3.1, A4.2, A5.3, B7, C8): the version bump that the owner tags next | the manager, after the merge gate and outside a release freeze, before the owner step that follows, which then skips its merge step | squash |
