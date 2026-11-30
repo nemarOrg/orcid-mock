@@ -231,6 +231,14 @@ curl -s "$URL/.well-known/openid-configuration" | jq -r .issuer    # prints $URL
   curl -s -X PUT "$URL/__admin/baseline" -H "Authorization: Bearer $ADMIN_TOKEN" \
     -H 'Content-Type: application/json' --data-binary @users.json
   ```
+- **Rotating the token** takes a deploy after the new secret: an active Durable Object can keep its old version, and so accept the old admin token, for up to 300 seconds after a deploy, which is Cloudflare's default ([Durable Objects code updates](https://developers.cloudflare.com/durable-objects/deployments/durable-objects-code-updates/), read 2026-11-30).
+  An immediate code update restarts it on the new token at once:
+  ```bash
+  NEW="$(openssl rand -hex 32)"
+  printf %s "$NEW" | bun x wrangler@4 secret put ADMIN_TOKEN
+  bun x wrangler@4 deploy --durable-objects-code-update-mode immediate
+  ```
+  Then set `ORCID_MOCK_ADMIN_TOKEN` to the new token wherever it is used.
 - **Request bodies are capped at 2 MiB** (`413`), not the server's 8 MiB, because a Worker has 128 MB of memory and parsing a users file takes many times its size.
 - **The conformance suite runs against it** as [against a local mock](#against-the-mock), with the token on the admin calls; its round trip resets the mock:
   ```bash
