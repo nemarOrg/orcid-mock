@@ -480,7 +480,7 @@ Three grants are served:
 |---|---|
 | `authorization_code` | The code, the same `redirect_uri` as at authorize, and the same client; a used, expired, or unknown code is `400 invalid_grant`, and so is a code whose user has since been locked or deactivated; a `/read-limited` code for a client that is no longer a member is `400 invalid_scope`. Either way the code is spent. |
 | `refresh_token` | Rotates both tokens; `scope` may narrow but not widen; `revoke_old` defaults to true and `false` keeps the old tokens valid; a locked or deactivated user is `400 invalid_grant` (the refresh token is not spent), and keeping `/read-limited` for a client that is no longer a member is `400 invalid_scope`, so ask for a narrower `scope`. |
-| `client_credentials` | `/read-public` only; the response is `access_token`, `scope`, `"orcid": null`, `token_type`, and `expires_in`, with neither `name` nor `refresh_token`. |
+| `client_credentials` | `/read-public` only; the response is `access_token`, `scope`, `"orcid": ""`, `token_type`, and `expires_in`, with neither `name` nor `refresh_token`. The empty `orcid` is what ORCID's sandbox answered on 2026-11-30, while ORCID's tutorial, "Read data on a record", still shows `null` and is out of date ([ADR 0020](.context/decisions/0020-client-credentials-orcid.md)); to tell this reply from a signed-in one, look for `name` or `refresh_token`, not for a null `orcid`. |
 
 `POST /oauth/revoke` takes a `token` (access or refresh) and the same client credentials, revokes the pair, and answers 200 with an empty body.
 `POST /__admin/clock` moves the server's clock to expire codes (ten minutes), sessions (24 hours), and tokens (twenty years) without sleeping.
@@ -717,7 +717,7 @@ The cases are listed at the top of [`conformance/conformance.test.ts`](conforman
 
 | Group | Cases |
 |---|---|
-| `T` token endpoint | A client-credentials grant for `/read-public`: ORCID's keys in ORCID's order, with no `refresh_token`; `token_type` `bearer`, `orcid` null, no `name`, and a lifetime over ten years. |
+| `T` token endpoint | A client-credentials grant for `/read-public`: ORCID's keys in ORCID's order, with no `refresh_token`; `token_type` `bearer`, `orcid` the empty string, no `name`, and a lifetime over ten years. |
 | `A` anonymous reads | `personal-details`, `person`, `record`, `works`, `employments`, and `email` of one public record: status, `application/json`, every container's keys in order, every `path`, and the keys and value types of any item present. |
 | `B` reads with a token | The same six reads with the client-credentials bearer token. |
 | `E` error shapes | A wrong client secret (401), a JSON body at the token endpoint (415), a bad bearer (401, the token echoed, no `WWW-Authenticate`), an unknown iD and an iD with a wrong check character (404, error 9016), `Accept: text/csv` (406, error 9001, no `Content-Type`), and 101 put-codes on bulk works (400, error 9042). |

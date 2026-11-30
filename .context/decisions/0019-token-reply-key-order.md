@@ -1,6 +1,6 @@
 # Architecture Decision Record (ADR) 0019: Token replies in the authorization server's key order
 
-**Status:** accepted
+**Status:** accepted; amended by [ADR 0020](0020-client-credentials-orcid.md), which sets the orcid of the client-credentials reply
 **Date:** 2026-11-30
 **Owner:** Seyed Yahya Shirazi
 
