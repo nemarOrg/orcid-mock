@@ -358,9 +358,10 @@ Gate: `gh api repos/nemarOrg/orcid-mock/environments/release/secrets --jq .total
 Goal: the weekly sandbox conformance job runs for real and passes, with all twelve reads checked.
 Gate: `gh api repos/nemarOrg/orcid-mock/environments/conformance/secrets --jq '[.secrets[].name]|sort|join(",")'` prints `ORCID_SANDBOX_CLIENT_ID,ORCID_SANDBOX_CLIENT_SECRET`; then the manager dispatches the sandbox run (runbook section 8, "Run lookup"), `gh run watch RUN --repo nemarOrg/orcid-mock --exit-status` exits 0, and `gh run view RUN --repo nemarOrg/orcid-mock --log | grep -cE '[AB][0-9] .* checked$'` prints exactly `12`.
 
-**A2.3 Sandbox conformance fixes** · host `claude` · tier worker-hard · depends none · **outline** · [card](cards/A2.3.md)
+**A2.3 Sandbox conformance fixes, ADR 0019** · host `claude` · tier worker-hard · depends none · [card](cards/A2.3.md)
 Goal: every case that fails against the sandbox is fixed in the mock or in the assertion, with the reason recorded, and the sandbox run is green.
-Completed by the lead when the first real sandbox run fails (checkpoint CP-S); after it merges, the manager reruns A2.2's check; if A2.2 finishes green without it, the manager sets A2.3 `dropped` (this plan authorizes exactly that state change).
+Completed by the lead at checkpoint CP-S on 2026-11-30, after A2.2's run 46390274230 failed only case T1: the sandbox's client-credentials reply has no `refresh_token` and writes its keys in the order of ORCID's new authorization server, which a production reply of 2026-04-27 shows for the authorization-code grant too, so the mock's token replies take that order and ADR 0019 records it.
+Gate: `SERVER_GATES`, `NODE_GATES`, and `PYTHON_GATES`; the suite against a local mock passes; after it merges, the manager reruns A2.2's check (runbook section 8), which must conclude `success` with exactly `12` checked lines and T1 passed.
 
 **A4.1 Trusted publishing for npm (ADR 0010)** · host `claude` · tier worker-hard · depends A1.2 · [card](cards/A4.1.md)
 Goal: the Release workflow publishes both npm packages through trusted publishing with provenance, moves `next` forward on stable releases, holds no npm token, and documents the first hand publish.
