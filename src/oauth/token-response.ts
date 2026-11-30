@@ -36,52 +36,92 @@ export interface TokenResponseInput {
   auth_time_ms: number | null;
 }
 
-/** The response body, keys in the order they are written; `id_token`, when present, is last. */
-export interface TokenResponseBody {
+/**
+ * The reply to a signed-in grant (authorization code or refresh), keys in the order written.
+ * `name` is the public display name, "" when the name is not public, and `orcid` the bare iD.
+ */
+export interface SignedInTokenBody {
   access_token: string;
-  token_type: "bearer";
   refresh_token: string;
-  expires_in: number;
   scope: string;
-  /** Absent for a client-credentials token. */
-  name?: string;
-  orcid: string | null;
+  /** Only from the authorization-code grant, when the token's scopes include `openid`. */
   id_token?: string;
+  name: string;
+  orcid: string;
+  token_type: "bearer";
+  expires_in: number;
 }
 
 /**
- * Keys in ORCID's documented order: `access_token`, `token_type` ("bearer"), `refresh_token`,
- * `expires_in`, `scope`, then `name` (the public display name, "" when the name is not public)
- * and `orcid`:
- * https://github.com/ORCID/ORCID-Source/blob/b34bb7b5d1e4eb7ac9f63a54a2094d6b37775a5c/orcid-api-web/README.md#L97-L99
- * ORCID's own tutorial writes `orcid` before `name` in one example
- * (https://github.com/ORCID/ORCID-Source/blob/b34bb7b5d1e4eb7ac9f63a54a2094d6b37775a5c/orcid-api-web/tutorial/get_id.md#L65-L66),
- * so the order of those two keys is not settled upstream; orcid-mock follows the README.
- * A client-credentials token has no user: `orcid` is an explicit `null` and there is no `name`
- * key:
- * https://github.com/ORCID/ORCID-Source/blob/b34bb7b5d1e4eb7ac9f63a54a2094d6b37775a5c/orcid-api-web/tutorial/read_public.md#L29
+ * The reply to a client-credentials grant, keys in the order written: there is no user, so no
+ * `name` and an explicit `orcid` null, and no `refresh_token` (ADR 0019).
+ */
+export interface ClientCredentialsTokenBody {
+  access_token: string;
+  scope: string;
+  orcid: null;
+  token_type: "bearer";
+  expires_in: number;
+}
+
+/** The response body; `orcid` tells the two replies apart. */
+export type TokenResponseBody = SignedInTokenBody | ClientCredentialsTokenBody;
+
+/**
+ * Keys in the order of ORCID's authorization server, which ORCID's registry has proxied the token
+ * endpoint to since April 2026 and whose reply the registry passes through unchanged, as a string:
+ * https://github.com/ORCID/ORCID-Source/blob/0a3c899794a694441c89ac47e29cbcc40de0721b/orcid-core/src/main/java/org/orcid/core/oauth/authorizationServer/AuthorizationServerUtil.java#L341-L344
+ * That server's source is not public (ADR 0004), so each order is the one observed, written out
+ * as a literal (ADR 0019):
+ * - Client credentials: `access_token`, `scope`, `orcid` (null), `token_type`, `expires_in`, with
+ *   no `name` and no `refresh_token`, as sandbox.orcid.org answered in conformance run 46390274230
+ *   on 2026-11-30 (https://github.com/nemarOrg/orcid-mock/actions/runs/46390274230). ORCID's
+ *   current tutorial shows the same five keys, in another order, with `"token_type":"bearer"`,
+ *   `"expires_in":631138518`, `"scope":"/read-public"`, and `"orcid":null`
+ *   (https://info.orcid.org/documentation/api-tutorials/api-tutorial-read-data-on-a-record/,
+ *   read 2026-11-30), and RFC 6749 section 4.4.3 says "A refresh token SHOULD NOT be included".
+ * - Authorization code: `access_token`, `refresh_token`, `scope`, `name`, `orcid`, `token_type`,
+ *   `expires_in`, as a production `/authenticate` reply posted on 2026-04-27, after the upgrade,
+ *   to the ORCID API Users group shows it (https://groups.google.com/g/orcid-api-users/c/0a3rR6_zVjs).
+ * - Refresh: not observed; assumed to be the authorization-code reply's keys and order.
+ * - `id_token`: its place is not observed. It goes before `name`, on the inference that the
+ *   server adds it when it issues the token, before `name` and `orcid` join the reply.
+ * Both observed orders are how Java's `java.util.HashMap` iterates over those keys, one mechanism;
+ * the mock writes the orders out instead of emulating it, so a key ORCID adds needs a new decision.
  *
- * This is the one place an `id_token` is added: last, after `orcid`, when the grant is
- * "authorization_code" and the token's scopes include `openid`. The refresh path and client
- * credentials carry none (ORCID's legacy implementation, removed upstream, added it only when
- * the scope held `openid` and did not add it on refresh:
- * https://github.com/ORCID/ORCID-Source/blob/7eeb1e7709760f328f5d3f72ebf2629f0a5d54c9/orcid-core/src/main/java/org/orcid/core/oauth/openid/OpenIDConnectTokenEnhancer.java#L66-L71
- * and the token-response example with `openid` puts `id_token` after `orcid`:
- * https://github.com/ORCID/ORCID-Source/blob/b34bb7b5d1e4eb7ac9f63a54a2094d6b37775a5c/orcid-web/ORCID_AUTH_WITH_OPENID_CONNECT.md#L45).
+ * This is the one place an `id_token` is added, when the grant is "authorization_code" and the
+ * token's scopes include `openid`. The refresh path and client credentials carry none (ORCID's
+ * legacy implementation, removed upstream, added it only when the scope held `openid` and did not
+ * add it on refresh, ADR 0006:
+ * https://github.com/ORCID/ORCID-Source/blob/7eeb1e7709760f328f5d3f72ebf2629f0a5d54c9/orcid-core/src/main/java/org/orcid/core/oauth/openid/OpenIDConnectTokenEnhancer.java#L66-L71).
  * `input.deps` is here for the store and the public base URL.
  */
 export async function buildTokenResponse(input: TokenResponseInput): Promise<TokenResponseBody> {
   const { token, user } = input;
-  const common = {
-    access_token: token.access_token,
-    token_type: "bearer" as const,
-    refresh_token: token.refresh_token,
-    expires_in: EXPIRES_IN_SECONDS,
-    scope: formatScopes(token.scopes),
-  };
-  if (user === null) return { ...common, orcid: null };
-  const body = { ...common, name: publicDisplayName(user), orcid: user.orcid };
-  if (input.grant !== "authorization_code" || !token.scopes.includes("openid")) return body;
+  const scope = formatScopes(token.scopes);
+  if (user === null) {
+    // The token record holds a refresh token, which the `Store` contract requires of every token,
+    // and the reply leaves it out (ADR 0019).
+    return {
+      access_token: token.access_token,
+      scope,
+      orcid: null,
+      token_type: "bearer",
+      expires_in: EXPIRES_IN_SECONDS,
+    };
+  }
+  const name = publicDisplayName(user);
+  if (input.grant !== "authorization_code" || !token.scopes.includes("openid")) {
+    return {
+      access_token: token.access_token,
+      refresh_token: token.refresh_token,
+      scope,
+      name,
+      orcid: user.orcid,
+      token_type: "bearer",
+      expires_in: EXPIRES_IN_SECONDS,
+    };
+  }
   // The authorization-code grant takes `auth_time_ms` from the consumed code, which always has
   // one; the input type allows null because the refresh and client-credentials grants share it.
   if (input.auth_time_ms === null) throw new Error("an authorization code carries a sign-in time");
@@ -95,5 +135,14 @@ export async function buildTokenResponse(input: TokenResponseInput): Promise<Tok
     amr: input.amr,
     nonce: input.nonce,
   });
-  return { ...body, id_token };
+  return {
+    access_token: token.access_token,
+    refresh_token: token.refresh_token,
+    scope,
+    id_token,
+    name,
+    orcid: user.orcid,
+    token_type: "bearer",
+    expires_in: EXPIRES_IN_SECONDS,
+  };
 }

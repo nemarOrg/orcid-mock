@@ -199,16 +199,21 @@ export interface TokenReply {
   json: Record<string, unknown> | null;
 }
 
-/** A successful token response; `name` is absent for client credentials. */
+/**
+ * A successful signed-in token response (authorization code or refresh), keys in the order the
+ * mock writes them (ADR 0019). A client-credentials reply has no `refresh_token` and no `name`,
+ * and `orcid` null, so a test reads it from `TokenReply.json` and not as this type.
+ */
 export interface TokenResponse {
   access_token: string;
-  token_type: string;
   refresh_token: string;
-  expires_in: number;
   scope: string;
-  name?: string;
-  orcid: string | null;
+  /** Only from the authorization-code grant with the `openid` scope. */
   id_token?: string;
+  name: string;
+  orcid: string;
+  token_type: string;
+  expires_in: number;
 }
 
 /** `Authorization: Basic ...` for a client. */

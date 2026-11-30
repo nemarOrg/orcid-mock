@@ -30,23 +30,19 @@ const NASTY_STATE = "a&b=c+d é日本 %41 ?x#y/z";
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}";
 const advance = (seconds: number) => server.admin("POST", "/clock", { advance_seconds: seconds });
 
+// The key orders of ORCID's authorization server (ADR 0019): the authorization-code reply as a
+// production reply showed it, which the refresh reply is assumed to share, and the
+// client-credentials reply as the sandbox answered it.
 const CODE_KEYS = [
   "access_token",
-  "token_type",
   "refresh_token",
-  "expires_in",
   "scope",
   "name",
   "orcid",
-];
-const CREDENTIALS_KEYS = [
-  "access_token",
   "token_type",
-  "refresh_token",
   "expires_in",
-  "scope",
-  "orcid",
 ];
+const CREDENTIALS_KEYS = ["access_token", "scope", "orcid", "token_type", "expires_in"];
 
 /** The text of an OAuth error body, to assert ORCID's key order on the raw bytes. */
 const errorText = (error: string, description: string) =>
@@ -73,9 +69,9 @@ describe("the headless round trip", () => {
     expect(Object.keys(reply.json ?? {})).toEqual(CODE_KEYS);
     expect(reply.text).toMatch(
       new RegExp(
-        `^\\{"access_token":"${UUID}","token_type":"bearer","refresh_token":"${UUID}",` +
-          `"expires_in":631138518,"scope":"/authenticate","name":"A\\. Fennimore",` +
-          `"orcid":"${ids.alder}"\\}$`,
+        `^\\{"access_token":"${UUID}","refresh_token":"${UUID}","scope":"/authenticate",` +
+          `"name":"A\\. Fennimore","orcid":"${ids.alder}","token_type":"bearer",` +
+          `"expires_in":631138518\\}$`,
       ),
     );
     expect(reply.json?.access_token).not.toBe(reply.json?.refresh_token);
@@ -110,9 +106,18 @@ describe("the headless round trip", () => {
   });
 
   // The id_token itself is verified in tests/oidc.test.ts; here only its place in the response.
-  test("an openid grant adds an id_token after orcid", async () => {
+  test("an openid grant adds an id_token after scope, before name", async () => {
     const token = await obtainToken(server, { orcid: ids.alder, scope: "openid" });
-    expect(Object.keys(token)).toEqual([...CODE_KEYS, "id_token"]);
+    expect(Object.keys(token)).toEqual([
+      "access_token",
+      "refresh_token",
+      "scope",
+      "id_token",
+      "name",
+      "orcid",
+      "token_type",
+      "expires_in",
+    ]);
   });
 
   test("name follows the public display name rule", async () => {
@@ -620,16 +625,6 @@ describe("refresh_token", () => {
     );
   });
 
-  test("a client-credentials token refreshes into another client-credentials token", async () => {
-    const credentials = await clientCredentials(server);
-    const reply = await refreshTokens(server, {
-      refreshToken: String(credentials.json?.refresh_token),
-    });
-    expect(reply.status).toBe(200);
-    expect(Object.keys(reply.json ?? {})).toEqual(CREDENTIALS_KEYS);
-    expect(reply.json?.orcid).toBeNull();
-  });
-
   test("a refresh token whose user was deleted cannot be used, and a recreated user does not revive it", async () => {
     const original = await first();
     const { body: alder } = await server.admin<Record<string, unknown>>(
@@ -665,7 +660,7 @@ describe("refresh_token", () => {
 });
 
 describe("client_credentials", () => {
-  test("gives a /read-public token with orcid null and no name, in ORCID's key order", async () => {
+  test("gives a /read-public token with orcid null, no name, and no refresh token, in ORCID's key order", async () => {
     for (const client of ["public", "member"] as const) {
       for (const scope of [undefined, "/read-public", "", "  /read-public  "]) {
         const reply = await clientCredentials(server, { client, scope });
@@ -677,10 +672,11 @@ describe("client_credentials", () => {
           scope: "/read-public",
           orcid: null,
         });
+        expect(reply.json).not.toHaveProperty("refresh_token");
         expect(reply.text).toMatch(
           new RegExp(
-            `^\\{"access_token":"${UUID}","token_type":"bearer","refresh_token":"${UUID}",` +
-              `"expires_in":631138518,"scope":"/read-public","orcid":null\\}$`,
+            `^\\{"access_token":"${UUID}","scope":"/read-public","orcid":null,` +
+              `"token_type":"bearer","expires_in":631138518\\}$`,
           ),
         );
         expect(reply.text).not.toContain('"name"');

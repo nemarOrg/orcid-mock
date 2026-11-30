@@ -432,20 +432,21 @@ describe("the id_token", () => {
     }
   });
 
-  test("id_token is the last key of the response, after orcid", async () => {
+  // The place of id_token is inferred, not observed (ADR 0019): after scope and before name.
+  test("id_token goes between scope and name in the response", async () => {
     const authorized = await authorizeAs(server, { orcid: ids.alder, scope: "openid" });
     const reply = await exchangeCode(server, { code: authorized.code });
     expect(Object.keys(reply.json ?? {})).toEqual([
       "access_token",
-      "token_type",
       "refresh_token",
-      "expires_in",
       "scope",
+      "id_token",
       "name",
       "orcid",
-      "id_token",
+      "token_type",
+      "expires_in",
     ]);
-    expect(reply.text).toMatch(/,"orcid":"[0-9X-]+","id_token":"[\w-]+\.[\w-]+\.[\w-]+"\}$/);
+    expect(reply.text).toMatch(/,"scope":"openid","id_token":"[\w-]+\.[\w-]+\.[\w-]+","name":/);
   });
 
   test("scope openid among others still returns one", async () => {
@@ -829,7 +830,7 @@ describe("userinfo refuses with ORCID's one 403", () => {
     const rotated = await obtainToken(server, { orcid: ids.alder, scope: "openid" });
     expect((await refreshTokens(server, { refreshToken: rotated.refresh_token })).status).toBe(200);
 
-    const credentials = (await clientCredentials(server)).json as unknown as TokenResponse;
+    const credentials = String((await clientCredentials(server)).json?.access_token);
     const limitedOnly = await obtainToken(server, {
       orcid: ids.alder,
       scope: "/read-limited",
@@ -841,7 +842,7 @@ describe("userinfo refuses with ORCID's one 403", () => {
       ["a revoked token", bearer(revoked.access_token)],
       ["an access token that a refresh rotated out", bearer(rotated.access_token)],
       ["a refresh token", bearer(live.refresh_token)],
-      ["a /read-public client-credentials token", bearer(credentials.access_token)],
+      ["a /read-public client-credentials token", bearer(credentials)],
       ["a /read-limited token, which has no /authenticate", bearer(limitedOnly.access_token)],
       ["a bearer header with nothing after it", () => getUserinfo("Bearer")],
       ["another scheme", () => getUserinfo(`Basic ${live.access_token}`)],
