@@ -215,3 +215,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-30T07:36-08:00 | B4 PR #122 (b19c79b, 1063 pass, CI green); r1 panel code/tests/errors; lead call on base-path deviation (ADR 0013 vs card) and signing-key fixture |
 | 2026-11-30T07:36-08:00 | B4 r1 panel + lead call running; Q13 owner retrying the command |
 | 2026-11-30T07:38-08:00 | lead-b4-1/2 merged to docs/production-plan 2681a10 (B4 card wording, CP4 carried item for C2) |
+| 2026-11-30T07:39-08:00 | B4 r1 fixes running; Q13 owner rerunning the command |
