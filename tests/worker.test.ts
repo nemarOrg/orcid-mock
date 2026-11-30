@@ -496,6 +496,23 @@ describe("a Worker without a usable setting answers every request 500 and names 
     }
   });
 
+  test("a token of exactly 32 characters is accepted, and opens the admin API", async () => {
+    const shortest = "s".repeat(32);
+    const other = await start({ PUBLIC_BASE_URL, ADMIN_TOKEN: shortest });
+    try {
+      const users = await other.fetch("/__admin/users", {
+        headers: { authorization: `Bearer ${shortest}` },
+      });
+      expect(users.status).toBe(200);
+      const prefix = await other.fetch("/__admin/users", {
+        headers: { authorization: `Bearer ${shortest.slice(1)}` },
+      });
+      expect(prefix.status).toBe(401);
+    } finally {
+      await other.stop();
+    }
+  });
+
   test("the TENANT binding is missing", async () => {
     await expectMisconfigured(BINDINGS, /TENANT Durable Object binding is not set/, {
       tenant: false,
