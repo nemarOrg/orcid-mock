@@ -329,6 +329,24 @@ describe("a Worker whose PUBLIC_BASE_URL has a path", () => {
     expect(response.headers.get("set-cookie")).toContain("Path=/orcid;");
   });
 
+  test("forwards a request body under the base path, and caps it", async () => {
+    const form = new URLSearchParams({
+      grant_type: "client_credentials",
+      client_id: CLIENTS.public.client_id,
+      client_secret: CLIENTS.public.client_secret,
+    }).toString();
+    const headers = { "content-type": "application/x-www-form-urlencoded" };
+    const token = await routed.fetch("/orcid/oauth/token", { method: "POST", headers, body: form });
+    expect(token.status).toBe(200);
+    expect(((await token.json()) as { token_type: string }).token_type).toBe("bearer");
+    const over = await routed.fetch("/orcid/oauth/token", {
+      method: "POST",
+      headers,
+      body: `${form}&padding=${"a".repeat(WORKER_CAP)}`,
+    });
+    expect(over.status).toBe(413);
+  });
+
   test("answers 404 itself outside the base path, matched as whole segments", async () => {
     for (const path of ["/v3.0/x/nope", "/orcidx/v3.0/x/nope", "/ORCID/v3.0/x/nope", "/"]) {
       const response = await routed.fetch(path);
