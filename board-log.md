@@ -117,3 +117,5 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-29T18:47-08:00 | tick: still waiting on owner A3.2 (no tag, npm not found) and A2.2 (sandbox signup); conformance secrets 0; CP-W after 05:23 UTC |
 | 2026-11-29T19:47-08:00 | tick: still waiting on owner A3.2 (no tag, npm not found) and A2.2 (sandbox signup); CP-W after 05:23 UTC |
 | 2026-11-29T20:46-08:00 | tick: still waiting on owner A3.2 (no tag, npm not found) and A2.2 (sandbox signup); CP-W after 05:23 UTC |
+| 2026-11-29T21:45-08:00 | CP-W: Monday sandbox run 46359808903 success but sandbox job skipped (secrets missing, A2.2 open); lead called for CP-W |
+| 2026-11-29T21:45-08:00 | CP-W in progress: lead running |
