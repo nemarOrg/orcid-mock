@@ -1,7 +1,7 @@
 # Production plan: every distribution path usable
 
 **Status:** approved by the owner on 2026-11-28 (question Q0); pack review dispositioned (Appendix A); the owner's answers to Q0 to Q5 are in section 6
-**Date:** 2026-11-28, revised the same day after the pack review, and after A1.1's stop (decision D16)
+**Date:** 2026-11-28, revised the same day after the pack review, and after A1.1's stop (decision D16); revised 2026-11-29 after the owner named the npm scope (decision D17)
 **Lead:** plan lead, Opus at `xhigh`
 **Seeded by:** [`advisor-2026-11-28.md`](advisor-2026-11-28.md), a long-horizon advisor consult (strong input, not binding; where this plan differs, section 3 says why)
 
@@ -60,7 +60,7 @@ Nothing is dispatched before the owner approves this plan (question Q0) and the 
 |---|---|---|
 | P0, the pack PR from `docs/production-plan` (it also changes `AGENTS.md` and `.context/plan.md`) | the owner, after its one-reviewer review | regular merge |
 | A later checkpoint docs PR from `docs/production-plan` that touches only `.context/plans/production/**` | the manager, after a one-reviewer review | regular merge |
-| A Track A step PR into `main` that is not a release cut (A1.1, A1.2, A1.3, A2.3, A4.1, A5.1) | the manager, after the merge gate | squash |
+| A Track A step PR into `main` that is not a release cut (A1.1, A1.2, A1.3, A1.4, A1.5, A2.3, A4.1, A5.1) | the manager, after the merge gate | squash |
 | An Epic B or Epic C phase PR into its epic branch | the manager, after the merge gate | squash |
 | A review-fix or lead fix-card PR into the branch it fixes | the manager, after its review | squash |
 | A release-cut PR (A3.1, A4.2, A5.3, B7, C8): the version bump that the owner tags next | the owner, as the first action of the owner step that follows | squash |
@@ -261,6 +261,15 @@ Rejected: per-array `maxItems` (nested arrays multiply, so per-array bounds that
 A1.4 depends only on P0 and runs beside A1.1, A1.2, and A4.1, so rc.1 waits for it only if it takes longer than those three (risk R21); B2.1 depends on it, so the baseline upload is built on the bounded loader.
 The lead added this decision on 2026-11-28, after the owner approved the plan; it moves no owner step and no target date.
 
+**D17. Both npm packages publish under the scope `@nemar-org`, renamed on `main` before rc.1 is tagged (ADR 0017, written in A1.5).**
+On 2026-11-29 the owner answered A2.1 (issue #75): the scope is `@nemar-org`, the scope of the npm account `nemar-org` (`https://www.npmjs.com/~nemar-org`) that owns and publishes nemar-cli, not the `@nemarorg` that this plan and the repository assumed.
+No npm scope `nemarorg` exists (`https://registry.npmjs.org/-/org/nemarorg/package` answers "Scope not found"), and nothing is published anywhere (npm and PyPI answer 404, no tags), so the rename breaks no user; only the npm scope changes: the GitHub organization `nemarOrg`, the image `ghcr.io/nemarorg/orcid-mock` (the registry lowercases the organization), the Action, and the PyPI project `orcid-mock-testing` keep their names.
+A1.5 renames `@nemarorg` to `@nemar-org` and the tarball names `nemarorg-orcid-mock-*` to `nemar-org-orcid-mock-*` by one substitution in every tracked file outside the ADRs and this pack, rewords three sentences of `RELEASING.md`, and writes ADR 0017, which amends ADRs 0005, 0008, and 0010 through their status lines and index entries only: an accepted ADR's text is never rewritten (`.context/decisions/README.md`, Convention), so those three keep the old name as history.
+A3.2 depends on A1.5, so the tag lands on a commit that has it; A3.1's release cut (PR #106) is already on `main` and is not redone, because the rename changes no version, and A3.2's own dry run checks the renamed tarballs.
+Epic B takes the rename in at the next epic sync, resolved by `scripts/merge-scope-rename.sh` and `scripts/merge-adr-index.sh` (runbook section 3), which the lead tested on a scratch merge of the epic branch at `f44b82b`.
+Rejected: an npm organization `nemarorg` to match the image path (the owner chose the account that already holds nemar-cli's trusted publishing), and unscoped names (nothing ties them to NEMAR, and anyone can publish a look-alike).
+The lead added this decision on 2026-11-29; it adds one step before rc.1's tag and moves no target date.
+
 ## 4. Steps
 
 The board's Steps table holds the same steps in dispatch order (identifiers are stable labels, so A4.1 runs before A3.1).
@@ -305,6 +314,11 @@ Goal: no users file and no admin body under the 8 MiB cap can make fixture valid
 Gate: `SERVER_GATES` with every existing test unchanged; `bun test tests/fixture-limits.test.ts` passes; `bun run schema && git diff --exit-code fixtures/users.schema.json` exits 0.
 Owns: `src/fixtures/schema.ts`, `src/fixtures/load.ts`, `src/routes/admin.ts` (the client upsert's validation only), `fixtures/users.schema.json` (regenerated), `tests/fixture-limits.test.ts` (new), ADR 0016 (new), the ADR index, the status line of ADR 0003, and one sentence each in the README's "The users file" and "The admin API".
 
+**A1.5 npm scope `@nemar-org` (ADR 0017)** · host `claude` · tier worker · depends A4.1 · [card](cards/A1.5.md)
+Goal: `main` names both npm packages under `@nemar-org` everywhere except in the text of accepted ADRs, the tarballs carry the new names, and ADR 0017 records the scope, before A3.2 tags rc.1 (decision D17).
+Gate: `git grep -c -e '@nemarorg' -e 'nemarorg-orcid-mock' HEAD -- . ':!.context/plans/production/' ':!.context/decisions/0017-npm-scope.md'` prints only the three lines of ADRs 0005, 0008, and 0010; every other changed file equals its base under the substitution; `SERVER_GATES`; `NODE_GATES`; `WORKFLOW_GATES`; a dry run of `release.yml` on the PR branch exits 0 and uploads `nemar-org-orcid-mock-1.0.0-rc.1.tgz` and `nemar-org-orcid-mock-testing-1.0.0-rc.1.tgz`.
+Owns: the 15 files the substitution touches (the two manifests and lockfiles, `clients/node/README.md`, `clients/node/src/playwright.ts`, the two package tests, `tests/npm-tags.test.ts`, `scripts/npm-tags.ts`, `.github/workflows/release.yml`, `README.md`, `RELEASING.md` with three reworded sentences of owner checklist item 4, `.context/plan.md`, and `.memory/playwright-runner-and-ts-packages.md`), ADR 0017 (new), the ADR index, and the status lines of ADRs 0005, 0008, and 0010 (ADR 0010's taken over from A5.1).
+
 **A2.1 Owner: npm scope, OIDC check, Python Package Index (PyPI) pending publisher, public packages** · host `owner` · depends none · [card](cards/A2.1.md)
 Goal: everything rc.1 needs from the owner's accounts exists (the npm account behind nemar-cli owns the `@nemarorg` scope), the owner reports whether npm allows a trusted publisher before a package exists, and no npm token is stored anywhere.
 Gate: `gh api repos/nemarOrg/orcid-mock/environments/release/secrets --jq .total_count` prints `0`; the owner's report confirms the `@nemarorg` organization, the PyPI pending publisher's four values, and the organization setting that allows public packages.
@@ -327,7 +341,7 @@ Goal: a PR that sets all three versions to `1.0.0-rc.1` and passes a release dry
 Gate: the three-version check in the card; `SERVER_GATES`; a dry run of `release.yml` on the PR branch exits 0 under `gh run watch --exit-status`.
 Owns: `package.json`, `clients/node/package.json`, `clients/python/pyproject.toml` (the `version` lines), `clients/python/uv.lock`.
 
-**A3.2 Owner: merge, trusted publishers or a minimal hand creation, tag `v1.0.0-rc.1`, make the image public** · host `owner` · depends A3.1, A2.1 · [card](cards/A3.2.md)
+**A3.2 Owner: merge, trusted publishers or a minimal hand creation, tag `v1.0.0-rc.1`, make the image public** · host `owner` · depends A3.1, A2.1, A1.5 · [card](cards/A3.2.md)
 Goal: rc.1 is public on every channel, its npm packages published through OIDC if npm allowed it in A2.1, or created by the owner's minimal hand publish otherwise (decision D5).
 Gate (the manager runs these after the owner reports): the registry checks of runbook section 8 for `1.0.0-rc.1` (npm `next` on both packages, PyPI `1.0.0rc1`, an anonymous image manifest), `gh release view v1.0.0-rc.1 --repo nemarOrg/orcid-mock --json isPrerelease --jq .isPrerelease` prints `true`, and the services smoke run on `ghcr.io/nemarorg/orcid-mock:1.0.0-rc.1` exits 0 under `gh run watch --exit-status`.
 
@@ -341,7 +355,7 @@ Gate: `curl -s https://registry.npmjs.org/@nemarorg%2forcid-mock/1.0.0-rc.2 | jq
 **A5.1 README: which way to run it, versioning; supported versions** · host `claude` · tier worker · depends A3.2 · [card](cards/A5.1.md)
 Goal: the README opens with a table of the four paths, has a "Versioning" section naming the public surface, every install command works against rc.1, and `SECURITY.md` says which versions get fixes.
 Gate: `grep -c '^## Which way to run it' README.md` and `grep -c '^## Versioning' README.md` each print `1`; each command the card lists prints what it says, quoted in the report.
-Owns: `README.md` (except Contributing), `SECURITY.md` (one supported-versions line), the Bun version in the header comment of `clients/node/src/client.ts`, the status line of ADR 0010.
+Owns: `README.md` (except Contributing), `SECURITY.md` (one supported-versions line), and the Bun version in the header comment of `clients/node/src/client.ts` (ADR 0010's status line moved to A1.5 on 2026-11-29).
 
 **A5.2 Seam review of Track A before `1.0.0`** · host `claude` · tier reviewer · depends A4.3, A5.1, A2.2, A1.3 · [card](cards/A5.2.md)
 Goal: a `project:pr-review-toolkit` seam review of everything merged to `main` since `15ea4b4` finds every Track A goal met.
@@ -449,7 +463,7 @@ Targets, not deadlines; the risks in [`risks.md`](risks.md) carry the dates on w
 | Plan approved, pack on `main` | Q0, P0 | 2026-11-30 |
 | Security, fixture limits, and pins on `main` | A1.1, A1.4, A1.2 | 2026-12-02 |
 | Trusted-publishing job on `main` | A4.1 | 2026-12-04 |
-| `v1.0.0-rc.1` public | A2.1, A3.1, A3.2 | 2026-12-07 |
+| `v1.0.0-rc.1` public | A2.1, A3.1, A1.5, A3.2 | 2026-12-07 |
 | Sandbox green | A2.2 (and A2.3 if needed) | 2026-12-10 |
 | `v1.0.0-rc.2` on trusted publishing | A4.2, A4.3 | 2026-12-11 |
 | `v1.0.0` public | A1.3, A5.1 to A5.4 | 2026-12-18 |
@@ -458,7 +472,7 @@ Targets, not deadlines; the risks in [`risks.md`](risks.md) carry the dates on w
 | `v1.1.0` public | B7, B8 | 2027-01-08 |
 | `v1.2.0` live | C1 to C9 | 2027-02-12 |
 
-The critical path is Q0, P0, A1.1, A1.2, A4.1, A3.1, A3.2, A4.2, A4.3, A5.2, A5.3, A5.4, then B6, then CP4 and all of Epic C.
+The critical path is Q0, P0, A1.1, A1.2, A4.1, A3.1, A1.5, A3.2, A4.2, A4.3, A5.2, A5.3, A5.4, then B6, then CP4 and all of Epic C.
 A1.4 runs beside A1.1, A1.2, and A4.1, and joins the critical path at A3.1 only if it takes longer than they do (risk R21).
 The owner's steps and answers are the likeliest delays; the manager notifies on each the tick it becomes ready, and at most once a day after.
 
