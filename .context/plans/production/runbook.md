@@ -281,6 +281,8 @@ The skill's "Never" list, and for this project:
 
 - Push or move a tag, create or edit a GitHub Release, approve an environment deployment, or rerun a release job that waits on an environment.
 - Run `npm publish`, `npm dist-tag`, `bun publish`, `uv publish`, `wrangler deploy`, `wrangler secret`, or `wrangler delete`, or change repository, organization, environment, secret, variable, ruleset, or package-visibility settings.
+  One exception, the owner's decision of 2026-11-30: in A3.2's hand publish, and only when the owner asks for it in the session, you type step 4's web route (`npm login --auth-type=web`, the two `script -q /dev/null npm publish ... --auth-type=web` commands, `npm logout`) while the owner signs in and approves two-factor authentication in the owner's own browser;
+  you run `npm logout` in the same session as soon as the publishes return, never run `npm token`, never read, print, or copy `~/.npmrc` (it holds the session token until the logout), and never handle a token or a one-time code, so the `--otp` fallback is the owner's to type.
 - Merge a PR in another repository or a Dependabot PR; merge any PR before its `project:pr-review-toolkit` review has converged, every finding is addressed, and every check is green on its final head (the owner's rule of 2026-11-28, plan section 0.4); merge anything into `main` during a release freeze.
 - Use `[skip ci]` in any commit.
 - Dispatch the frontier tier except on a trigger in plan section 0.6.
