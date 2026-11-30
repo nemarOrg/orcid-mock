@@ -300,6 +300,9 @@ describe("describeOrcid", () => {
       "https://orcid.org/0009-0007-4764-9720",
       "https://example.org/0000-0002-1825-0097",
       "https://orcid.org/0000-0002-1825-0097/record",
+      // Text around a valid address: the whole value must be the address.
+      "SECRET https://orcid.org/0000-0002-1825-0097",
+      "https://orcid.org/0000-0002-1825-0097\nSECRET",
     ]) {
       const description = describe_(value);
       expect(description).toStartWith(`another string: length ${value.length}; `);
