@@ -496,10 +496,10 @@ Targets, not deadlines; the risks in [`risks.md`](risks.md) carry the dates on w
 | Plan approved, pack on `main` | Q0, P0 | 2026-11-30 |
 | Security, fixture limits, and pins on `main` | A1.1, A1.4, A1.2 | 2026-12-02 |
 | Trusted-publishing job on `main` | A4.1 | 2026-12-04 |
-| `v1.0.0-rc.1` public | A2.1, A3.1, A1.5, A1.7, A3.2 | 2026-12-07 |
-| Sandbox green | A2.2 (and A2.3 if needed) | 2026-12-10 |
-| `v1.0.0-rc.2` on trusted publishing | A1.6, A4.2, A4.3 | 2026-12-11 |
-| `v1.0.0` public | A1.3, A5.1 to A5.4 | 2026-12-18 |
+| `v1.0.0-rc.1` public | A2.1, A3.1, A1.5, A1.7, A3.2 | 2026-12-07; met 2026-11-30 |
+| Sandbox green | A2.2 (and A2.3 if needed) | 2026-12-03 (2026-12-10 before CP1) |
+| `v1.0.0-rc.2` on trusted publishing | A1.6, A4.2, A4.3 | 2026-12-04 (2026-12-11 before CP1) |
+| `v1.0.0` public | A1.3, A5.1 to A5.4 | 2026-12-11 (2026-12-18 before CP1) |
 | Epic B verified on a real account | B1 to B5 | 2026-12-18 |
 | Epic B on `main`, CP4 | B6 | 2026-12-21 |
 | `v1.1.0` public | B7, B8 | 2027-01-08 |
@@ -507,11 +507,15 @@ Targets, not deadlines; the risks in [`risks.md`](risks.md) carry the dates on w
 
 Read at CP-W on 2026-11-30: the first three milestones were met on 2026-11-28 and 2026-11-29, ahead of their targets (P0 #69, A1.1 #95, A1.4 #100, A1.2 #99, A4.1 #102), and rc.1 waits only on the owner's A3.2; no target moved (risk R10).
 Later that day A3.2 went back to wait for A1.7, the unscoped rename (decision D18); A1.7 is about half a day, so the rc.1 target of 2026-12-07 still stands.
+Read at CP1 on 2026-11-30: rc.1 went public that day (A3.2, Release run 46386483765 at `a2cbcd5`), a week before its target, so the three Track A milestones after it move a week earlier.
+The sandbox-green date follows A2.3, a one-day card in progress since CP-S, with its review and the sandbox rerun; rc.2 follows a day later (A4.2's two hours, then the owner's half day of A4.3); and `1.0.0` keeps its week after rc.2 (A1.3 merged on 2026-11-29, and A5.1 is ready).
+Epic B's dates stay: B6 waits for B5 (2026-12-18) as well as A5.4, and nothing from Epic B reaches `main` before `v1.0.0` (decision D2), so `1.1.0` and `1.2.0` stay too.
+The dates in [`risks.md`](risks.md) stay as they are (R1 on 2026-12-19, R5 on 2026-12-10): they are the days on which nobody may keep hoping, not targets.
 
 The critical path is Q0, P0, A1.1, A1.2, A4.1, A3.1, A1.5, A1.7, A3.2, A4.2, A4.3, A5.2, A5.3, A5.4, then B6, then CP4 and all of Epic C.
 A1.4 runs beside A1.1, A1.2, and A4.1, and joins the critical path at A3.1 only if it takes longer than they do (risk R21).
-A1.6 runs during rc.1's release freeze and joins the critical path at A4.2 only if it is not merged when A3.2 is done; the lead then decides at CP1 whether A4.2 waits for it or the dependency moves to A5.3.
-A2.3, completed at CP-S on 2026-11-30, joins the critical path at A4.2: rc.2 must carry the token replies of ADR 0019, which `1.0.0` freezes, and A2.3's target is the sandbox-green date, 2026-12-10, a day before rc.2's.
+A1.6 merged on 2026-11-30 (PR #112, `d13a969`), before A3.2 was done, so it never joined the critical path, and A4.2 keeps it in Depends, already met (CP1).
+A2.3, completed at CP-S on 2026-11-30, joins the critical path at A4.2: rc.2 must carry the token replies of ADR 0019, which `1.0.0` freezes, and A2.3's target is the sandbox-green date, 2026-12-03 since CP1, a day before rc.2's; from CP1 it is the only step A4.2 still waits for.
 The owner's steps and answers are the likeliest delays; the manager notifies on each the tick it becomes ready, and at most once a day after.
 
 ## 6. Open judgment calls for the owner
