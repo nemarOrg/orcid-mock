@@ -205,3 +205,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-30T05:52-08:00 | waiting on owner Q13 (A2.4); A4.2 waits A2.4; observe round 2026-12-01 if unanswered |
 | 2026-11-30T06:52-08:00 | A5.1 dispatched (issue #81, worktree a5-1-readme-paths from 7959130); missed as ready on the 03:54-05:52 ticks |
 | 2026-11-30T06:52-08:00 | A5.1 worker running; waiting on owner Q13 (A2.4) |
+| 2026-11-30T07:00-08:00 | A5.1 PR #121 (6cd35a8, gates green, 918 pass); r1 reviewer dispatched. Patch note for RELEASING.md owner: npm latest is rc.1 on both packages |
