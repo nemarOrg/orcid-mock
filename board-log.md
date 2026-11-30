@@ -167,3 +167,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-30T01:10-08:00 | A3.2 done: v1.0.0-rc.1 public on npm (orcid-mock, orcid-mock-testing next), PyPI 1.0.0rc1, GHCR public, prerelease GitHub Release; freeze ends. CP1 due (lead); carry: runbook 9 Never still lists tag push, owner directed it 2026-11-30; A3.2 Linux script form lacks -e; npm first publish set latest=1.0.0-rc.1 on orcid-mock-testing |
 | 2026-11-30T01:10-08:00 | budget reset (daily): Agents today was 40 |
 | 2026-11-30T01:10-08:00 | A3.2 done; CP1 due |
+| 2026-11-30T01:19-08:00 | A2.2: sandbox record ready (0009-0007-4764-972X), developer app saved; manager did not view the credentials page |
