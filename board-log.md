@@ -232,3 +232,7 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-30T08:25-08:00 | lead-a24-3, lead-b4-3, lead-b4-4 merged d5254ca; owner allowed Agents today up to 40; A2.4 fix round (c) dispatched; B4 S4 docs sent |
 | 2026-11-30T08:25-08:00 | A2.4 fix round (c) and B4 S4 docs running |
 | 2026-11-30T08:32-08:00 | A2.4 fix round (c) PR #124 (da39216, 928 pass, CI green, ADR 0020). rc.2 notes: client-credentials orcid null -> "" |
+| 2026-11-30T08:38-08:00 | A2.4 fix merged a44c951 (#124, ADR 0020). Sandbox run 46464060382: success, 12 checked, T1 (pass). A2.2 done. rc.2 notes: client-credentials orcid null -> "" |
+| 2026-11-30T08:39-08:00 | B4 merged into epic 53c28c2 (#122). Epic sync dbf01ac (main a44c951): clean, scope grep 4 lines, 1080 pass, pushed |
+| 2026-11-30T08:39-08:00 | A4.2 dispatched (issue #79, worktree a4-2-release-rc2 from a44c951) |
+| 2026-11-30T08:39-08:00 | A4.2 rc.2 version PR running; then A4.3 owner tag day |
