@@ -434,8 +434,14 @@ describe("a Worker without a usable setting answers every request 500 and names 
   ): Promise<void> {
     const other = await start(bindings, { ...extra, quiet: true });
     const token = bindings.ADMIN_TOKEN;
-    const shown = (text: string) =>
-      token !== undefined && token !== "" && text.includes(String(token));
+    // Every piece of the token that must not appear: the text itself, or for a binding that is
+    // not text, its JSON and each string inside it.
+    const secrets = (value: Json | undefined): string[] => {
+      if (value === undefined || value === null || value === "") return [];
+      if (typeof value !== "object") return [String(value)];
+      return [JSON.stringify(value), ...Object.values(value).flatMap(secrets)];
+    };
+    const shown = (text: string) => secrets(token).some((secret) => text.includes(secret));
     try {
       const answers: string[] = [];
       for (const path of ["/__admin/health", "/v3.0/x", "/__admin/health"]) {
