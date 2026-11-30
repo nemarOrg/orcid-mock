@@ -832,7 +832,10 @@ describe("userinfo refuses with ORCID's one 403", () => {
     const rotated = await obtainToken(server, { orcid: ids.alder, scope: "openid" });
     expect((await refreshTokens(server, { refreshToken: rotated.refresh_token })).status).toBe(200);
 
-    const credentials = (await clientCredentials(server)).json as unknown as TokenResponse;
+    // A client-credentials reply is not a `TokenResponse`: only its access token is read here.
+    const credentials = (await clientCredentials(server)).json as unknown as {
+      access_token: string;
+    };
     const limitedOnly = await obtainToken(server, {
       orcid: ids.alder,
       scope: "/read-limited",
