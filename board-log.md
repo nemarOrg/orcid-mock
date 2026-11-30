@@ -72,6 +72,7 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-30T07:38-08:00 | lead-b4-1: accept B4's base-path stripping per ADR 0013; card B4 wording corrected | lead |  |
 | 2026-11-30T07:38-08:00 | lead-b4-2: no committed fixture holds a generated private key; C2 (1.2.0) covers the stored key row with RFC 7515 A.2 test key, CP4 carried item | lead |  |
 | 2026-11-30T07:43-08:00 | Q13: sandbox client-credentials orcid is another string (neither the client id nor an iD); sent to the lead before A2.4 | owner |  |
+| 2026-11-30T07:45-08:00 | lead-a24-1: hold A2.4; owner runs a second local command (q13b) describing the orcid string without printing it unless certainly public | lead |  |
 
 ## Log
 
