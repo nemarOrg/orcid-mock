@@ -178,7 +178,10 @@ describe("the Worker's storage outlives the workerd process", () => {
 
 /** What tests/fixtures/do-storage-v1/generate.ts wrote down about the storage it made. */
 interface FixtureFacts {
-  baseline: { users: unknown[]; clients: Array<{ client_id: string }> };
+  baseline: {
+    users: Array<{ name: unknown; emails: Array<{ email: string; visibility: string }> }>;
+    clients: Array<{ client_id: string }>;
+  };
   baseline_orcids: string[];
   created_user: string;
   client: { client_id: string; client_secret: string; redirect_uris: string[] };
@@ -246,6 +249,29 @@ describe("storage persisted by orcid-mock 1.1.0 (tests/fixtures/do-storage-v1)",
       ...facts.baseline_orcids,
       facts.created_user,
     ]);
+    // The baseline user reads back as it was uploaded, with its minted iD.
+    const [uploaded] = facts.baseline.users;
+    const user = await admin(worker, "GET", `/__admin/users/${facts.baseline_orcids[0]}`);
+    expect(user.status).toBe(200);
+    expect(user.json).toMatchObject({
+      orcid: facts.baseline_orcids[0],
+      name: uploaded?.name,
+      emails: uploaded?.emails,
+    });
+
+    // The stored access token is still a token: a record read with it is the public view, where
+    // an unknown bearer is a 401. Read before the refresh below revokes it.
+    const read = (token: string) =>
+      worker.fetch(`/v3.0/${facts.baseline_orcids[0]}/email`, {
+        headers: { accept: "application/json", authorization: `Bearer ${token}` },
+      });
+    const withToken = await read(facts.token.access_token);
+    expect(withToken.status).toBe(200);
+    const emails = (await withToken.json()) as { email: Array<{ email: string }> };
+    expect(emails.email.map((item) => item.email)).toEqual(
+      (uploaded?.emails ?? []).filter((item) => item.visibility === "public").map((i) => i.email),
+    );
+    expect((await read("00000000-0000-4000-8000-000000000000")).status).toBe(401);
     const client = await admin(worker, "GET", `/__admin/clients/${facts.client.client_id}`);
     expect(client.status).toBe(200);
     expect(client.json).toMatchObject(facts.client);
