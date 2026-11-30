@@ -7,8 +7,10 @@
 # Every conflicted path must be .context/decisions/README.md or an ADR file NNNN-*.md (not 0000).
 # The index: since the merge base, main only added whole entries for ADR numbers the epic branch
 # lacks and added ADR numbers to the "(amended by ...)" ending of existing entries, and the epic
-# branch changed those entries only by adding to the same endings. The result is the epic
-# branch's index plus main's entries in ADR order, each such ending naming both sides' ADRs.
+# branch changed those entries only by adding to the same endings; main may also mark an entry
+# superseded by appending " (superseded by ADR NNNN)", where NNNN is an entry main adds and the epic
+# branch left the marked entry as it was in the merge base. The result is the epic branch's index
+# plus main's entries in ADR order, each such ending naming both sides' ADRs, and main's markers.
 # An ADR file: since the merge base, each side only appended "; amended by [ADR NNNN](NNNN-*.md)"
 # notes to its status line, for different ADRs (or the same note word for word), and the rest of
 # the file merges without a conflict. The result is that merge, with both sides' notes in ADR order.
@@ -63,6 +65,7 @@ writes, report = {}, []
 # The index.
 entry = re.compile(r"- \[ADR (\d{4})\]\((\d{4})-[a-z0-9-]+\.md\): ")
 ending = re.compile(r"(.*) \(amended by (ADR \d{4}(?:(?:, | and |, and )ADR \d{4})*)\)")
+superseded = re.compile(r"(.*) \(superseded by ADR (\d{4})\)")
 def num(line):
     m = entry.match(line)
     return m.group(1) if m and m.group(1) == m.group(2) else None
@@ -98,20 +101,23 @@ if INDEX in conflicted:
     if set(be) - set(te):
         stop("main removed the index entry of ADR " + min(set(be) - set(te)))
     added = [te[n] for n in sorted(set(te) - set(be))]
-    changed = {}
+    changed, retired = {}, {}
     for n in sorted(be):
-        if te[n] != be[n]:
+        s = superseded.fullmatch(te[n])
+        if s and s.group(1) == be[n] and s.group(2) in set(te) - set(be):
+            retired[n] = te[n]
+        elif te[n] != be[n]:
             bp, bnums = split(be[n], "the merge base")
             tp, tnums = split(te[n], "main")
             if tp != bp or not set(bnums) < set(tnums):
                 stop("main changed ADR " + n + "'s index entry other than by adding to its ending")
             changed[n] = (bp, bnums, tnums)
-    if insert([te[num(x)] if num(x) in changed else x for x in base], added) != theirs:
+    if insert([te[num(x)] if num(x) in changed or num(x) in retired else x for x in base], added) != theirs:
         stop("main changed the index other than by adding entries and endings")
     for line in added:
         if num(line) in oe:
             stop("ADR " + num(line) + " has an index entry on both sides")
-    for n in changed:
+    for n in list(changed) + list(retired):
         if n not in oe:
             stop("the epic branch removed the index entry of ADR " + n)
     result, merged = [], []
@@ -125,6 +131,11 @@ if INDEX in conflicted:
             nums = sorted(set(onums) | set(tnums))
             line = op + " (amended by " + names(nums) + ")"
             merged.append("ADR " + n + " (amended by " + names(nums) + ")")
+        elif n in retired:
+            if line != be[n]:
+                stop("the epic branch changed ADR " + n + "'s index entry, which main marked superseded")
+            line = retired[n]
+            merged.append("ADR " + n + " marked superseded")
         result.append(line)
     result = insert(result, added)
     numbers = [num(x) for x in result if num(x)]
