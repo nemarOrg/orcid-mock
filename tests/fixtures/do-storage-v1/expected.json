@@ -1,0 +1,50 @@
+{
+  "store_schema_version": 1,
+  "written_on": "2026-11-30",
+  "worker_name": "orcid-mock",
+  "class_name": "OrcidMockTenant",
+  "object_name": "default",
+  "public_base_url": "https://orcid-mock.example.test",
+  "baseline": {
+    "clients": [
+      {
+        "client_id": "APP-ORCIDMOCK000001",
+        "client_secret": "orcid-mock-secret",
+        "name": "orcid-mock public client",
+        "redirect_uris": ["http://localhost:3000/callback", "http://127.0.0.1:3000/callback"],
+        "member": false
+      }
+    ],
+    "users": [
+      {
+        "orcid": "",
+        "name": {
+          "given_names": "Fixture",
+          "family_name": "Baseline",
+          "visibility": "public"
+        },
+        "emails": [
+          {
+            "email": "fixture.baseline@example.test",
+            "primary": true,
+            "verified": true,
+            "visibility": "public"
+          }
+        ]
+      }
+    ]
+  },
+  "baseline_orcids": ["0009-9737-1822-8759"],
+  "created_user": "0009-9507-1056-7754",
+  "client": {
+    "client_id": "APP-FIXTUREV1000001",
+    "client_secret": "do-storage-v1-client-secret",
+    "redirect_uris": ["http://localhost:3000/callback"]
+  },
+  "token": {
+    "access_token": "b6d863c9-e49e-439d-a851-dc93256d8e01",
+    "refresh_token": "51b26fbf-29b0-4cc4-8ef3-0744c93c93e5",
+    "orcid": "0009-9507-1056-7754",
+    "scope": "/authenticate"
+  }
+}
