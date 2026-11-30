@@ -19,8 +19,8 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | Manager id | mba-claude-opus |
 | State | running |
 | Cadence | 30m with workers running, 60m waiting on people |
-| Last tick | 2026-11-30T08:39-08:00 |
-| Next tick | 2026-11-30T09:24-08:00 |
+| Last tick | 2026-11-30T08:49-08:00 |
+| Next tick | 2026-11-30T09:49-08:00 |
 | Stop when | every step done, or all remaining work waits on the owner |
 | Created | 2026-11-28T14:33-08:00 |
 
@@ -70,8 +70,8 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | A2.3 | [Sandbox conformance fixes](../orcid-mock-plan/.context/plans/production/cards/A2.3.md) | - | worker-hard | network | - | done | - | 118 | r1 code 0C/0I/2S, docs 0C/2I/3S; r2 clean; deviation 60fdcc5 accepted (cp118-1) | 2026-11-30T02:00-08:00 | 1d | merged 94e2c8e (#118); epic sync 1695439 (1035 pass) |
 | A3.1 | [Release cut 1.0.0-rc.1](../orcid-mock-plan/.context/plans/production/cards/A3.1.md) | - | worker-light | network | claude-worker | done | A4.1, A1.4 | 106 | r1 code clean | 2026-11-29T00:46-08:00 | 2h | merged to main (owner rule 2026-11-28) |
 | A3.2 | [Owner: hand-create npm packages, tag rc.1](../orcid-mock-plan/.context/plans/production/cards/A3.2.md) | - | - | owner | - | done | A3.1, A2.1, A1.5, A1.7 | - | acceptance 6/6: npm next both 1.0.0-rc.1; already-published count 2; PyPI 1.0.0rc1; anon manifest 200; isPrerelease true; services smoke 46387966233 exit 0 | - | 1d | tagged a2cbcd5; Release run 46386483765 success; image already public (owner) |
-| A4.2 | [Release cut 1.0.0-rc.2](../orcid-mock-plan/.context/plans/production/cards/A4.2.md) | - | worker-light | network | claude-worker | review | A3.2, A1.6, A2.3, A2.4 | 125 | - | 2026-11-30T08:39 | 2h | r1 one reviewer on a1dc67f; dry run 46464890028 green; then merge, A4.3 owner tag day |
-| A4.3 | [Owner: trusted publishers, tag rc.2, lock publishing](../orcid-mock-plan/.context/plans/production/cards/A4.3.md) | - | - | owner | - | todo | A4.2 | - | - | - | 1d | issue #80 |
+| A4.2 | [Release cut 1.0.0-rc.2](../orcid-mock-plan/.context/plans/production/cards/A4.2.md) | - | worker-light | network | claude-worker | done | A3.2, A1.6, A2.3, A2.4 | 125 | r1 code,comments clean | 2026-11-30T08:39 | 2h | merged 76b8709 (#125) |
+| A4.3 | [Owner: trusted publishers, tag rc.2, lock publishing](../orcid-mock-plan/.context/plans/production/cards/A4.3.md) | - | - | owner | - | owner | A4.2 | - | - | - | 1d | owner: card A4.3 steps 2-7; step 1 done (76b8709); trusted publishers today, tag v1.0.0-rc.2, approve release |
 | A5.1 | [README: paths, Versioning; supported versions](../orcid-mock-plan/.context/plans/production/cards/A5.1.md) | - | worker | network | claude-worker | done | A3.2 | 121 | r1 code,comments 4 low fixed; manager verified | 2026-11-30T06:51 | 4h | merged ef90158 (#121) |
 | A5.2 | [Seam review of Track A](../orcid-mock-plan/.context/plans/production/cards/A5.2.md) | - | reviewer | network | - | todo | A4.3, A5.1, A2.2, A1.3 | - | - | - | 3h | issue #82 |
 | A5.3 | [Release cut 1.0.0](../orcid-mock-plan/.context/plans/production/cards/A5.3.md) | - | worker-light | network | - | todo | A5.2 | - | - | - | 2h | issue #83 |
@@ -179,4 +179,4 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | b4-review-r2 | reviewer | - | Opus medium | B4 | 2026-11-30T08:30 | done |
 | a24-review-fix | reviewer | - | Opus medium | A2.4 | 2026-11-30T08:32 | done |
 | a42-worker | implementer | claude-worker | Haiku max | A4.2 | 2026-11-30T08:39 | done |
-| a42-review | reviewer | - | Opus medium | A4.2 | 2026-11-30T08:48 | running |
+| a42-review | reviewer | - | Opus medium | A4.2 | 2026-11-30T08:48 | done |
