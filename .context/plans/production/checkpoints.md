@@ -45,6 +45,12 @@ Notes the lead left for a named checkpoint; the lead reads each at that checkpoi
 - **CP4, for C1.**
   ADR 0016 (A1.4) says the hosted mode may set fixture limits lower than its own, recorded in ADR 0015, so ADR 0015 names them (A1.4's patch note); the hosted entry's body cap is at most path 3's 2 MiB (B4, plan decision D10), because A1.4 measured about 94 MB of memory to parse an 8 MiB users file and a Worker isolate has 128 MB.
   C1 is an outline, so this lands in its card when the lead completes it.
+- **CP4, for C2, a stored signing key** (the lead's ruling lead-b4-2 of 2026-11-30, on B4's pull request #122).
+  B4's storage fixture `tests/fixtures/do-storage-v1/` holds no signing key, because its sign-in asks only `/authenticate`, so no private key is committed; no committed fixture may ever hold a private key that a release generated.
+  A 1.2.0 that cannot read a 1.1.0 tenant's stored signing key breaks that tenant (risk R19), so C2's card covers the key row once: a fixture made by the `v1.1.0` tag's own code through an `openid` sign-in, so the row's format is that release's,
+  with the key material replaced by the published Rivest-Shamir-Adleman (RSA) example key of Request for Comments (RFC) 7515, Appendix A.2 (a public test vector), keeping the row's `kid` and structure,
+  and a test that 1.2.0 loads that key and publishes its public half at `/oauth/jwks`.
+  C2 is an outline, so this lands in its card when the lead completes it.
 - **CP6, for the closeout proposals.**
   Biome 2.6 formats Markdown by default; A1.3 (PR #101) turned that off in `biome.json` (`"markdown": { "formatter": { "enabled": false } }`), because `biome ci` would otherwise fail on 51 Markdown files (a blank line before each list, padded tables, code blocks re-indented inside lists) across `README.md`, the helpers' READMEs, and this pack.
   The lead's decision of 2026-11-28 (sync-1): it stays off for the whole production track, because adopting it rewrites 51 files while two epic branches and this pack are open, and padded tables turn every later table edit into a whole-table diff and a merge conflict; it is a reversible tool setting, so no ADR records it now.
