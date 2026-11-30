@@ -157,3 +157,5 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-29T23:28-08:00 | A1.7 r1: code clean (2 Sugg), docs 3 Imp + 5 Sugg; 2 items routed to lead for card scope |
 | 2026-11-29T23:32-08:00 | PR #114 lead fixes merged 381af3b (pushed); r2 delta reviewer dispatched; A1.7 round 2 sent to worker. Agents today 37/40 |
 | 2026-11-29T23:34-08:00 | PR #114 converged (r1 8 fixed, r2 4 fixed, manager-verified); merge when A1.7 lands |
+| 2026-11-29T23:37-08:00 | A1.7 r2: 0 Crit/0 Imp, 3 Sugg (Linux script -e, ADR 0018:28 wording, RELEASING.md:146 line break); worker fixes; manager verifies. A3.2 card's Linux form has the same -e gap: carried to the next lead call |
+| 2026-11-29T23:39-08:00 | PR #114 merged (regular); epic sync af893dd (pack-only, 1032 pass) |
