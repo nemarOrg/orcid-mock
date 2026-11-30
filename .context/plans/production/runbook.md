@@ -280,6 +280,10 @@ Expected: npm's `next` (a prerelease) or both `latest` and `next` (a stable rele
 The skill's "Never" list, and for this project:
 
 - Push or move a tag, create or edit a GitHub Release, approve an environment deployment, or rerun a release job that waits on an environment.
+  One exception, standing since the owner's direction of 2026-11-30 ("please push the tag, this is your purview"), on which you pushed `v1.0.0-rc.1` at `a2cbcd5`, and which overrides the skill's "Never" item on outward actions for this case only:
+  when the owner, in the session, asks for the tag or reports the earlier steps of an owner release card done (A4.3, step 3; A5.4, step 2; the tag step of each later release card), you type that card's tag step exactly as written,
+  after `git ls-remote --tags origin refs/tags/vV` prints nothing and `jq -r .version package.json` prints `V` on the commit to tag.
+  You never move, delete, or push again a tag that exists, and every environment approval stays the owner's, so nothing publishes without it.
 - Run `npm publish`, `npm dist-tag`, `bun publish`, `uv publish`, `wrangler deploy`, `wrangler secret`, or `wrangler delete`, or change repository, organization, environment, secret, variable, ruleset, or package-visibility settings.
   One exception, the owner's decision of 2026-11-30, which overrides the skill's "Never" item on outward actions for this case only: in A3.2's hand publish, and only when the owner asks for it in the session, you type step 4's web route (`npm login --auth-type=web`, the two `script -q /dev/null npm publish ... --auth-type=web` commands, or step 4's Linux form, `npm logout`) while the owner signs in and approves two-factor authentication in the owner's own browser;
   you run `npm logout` in the same session as soon as the publishes return, never run `npm token`, never read, print, or copy `~/.npmrc` (it holds the session token until the logout), and never handle a token or a one-time code, so the `--otp` fallback is the owner's to type.
