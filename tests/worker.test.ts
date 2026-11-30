@@ -37,8 +37,23 @@ let wrangler: WranglerConfig;
 let compatibilityDate: string;
 let worker: RunningWorker;
 
-const start = (bindings: Record<string, Json>, extra: { tenant?: false } = {}) =>
+const start = (bindings: Record<string, Json>, extra: { tenant?: false; quiet?: boolean } = {}) =>
   startWorker({ bundle, compatibilityDate, bindings, ...extra });
+
+/**
+ * The lines `worker` logged that `matches`, once at least one has arrived (workerd reports them
+ * after the response) and a little longer, so that a second one would have arrived too.
+ */
+async function loggedLines(
+  worker: RunningWorker,
+  matches: (line: string) => boolean,
+): Promise<string[]> {
+  for (let waited = 0; waited < 2000 && !worker.logs.some(matches); waited += 25) {
+    await Bun.sleep(25);
+  }
+  await Bun.sleep(200);
+  return worker.logs.filter(matches);
+}
 
 beforeAll(async () => {
   workDir = await mkdtemp(join(tmpdir(), "orcid-mock-worker-"));
@@ -364,9 +379,13 @@ describe("a Worker without a usable setting answers every request 500 and names 
     message: RegExp,
     extra: { tenant?: false } = {},
   ): Promise<void> {
-    const other = await start(bindings, extra);
+    const other = await start(bindings, { ...extra, quiet: true });
+    const token = bindings.ADMIN_TOKEN;
+    const shown = (text: string) =>
+      token !== undefined && token !== "" && text.includes(String(token));
     try {
-      for (const path of ["/__admin/health", "/v3.0/x"]) {
+      const answers: string[] = [];
+      for (const path of ["/__admin/health", "/v3.0/x", "/__admin/health"]) {
         const response = await other.fetch(path);
         expect(response.status).toBe(500);
         const text = await response.text();
@@ -374,9 +393,14 @@ describe("a Worker without a usable setting answers every request 500 and names 
         expect(body.error).toBe("misconfigured");
         expect(body.message).toMatch(message);
         // The token is a secret: no answer shows it, whatever was wrong with it.
-        const token = bindings.ADMIN_TOKEN;
-        if (token !== undefined && token !== "") expect(text).not.toContain(String(token));
+        expect(shown(text)).toBe(false);
+        answers.push(body.message);
       }
+      // Logged once for the deployer to find, not once per request, and without the token.
+      const lines = await loggedLines(other, (line) => line.includes('"event":"misconfigured"'));
+      expect(lines).toHaveLength(1);
+      expect(JSON.parse(lines[0] ?? "{}")).toMatchObject({ level: "error", message: answers[0] });
+      expect(shown(lines[0] ?? "")).toBe(false);
     } finally {
       await other.stop();
     }

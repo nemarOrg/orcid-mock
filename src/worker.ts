@@ -13,12 +13,13 @@
 // request before the object sees it, because a Cloudflare route never strips one (ADR 0013).
 //
 // Workers forbid random values, outbound requests, and code generation while a module is being
-// evaluated, so nothing here runs at module scope: the object builds its store and app on its first
-// request and keeps them for its life.
+// evaluated, so nothing random or asynchronous runs at module scope: the object builds its store
+// and app on its first request and keeps them for its life.
 import { createMockApp, digestAdminToken, type FetchHandler } from "./bootstrap";
 import { ConfigError, parseAdminToken, parsePublicBaseUrl } from "./config";
 import { FixtureError, parseUsersFile } from "./fixtures/load";
 import { STARTER_USERS_FILE } from "./fixtures/starter";
+import { createLogger } from "./log";
 import { requestTarget } from "./request-target";
 import { type DurableObjectSqlStorage, DurableObjectStore } from "./store/durable-object";
 import type { Snapshot } from "./store/types";
@@ -68,7 +69,22 @@ interface Settings {
 
 type Checked = { ok: true; settings: Settings } | { ok: false; response: Response };
 
+/** This entry's own log lines, in the app's JSON-lines format; a logger is only closures. */
+const log = createLogger("info");
+
+/**
+ * The misconfiguration messages this isolate has logged, so that each is logged once and not on
+ * every request. ADR 0002 keeps module state out of the portable layer proper; this entry is the
+ * isolate's boundary, and the set holds only messages, which never show the token.
+ */
+const loggedMisconfigurations = new Set<string>();
+
+/** The 500 for a setting that is missing or refused, logged once per message. */
 function misconfigured(message: string): Response {
+  if (!loggedMisconfigurations.has(message)) {
+    loggedMisconfigurations.add(message);
+    log.error("misconfigured", { message });
+  }
   return Response.json({ error: "misconfigured", message }, { status: 500 });
 }
 

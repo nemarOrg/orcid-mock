@@ -77,6 +77,8 @@ export interface WorkerResponse {
 export interface RunningWorker {
   /** Sends a request to the Worker; the host in the URL is irrelevant to it. */
   fetch(path: string, init?: WorkerRequestInit): Promise<WorkerResponse>;
+  /** Every line the Worker logged so far, in order, as workerd reported it. */
+  logs: string[];
   stop(): Promise<void>;
 }
 
@@ -92,6 +94,8 @@ export interface StartOptions {
   tenant?: { binding: string; className: string } | false;
   /** A directory for the objects' SQLite storage, kept across instances; in memory without one. */
   persistDir?: string;
+  /** Keeps the Worker's error lines out of the test output, for a test that expects them. */
+  quiet?: boolean;
 }
 
 /** The worker's name, which with the class name keys the objects' persisted storage. */
@@ -99,6 +103,7 @@ const WORKER_NAME = "orcid-mock";
 
 export async function startWorker(opts: StartOptions): Promise<RunningWorker> {
   const tenant = opts.tenant ?? { binding: "TENANT", className: "OrcidMockTenant" };
+  const logs: string[] = [];
   const mf = new Miniflare({
     name: WORKER_NAME,
     modules: true,
@@ -113,7 +118,8 @@ export async function startWorker(opts: StartOptions): Promise<RunningWorker> {
     // orcid-mock logs one JSON line per request through console.error, which workerd reports at
     // its error level; show everything except those info lines, so a real problem stays visible.
     handleStructuredLogs: ({ message }: { message: string }) => {
-      if (!message.includes('"level":"info"')) console.error(message);
+      logs.push(message);
+      if (!opts.quiet && !message.includes('"level":"info"')) console.error(message);
     },
   });
   await mf.ready;
@@ -125,6 +131,7 @@ export async function startWorker(opts: StartOptions): Promise<RunningWorker> {
         ...(streamed ? { duplex: "half" } : {}),
       } as Parameters<typeof mf.dispatchFetch>[1]);
     },
+    logs,
     stop: () => mf.dispose(),
   };
 }
