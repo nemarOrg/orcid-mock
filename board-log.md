@@ -48,6 +48,8 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-29T22:50-08:00 | lead unscoped: R2 reopened until A1.7 merges, R3 read good, R23 names updated, new R24 (staged hold or refused name); no date moves (b0ee91b, 2cd2f96) | lead |  |
 | 2026-11-29T22:50-08:00 | owner: the manager types A3.2's publish commands while the owner approves 2FA in the owner's browser (owner messages 2026-11-30: drive it yourself; create the unscoped one properly and move forward) | owner |  |
 | 2026-11-29T23:26-08:00 | owner: Agents today may go to 40 on 2026-11-30 (A1.7 review, a second round, one lead call) | owner |  |
+| 2026-11-29T23:31-08:00 | lead cp-114: runbook section 9 exception for A3.2's web hand publish, per the owner's decision of 2026-11-30; PR #114 findings all fixed (a437858..bcd4ec5) | lead |  |
+| 2026-11-29T23:31-08:00 | lead a1-7-r2: A1.7 round 2 covers RELEASING.md:6, ADR 0018 look-alike wording (npm punctuation rule), nemar-orcid-mock alternative, script forms, token wording, held server package, dry-run link and command, --access public note; release.yml comment rejected (a6aaa71) | lead |  |
 
 ## Log
 
@@ -152,3 +154,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-29T22:52-08:00 | A1.7 worker and PR #114 reviewer running |
 | 2026-11-29T23:27-08:00 | A1.7: PR #115 (646e3a2) green, dry run 46370184739 ok; review panel (code+tests, docs) dispatched. PR #114 r1: 0 Crit, 2 Imp, 6 Sugg; routed to lead. Agents today 35/40 (owner approved 40) |
 | 2026-11-29T23:28-08:00 | A1.7 r1: code clean (2 Sugg), docs 3 Imp + 5 Sugg; 2 items routed to lead for card scope |
+| 2026-11-29T23:32-08:00 | PR #114 lead fixes merged 381af3b (pushed); r2 delta reviewer dispatched; A1.7 round 2 sent to worker. Agents today 37/40 |
