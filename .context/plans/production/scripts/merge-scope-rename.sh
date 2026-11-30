@@ -37,7 +37,8 @@ if run("git", "-C", e, "rev-parse", "-q", "--verify", "MERGE_HEAD").returncode !
     stop("no merge is in progress in " + e)
 if git("rev-parse", "MERGE_HEAD") != git("rev-parse", "origin/main"):
     stop("the merge in progress is not of origin/main")
-conflicted = git("diff", "--name-only", "--diff-filter=U").decode().split()
+# NUL-separated, so a path with a space or a non-ASCII byte stays one path.
+conflicted = [p for p in git("diff", "--name-only", "-z", "--diff-filter=U").decode("utf-8").split("\0") if p]
 mine = [p for p in conflicted if not p.startswith(".context/decisions/")]
 if not mine:
     stop("no conflicted path outside .context/decisions/")
