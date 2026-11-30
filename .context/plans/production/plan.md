@@ -528,7 +528,7 @@ The owner's steps and answers are the likeliest delays; the manager notifies on 
 ## 6. Open judgment calls for the owner
 
 Each is on the board as a question with the same identifier.
-Six are asked now, in one batch; five are asked later at the named moment; Q11 (A4.1, 2026-11-28, on the board) and Q12 (below) came up during the work.
+Six are asked now, in one batch; five are asked later at the named moment; Q11 (A4.1, 2026-11-28, on the board), Q12, and Q13 (below) came up during the work.
 
 ### Now (before the first dispatch)
 
@@ -564,6 +564,17 @@ Recorded in the board log's Decisions; each question is closed on the board.
 | Q9 | CP2 | Which Cloudflare account and plan host it? | **A dedicated account on Workers Paid (5 US dollars a month) with a billing alert and the `CREATION_ENABLED` and `SERVING_ENABLED` switches**; a dedicated account on the Free plan (account-wide daily caps of 100,000 requests and 100,000 rows written fail hard until 00:00 Coordinated Universal Time (UTC)); NEMAR's existing account (shares its caps or its bill with the production `nemar-api` Worker) | 2027-01-08 |
 | Q10 | CP2 | Who approves the hosted service's policy text (best effort, fictional data only, deletion at TTL, abuse removal, contact)? | **You, from C4's draft**; NEMAR's institutional review as well, which adds its own lead time | 2027-01-08 |
 | Q12 | 2026-11-29, with A2.1's answers | On which day do you add the two npm trusted publishers (decision D5)? | **On rc.2's tag day, in A4.3: rc.1's run publishes nothing to npm, and a configuration expires unless it publishes within two days**; on rc.1's day as you planned, and A4.3 removes and adds both again if rc.2 is tagged more than two days later; on rc.1's day, with rc.2 tagged within two days of it (A4.2 and the CP1 decision then come first, the same or the next day) | A3.2's day |
+| Q13 | 2026-11-30, at CP-S's second reading (rerun 46399126638) | What does the sandbox's client-credentials reply hold in `orcid` (card A2.4)? Run the three commands below in your own terminal, in zsh or bash: they read the client id and secret from you, send the secret on standard input so that it is never an argument, and print one line that names the kind of value and prints it only if it is an iD; tell the manager that line | **Run it and report the line: about a minute, and A2.4 then needs one round**; leave it to A2.4's observe round, which costs an extra pull request, its review, and a sandbox run | 2026-12-01 (after that, A2.4 starts with its observe round) |
+
+Q13's commands, run in order; the second line is one command:
+
+```bash
+printf 'client id: '; read -r CID; printf 'client secret: '; read -rs CSEC; echo
+printf %s "$CSEC" | curl -s https://sandbox.orcid.org/oauth/token -H 'Accept: application/json' --data-urlencode "client_id=$CID" --data-urlencode 'client_secret@-' -d grant_type=client_credentials -d scope=/read-public | CID="$CID" jq -r 'if (has("access_token") | not) then "error: " + (.error // "no token") elif .orcid == null then "null" elif (.orcid | type) != "string" then "a " + (.orcid | type) elif .orcid == env.CID then "the client id" elif (.orcid | test("^[0-9]{4}-[0-9]{4}-[0-9]{4}-[0-9]{3}[0-9X]$")) then "iD: " + .orcid else "another string (not printed)" end'
+unset CID CSEC
+```
+
+It prints one of `null`, `the client id`, `iD: ` and the iD, `another string (not printed)`, `a TYPE`, or `error: ` and the error code; the access token is never printed.
 
 ## Appendix A. Pack review dispositions
 
