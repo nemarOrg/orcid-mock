@@ -28,6 +28,12 @@ Every other checkpoint uses the lead tier.
 
 Notes the lead left for a named checkpoint; the lead reads each at that checkpoint and then deletes it here.
 
+- **CP2, the manual pins.**
+  Read at CP-W on 2026-11-30: three pins that `RELEASING.md` ("What stays manual") bumps by hand trail their upstream releases, and A1.6 leaves them out:
+  uv 0.12.15 in every `setup-uv` step (0.13.9 of 2026-11-17 is past the cooldown, and a uv 0.13 rewrites `clients/python/uv.lock`'s `revision` line from 3 to 5),
+  zizmor 1.30.1 in `ci.yml` and `.github/zizmor.yml` (1.33.1 of 2026-11-22, which may report new findings), and BuildKit v0.33.0 in `ci.yml` and `release.yml` (v0.35.1 of 2026-11-19).
+  They stay through `1.0.0`, because each can change a lockfile or add findings on the release path, and none is part of the public surface.
+  At CP2 the lead reads their current releases again (and binfmt's and Alpine's) and writes one card for them, off the release path, which merges after `v1.0.0` and before B7's release cut.
 - **CP-W, 2027-01-04.**
   Three memories recorded on Bun 1.4.2 come due on 2027-01-02 (`bun-byte-bodies-get-octet-stream`, `coverage-ignores-child-processes`, `playwright-runner-and-ts-packages`, A1.2's patch note): the lead assigns their recheck on the pinned Bun to the next card that touches their surface, or to a batched card.
   The fourth, `miniflare5-dispatchfetch-under-bun` (due 2026-12-02), is B4's; B4 waits on A5.1, so it starts after that date, and the lead decided at CP-W on 2026-11-30 that the recheck stays B4's, because no card touches Wrangler or Miniflare before it.
