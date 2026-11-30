@@ -296,9 +296,9 @@ The owner answered Q0 to Q5 on 2026-11-28, so the answer gates of A3.1, A4.1, A5
 
 ### Step P0: the pack reaches `main`
 
-**P0 Pack PR: review, then the owner merges** · host `claude` · tier reviewer · depends none · [card](cards/P0.md)
+**P0 Pack PR: review, then a regular merge** · host `claude` · tier reviewer · depends none · [card](cards/P0.md)
 Goal: this pack, the `AGENTS.md` pointer, and the `.context/plan.md` notes are on `main` before any worker starts, so every worktree made from `main` has the pack's paths.
-Gate: the one-reviewer review converges; `gh pr checks N` green; the owner merges with a regular merge; `git ls-tree origin/main .context/plans/production/plan.md` prints one line.
+Gate: the one-reviewer review converges; `gh pr checks N` green; it is merged with a regular merge (section 0.4); `git ls-tree origin/main .context/plans/production/plan.md` prints one line.
 Owns: nothing new (it reviews the pack PR the manager opened in runbook section 5).
 
 ### Track A: Epic A, 1.0.0 release and adoption (single-phase PRs to `main`)
