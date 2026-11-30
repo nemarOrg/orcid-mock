@@ -440,3 +440,78 @@ export function countItems(section: string, json: unknown): ItemCount {
       return { text: "no items counted", total: 0 };
   }
 }
+
+/** The shape of an iD: four blocks of four, the last character a digit or `X`. */
+const ID_SHAPE = /^\d{4}-\d{4}-\d{4}-\d{3}[\dX]$/;
+
+/**
+ * True when `value` has the iD shape and a correct check character, ISO/IEC 7064 MOD 11-2 with
+ * `X` for 10, as ORCID's "Structure of the ORCID Identifier" describes it:
+ * https://support.orcid.org/hc/en-us/articles/360006897674-Structure-of-the-ORCID-Identifier
+ * The suite keeps its own copy so that it imports nothing from the mock it checks.
+ */
+export function isOrcidId(value: string): boolean {
+  if (!ID_SHAPE.test(value)) return false;
+  const digits = value.replaceAll("-", "");
+  let total = 0;
+  for (const digit of digits.slice(0, 15)) total = (total + Number(digit)) * 2;
+  const result = (12 - (total % 11)) % 11;
+  return digits.slice(15) === (result === 10 ? "X" : String(result));
+}
+
+/** An iD's address at orcid.org or sandbox.orcid.org, over HTTPS or HTTP. */
+const ID_URI = /^https?:\/\/(?:sandbox\.)?orcid\.org\/(.+)$/;
+
+/**
+ * Describes the `orcid` of a client-credentials reply without ever returning a value that could
+ * be a credential: the description is one of a fixed set of words, an iD (which is public), or a
+ * line of facts, each a comparison or a count, joined by `; `. `reply` is the parsed body and
+ * `clientId` the client that asked; the access token it is compared with is the reply's own.
+ */
+export function describeOrcid(reply: unknown, clientId: string): string {
+  if (reply === null || typeof reply !== "object" || !Object.hasOwn(reply, "orcid")) {
+    return "no orcid key";
+  }
+  const body = reply as Record<string, unknown>;
+  const value = body.orcid;
+  if (value === null) return "null";
+  if (typeof value !== "string") return `a ${kindOf(value)}`;
+  if (value === clientId) return "the client id";
+  if (value === "") return "the empty string";
+  if (value === "null") return "the four letters null";
+  if (isOrcidId(value)) return `iD: ${value}`;
+  const uri = ID_URI.exec(value);
+  if (uri?.[1] !== undefined && isOrcidId(uri[1])) return `iD URI: ${value}`;
+  return stringFacts(value, clientId, body.access_token);
+}
+
+const yesNo = (fact: boolean): string => (fact ? "yes" : "no");
+
+/** The character classes `holds:` names, in the order it names them. */
+const CHARACTER_CLASSES: ReadonlyArray<readonly [label: string, pattern: RegExp]> = [
+  ["lowercase", /[a-z]/],
+  ["uppercase", /[A-Z]/],
+  ["digits", /\d/],
+  ["hyphens", /-/],
+  ["other characters", /[^a-zA-Z\d-]/],
+];
+
+/** Facts about a string that is none of the values `describeOrcid` names; never the string. */
+function stringFacts(value: string, clientId: string, accessToken: unknown): string {
+  const lower = value.toLowerCase();
+  const holds = CHARACTER_CLASSES.filter(([, pattern]) => pattern.test(value)).map(
+    ([label]) => label,
+  );
+  return [
+    `another string: length ${value.length}`,
+    `the access token: ${yesNo(value === accessToken)}`,
+    `the client id in another case: ${yesNo(lower === clientId.toLowerCase())}`,
+    `the client id without APP-: ${yesNo(lower === clientId.replace(/^APP-/i, "").toLowerCase())}`,
+    `starts with APP-: ${yesNo(/^APP-/i.test(value))}`,
+    `an iD without hyphens: ${yesNo(/^\d{15}[\dX]$/.test(value))}`,
+    `contains an iD: ${yesNo(/(?:^|\D)\d{4}-\d{4}-\d{4}-\d{3}[\dX](?:\D|$)/.test(value))}`,
+    `a UUID: ${yesNo(/^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i.test(value))}`,
+    `space at either end: ${yesNo(/^\s|\s$/.test(value))}`,
+    `holds: ${holds.join(", ")}`,
+  ].join("; ");
+}
