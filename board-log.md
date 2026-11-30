@@ -236,3 +236,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-30T08:39-08:00 | B4 merged into epic 53c28c2 (#122). Epic sync dbf01ac (main a44c951): clean, scope grep 4 lines, 1080 pass, pushed |
 | 2026-11-30T08:39-08:00 | A4.2 dispatched (issue #79, worktree a4-2-release-rc2 from a44c951) |
 | 2026-11-30T08:39-08:00 | A4.2 rc.2 version PR running; then A4.3 owner tag day |
+| 2026-11-30T08:48-08:00 | A4.2 PR #125 (a1dc67f, 928 pass, 16 checks, dry run 46464890028 success). Worker questions answered by manager from A4.3 acceptance and the README example (no lead call). Patch notes: A4.2 acceptance should say uvx uv@PIN lock --check; gh run watch can exit 1 on a transient HTTP 500 |
