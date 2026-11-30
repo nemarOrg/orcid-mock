@@ -168,3 +168,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-30T01:10-08:00 | budget reset (daily): Agents today was 40 |
 | 2026-11-30T01:10-08:00 | A3.2 done; CP1 due |
 | 2026-11-30T01:19-08:00 | A2.2: sandbox record ready (0009-0007-4764-972X), developer app saved; manager did not view the credentials page |
+| 2026-11-30T01:21-08:00 | A2.2: sandbox run 46389691997 skipped: both client secrets stored empty (set via ! with no paste prompt); variable set; owner resets the two secrets in a real terminal |
