@@ -19,8 +19,8 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | Manager id | mba-claude-opus |
 | State | running |
 | Cadence | 30m with workers running, 60m waiting on people |
-| Last tick | 2026-11-29T16:49-08:00 |
-| Next tick | 2026-11-29T17:49-08:00 |
+| Last tick | 2026-11-29T17:15-08:00 |
+| Next tick | 2026-11-29T17:45-08:00 |
 | Stop when | every step done, or all remaining work waits on the owner |
 | Created | 2026-11-28T14:33-08:00 |
 
@@ -47,7 +47,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 
 | Item | Limit | Used | Resets | Notes |
 |---|---|---|---|---|
-| Agents today | 30 | 14 | daily | proposed for owner approval (template 40); about 4 steps x 6 agents + a lead call, seam, or advisor; below the agent-fanout hard cap of 40 |
+| Agents today | 30 | 16 | daily | proposed for owner approval (template 40); about 4 steps x 6 agents + a lead call, seam, or advisor; below the agent-fanout hard cap of 40 |
 | Agents this wave | 15 | 0 | wave | template default; no named waves in this plan (D13); applies only if a checkpoint names one |
 | Advisor consults | 10 | 0 | never | whole plan; lead tier, or Fable on the plan's frontier triggers (section 0.6); each also spends Agents today |
 
@@ -65,11 +65,11 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | A1.2 | [Bun five pins and Actions pins](../orcid-mock-plan/.context/plans/production/cards/A1.2.md) | - | worker-light | network | claude-worker | done | A1.1 | 99 | r1 code clean | 2026-11-28T19:26-08:00 | 4h | merged to main |
 | A4.1 | [Trusted publishing for npm (ADR 0010)](../orcid-mock-plan/.context/plans/production/cards/A4.1.md) | - | worker-hard | network | claude-worker | done | A1.2 | 102 | r1 security+code 10 fixed; r2 clean (1 suggestion fixed by test b75d2c5, verified by manager revert check) | 2026-11-28T19:39-08:00 | 1d | merged to main |
 | A1.3 | [Tool bumps](../orcid-mock-plan/.context/plans/production/cards/A1.3.md) | - | worker | network | claude-worker | done | A1.2 | 101 | r1 code 1 fixed (one-line bump, no r2) | 2026-11-28T19:41-08:00 | 1d | merged to main |
-| A2.1 | [Owner: npm scope, OIDC check, PyPI, public packages](../orcid-mock-plan/.context/plans/production/cards/A2.1.md) | - | - | owner | - | owner | - | - | - | - | 1d | issue #75 |
+| A2.1 | [Owner: npm scope, OIDC check, PyPI, public packages](../orcid-mock-plan/.context/plans/production/cards/A2.1.md) | - | - | owner | - | owner | - | - | - | - | 1d | steps 1-3 answered (scope @nemar-org, no pre-package publisher, PyPI done); left: step 4 GitHub public packages, step 5 npm token scope check |
 | A2.2 | [Owner: sandbox client and a green sandbox run](../orcid-mock-plan/.context/plans/production/cards/A2.2.md) | - | - | owner | - | owner | - | - | - | - | 1d | issue #76 |
 | A2.3 | [Sandbox conformance fixes](../orcid-mock-plan/.context/plans/production/cards/A2.3.md) | - | worker-hard | network | - | outline | - | - | - | - | - | outline: lead completes at CP-S; dropped if A2.2 goes green |
 | A3.1 | [Release cut 1.0.0-rc.1](../orcid-mock-plan/.context/plans/production/cards/A3.1.md) | - | worker-light | network | claude-worker | done | A4.1, A1.4 | 106 | r1 code clean | 2026-11-29T00:46-08:00 | 2h | merged to main (owner rule 2026-11-28) |
-| A3.2 | [Owner: merge, OIDC or hand creation, tag rc.1](../orcid-mock-plan/.context/plans/production/cards/A3.2.md) | - | - | owner | - | todo | A3.1, A2.1 | - | - | - | 1d | ready once A2.1 is done: owner tags v1.0.0-rc.1 (card A3.2; path O or H per A2.1); note hand publish must use --tag next |
+| A3.2 | [Owner: hand-create npm packages, tag rc.1](../orcid-mock-plan/.context/plans/production/cards/A3.2.md) | - | - | owner | - | todo | A3.1, A2.1, A1.5 | - | - | - | 1d | path H only; after A1.5 merges: dry-run main head, owner hand-publishes nemar-org- tarballs --tag next, tags v1.0.0-rc.1 |
 | A4.2 | [Release cut 1.0.0-rc.2](../orcid-mock-plan/.context/plans/production/cards/A4.2.md) | - | worker-light | network | - | blocked | A3.2 | - | - | - | 2h | issue #79 |
 | A4.3 | [Owner: trusted publishers, tag rc.2, lock publishing](../orcid-mock-plan/.context/plans/production/cards/A4.3.md) | - | - | owner | - | todo | A4.2 | - | - | - | 1d | issue #80 |
 | A5.1 | [README: paths, Versioning; supported versions](../orcid-mock-plan/.context/plans/production/cards/A5.1.md) | - | worker | network | - | todo | A3.2 | - | - | - | 4h | issue #81 |
@@ -97,6 +97,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | C9 | [Owner: tag v1.2.0, production deploy](../orcid-mock-plan/.context/plans/production/cards/C9.md) | - | - | owner | - | outline | C8 | - | - | - | - | outline: lead completes at CP4; needs CP5 go |
 | A1.4 | [Bounded fixture validation (ADR 0016)](../orcid-mock-plan/.context/plans/production/cards/A1.4.md) | - | worker-hard | network | claude-worker | done | P0 | 100 | r1 code+comments/tests/errors 7 fixed; r2 clean | 2026-11-28T19:11-08:00 | 1d | merged to main; synced into epic c30407c |
 | B3.1 | [Both stores agree on the refresh-token index](../orcid-mock-plan/.context/plans/production/cards/B3.1.md) | - | worker | network | claude-worker | done | B3 | 104 | r1 code+tests clean | 2026-11-28T23:07-08:00 | 4h | merged into epic branch |
+| A1.5 | [npm scope @nemar-org (ADR 0017)](../orcid-mock-plan/.context/plans/production/cards/A1.5.md) | - | worker | network | claude-worker | active | A4.1 | - | - | 2026-11-29T17:15-08:00 | 4h | implementer dispatched; PR, dry run, then review |
 
 ## Questions
 
@@ -109,6 +110,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | Q4 | B1 | Where do paths 3 and 4 run, and does Epic B start now (plan D2, D7)? | Cloudflare, start now: own branch, Track A first, nothing on main before v1.0.0 (Recommended) / Cloudflare, hold Epic B until v1.0.0 / A container on NEMAR infrastructure (lead re-plans) | none | 2026-11-30T17:00 | closed | Cloudflare, Epic B starts now, nothing on main before v1.0.0; NEMAR infra if CPU time is high (revisit at CP2) (owner, 2026-11-28T14:42-08:00) |
 | Q5 | A5.1 | What does 1.0.0 promise about change (plan D15)? | README Versioning names the public surface; additive changes and fidelity fixes are minors in release notes; latest minor gets security fixes (Recommended) / Same, but response-changing fidelity fixes are majors / No written policy | none | 2026-12-07T17:00 | closed | Minor for fixes (README Versioning; additive and fidelity fixes are minors; latest minor gets security fixes) (owner, 2026-11-28T14:42-08:00) |
 | Q11 | - | A4.1: may ADR 0010's npm exception also cover installing npm 11.21.3 (exact, immutable) in the release npm job, since no Node 24 release yet bundles npm 11.21 (needed to move dist-tags under trusted publishing)? | Accept exact npm 11.21.3 (Recommended) / Bundled npm, owner moves next by hand / Wait for a Node 24 bundling npm 11.21 | none | 2026-12-01 | closed | Accept exact npm 11.21.3 (owner, 2026-11-28T22:53-08:00) |
+| Q12 | - | On which day do you add the two npm trusted publishers? | On rc.2's tag day, in A4.3 (Recommended) / On rc.1's day; A4.3 re-adds them if rc.2 is over 2 days later / On rc.1's day with rc.2 tagged within 2 days | none | 2026-12-03T17:00 | open |  |
 
 ## Proposals
 
@@ -157,3 +159,4 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | rev-A3.1 | reviewer |  | opus medium | A3.1 | 01:00 | done |
 | rev-B2.2-code | reviewer |  | opus medium | B2.2 | 01:05 | done |
 | rev-B2.2-tests | reviewer |  | opus medium | B2.2 | 01:05 | done |
+| impl-a1-5 | implementer | claude-worker |  | A1.5 | 2026-11-29T17:15-08:00 | running |

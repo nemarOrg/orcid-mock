@@ -25,6 +25,9 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-28T23:07-08:00 | lead sync-1: ADR index conflict resolved by scripts/merge-adr-index.sh (runbook updated); Biome Markdown formatter stays off for the track (CP6 proposal); #50 and #56 carried to CP-W pin card; new step B3.1 MemoryStore refresh index; B4 adds index amended-by endings (commit e3a7d3d) | lead |  |
 | 2026-11-29T00:18-08:00 | lead b2-1-scope: B2.1 src/server.ts change and guard-test case approved; token rules kept, ADR 0014 sentence; all panel findings fixed in B2.1 except widening into src/worker.ts (B4 owns, now explicit); no advisor (Important, fails closed); A4.1 Scope gains scripts/npm-tags.ts and test, worker design approved with additions; maint-/pre- tags may move backwards with a warning; CP4 note: tenant base URL and cookie Path from the verified tenant id only (commit bc8c851) | lead |  |
 | 2026-11-29T00:58-08:00 | lead sync-2: merge-adr-index.sh extended to ADR status-line and index-ending amendments (ADR-OK), runbook section 3 and R14 updated; A5.1 sets ADR 0010 status to 'accepted; amends ADR 0005' (commit 84e09de) | lead |  |
+| 2026-11-29T16:54-08:00 | npm scope is @nemar-org (https://www.npmjs.com/~nemar-org, the account that owns nemar-cli), not @nemarorg; rename both npm packages before anything is public | owner |  |
+| 2026-11-29T17:04-08:00 | A2.1: PyPI pending publisher for orcid-mock-testing added; npm offers no trusted-publisher setting before a package exists, so A3.2 takes path H (hand-create both @nemar-org packages from the dry-run tarballs, then add trusted publishers) | owner |  |
+| 2026-11-29T17:15-08:00 | lead scope: new step A1.5 renames npm scope to @nemar-org with ADR 0017 amending 0005/0008/0010 status lines; A3.2 Depends A1.5 and is path H only; Epic B takes rename at next sync via merge-scope-rename.sh; new risk R23 (trusted publisher 2-day expiry) (commit b72151a, merge 44179e1) | lead |  |
 
 ## Log
 
@@ -102,3 +105,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-29T11:03-08:00 | B2.2 merged into epic branch (squash) |
 | 2026-11-29T11:03-08:00 | paused: everything left waits on the owner (A2.1 then A3.2 tag; A2.2); CP-W (2026-11-30) runs when the loop resumes |
 | 2026-11-29T16:49-08:00 | resumed: A2.1 and A2.2 not done (no tag, npm and PyPI 404, no conformance secrets or variable); nothing ready; CP-W waits for the Monday 05:23 UTC sandbox run |
+| 2026-11-29T17:15-08:00 | lead scope merged (44179e1); A1.5 #108 created and dispatched; Q12 recorded |
