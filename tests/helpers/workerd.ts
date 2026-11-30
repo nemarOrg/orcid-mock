@@ -83,14 +83,16 @@ export interface RunningWorker {
 }
 
 /**
- * The lines `worker` logged that `matches`, once at least one has arrived (workerd reports them
- * after the response) and a little longer, so that a second one would have arrived too.
+ * The lines `worker` logged that `matches`, once `atLeast` of them have arrived (workerd reports
+ * them after the response) and a little longer, so that one more would have arrived too.
  */
 export async function loggedLines(
   worker: RunningWorker,
   matches: (line: string) => boolean,
+  atLeast = 1,
 ): Promise<string[]> {
-  for (let waited = 0; waited < 2000 && !worker.logs.some(matches); waited += 25) {
+  const count = () => worker.logs.filter(matches).length;
+  for (let waited = 0; waited < 2000 && count() < atLeast; waited += 25) {
     await Bun.sleep(25);
   }
   await Bun.sleep(200);

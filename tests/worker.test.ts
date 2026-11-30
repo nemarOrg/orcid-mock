@@ -328,6 +328,54 @@ describe("a Worker whose PUBLIC_BASE_URL has a path", () => {
     expect(await unrouted.json()).toMatchObject({ "error-code": 9001 });
   });
 
+  test("the path after the base path reaches the object byte for byte", async () => {
+    const users = (await (
+      await routed.fetch("/orcid/__admin/users", { headers: AUTH })
+    ).json()) as Array<{ orcid: string; name: { given_names: string } }>;
+    const alder = users.find((user) => user.name.given_names === "Alder")?.orcid ?? "";
+    const moved = await routed.fetch("/orcid/__admin/users", {
+      method: "POST",
+      headers: { ...AUTH, "content-type": "application/json" },
+      body: JSON.stringify({
+        name: { given_names: "Moved", visibility: "public" },
+        deprecated_to: alder,
+      }),
+    });
+    expect(moved.status).toBe(201);
+    const { orcid } = (await moved.json()) as { orcid: string };
+    // A deprecated record's 301 repeats the raw path after the iD, still percent-encoded.
+    const record = await routed.fetch(`/orcid/v3.0/${orcid}/%65mail`, {
+      headers: { accept: "application/json" },
+      redirect: "manual",
+    });
+    expect(record.status).toBe(301);
+    expect(record.headers.get("location")).toBe(`${BASE}/v3.0/${alder}/%65mail`);
+    expect(
+      (await routed.fetch("/orcid/__admin/reset", { method: "POST", headers: AUTH })).status,
+    ).toBe(200);
+  });
+
+  test("the base path itself, with or without an empty query, is the app's root", async () => {
+    // The app answers its root with the same 404 body as the Worker outside the base path, so the
+    // app's request log, which the Worker does not write, shows that the request reached it as `/`.
+    const atRoot = (line: string) =>
+      line.includes('"event":"request"') && line.includes('"path":"/","status":404');
+    const before = routed.logs.filter(atRoot).length;
+    for (const path of ["/orcid", "/orcid?"]) {
+      const response = await routed.fetch(path);
+      expect(response.status).toBe(404);
+      expect(await response.json()).toEqual({ error: "not_found" });
+    }
+    expect(await loggedLines(routed, atRoot, before + 2)).toHaveLength(before + 2);
+    // An empty query is still a query: the sign-in reads it and finds no response_type.
+    const empty = await routed.fetch("/orcid/oauth/authorize?");
+    expect(empty.status).toBe(400);
+    expect(await empty.json()).toEqual({
+      error_description: "Missing parameter: response_type",
+      error: "invalid_request",
+    });
+  });
+
   test("signs in under the base path with the query intact, and scopes the cookie to it", async () => {
     const users = (await (
       await routed.fetch("/orcid/__admin/users", { headers: AUTH })
