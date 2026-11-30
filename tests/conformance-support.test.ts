@@ -4,7 +4,7 @@
 // silently weaken the suite.
 import { describe, expect, test } from "bun:test";
 import { createClient, retryDelayMs } from "../conformance/client";
-import { check, countItems, recordShapes } from "../conformance/shapes";
+import { check, clientCredentialsGrant, countItems, recordShapes } from "../conformance/shapes";
 import { loadTarget } from "../conformance/target";
 import { startTestServer } from "./harness";
 import { userIds } from "./helpers/oauth";
@@ -128,6 +128,28 @@ describe("check", () => {
     ]);
   });
 
+  test("still checks the values of a reordered body, so one run shows both problems", () => {
+    const { id: _id, name, ...rest } = good;
+    const reordered = { name, id: "1", ...rest, path: "/y" };
+    expect(check(reordered, shape)).toEqual([
+      "$: keys [name, id, tags, path, kind, free] but expected [id, name, tags, path, kind, free]",
+      "$.id: expected number, got string",
+      '$.path: expected "/x", got "/y"',
+    ]);
+  });
+
+  test("checks the keys a body shares with the shape when one is missing or extra", () => {
+    const { tags: _tags, ...missing } = good;
+    expect(check({ ...missing, id: "1" }, shape)).toEqual([
+      "$: keys [id, name, path, kind, free] but expected [id, name, tags, path, kind, free]",
+      "$.id: expected number, got string",
+    ]);
+    expect(check({ ...good, extra: 1, kind: "work-x" }, shape)).toEqual([
+      "$: keys [id, name, tags, path, kind, free, extra] but expected [id, name, tags, path, kind, free]",
+      "$.kind: expected a string matching /^work-\\d+$/, got string",
+    ]);
+  });
+
   test("fails a missing key, an extra key, and a wrong kind", () => {
     const { tags: _tags, ...missing } = good;
     expect(check(missing, shape)[0]).toContain("keys [id, name, path, kind, free]");
@@ -145,13 +167,56 @@ describe("check", () => {
   });
 
   test("fails a path that is not the expected one and a kind that does not match", () => {
-    expect(check({ ...good, path: "/y" }, shape)).toEqual(['$.path: expected "/x"']);
+    expect(check({ ...good, path: "/y" }, shape)).toEqual(['$.path: expected "/x", got "/y"']);
+    expect(check({ ...good, path: 7 }, shape)).toEqual(['$.path: expected "/x", got number']);
+    expect(check({ ...good, path: null }, shape)).toEqual(['$.path: expected "/x", got null']);
     expect(check({ ...good, kind: "work-x" }, shape)[0]).toContain("$.kind: expected a string");
   });
 
   test("tells an array and null from an object", () => {
     expect(check([], shape)).toEqual(["$: expected object, got array"]);
     expect(check(null, shape)).toEqual(["$: expected object, got null"]);
+  });
+});
+
+describe("clientCredentialsGrant", () => {
+  // What sandbox.orcid.org answered in conformance run 46390274230 on 2026-11-30, with a
+  // placeholder in place of the token.
+  const sandbox = {
+    access_token: "a-token-placeholder",
+    scope: "/read-public",
+    orcid: null,
+    token_type: "bearer",
+    expires_in: 631138518,
+  };
+
+  test("passes the sandbox's answer", () => {
+    expect(check(sandbox, clientCredentialsGrant)).toEqual([]);
+  });
+
+  test("refuses a refresh token, a name, another order, and a wrong value, naming each", () => {
+    const { access_token, scope, orcid, token_type, expires_in } = sandbox;
+    const older = {
+      access_token,
+      token_type,
+      refresh_token: "a-refresh-placeholder",
+      expires_in,
+      scope,
+      orcid,
+    };
+    expect(check(older, clientCredentialsGrant)).toEqual([
+      "$: keys [access_token, token_type, refresh_token, expires_in, scope, orcid] but expected [access_token, scope, orcid, token_type, expires_in]",
+    ]);
+    expect(check({ ...sandbox, name: "" }, clientCredentialsGrant)[0]).toContain("name");
+    expect(check({ ...sandbox, token_type: "Bearer" }, clientCredentialsGrant)).toEqual([
+      '$.token_type: expected "bearer", got "Bearer"',
+    ]);
+    // A token is checked by its kind, so a mismatch names a kind and never the token.
+    const problems = check({ ...sandbox, access_token: 7, orcid: "0000" }, clientCredentialsGrant);
+    expect(problems).toEqual([
+      "$.access_token: expected string, got number",
+      "$.orcid: expected null, got string",
+    ]);
   });
 });
 

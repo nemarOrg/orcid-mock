@@ -10,9 +10,10 @@
 // Cases (the letter groups the describe blocks, so `-t "A:"` runs one group):
 //
 //   T  Token endpoint (needs a registered client; skipped when CONFORMANCE_ANONYMOUS_ONLY=1)
-//      T1  client credentials with /read-public: 200, JSON, the keys access_token, token_type,
-//          refresh_token, expires_in, scope, orcid in that order; token_type "bearer", scope
-//          "/read-public", orcid null, no name, and expires_in above ten years.
+//      T1  client credentials with /read-public: 200, JSON, the keys access_token, scope, orcid,
+//          token_type, expires_in in that order, as the sandbox answered on 2026-11-30
+//          (ADR 0019); scope "/read-public", orcid null, token_type "bearer", no name and no
+//          refresh token, and expires_in above ten years.
 //
 //   A  Public reads of ORCID_PUBLIC_ID with no token (needs nothing)
 //      A1-A6  personal-details, person, record, works, employments, email: 200, JSON, the
