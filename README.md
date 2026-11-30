@@ -25,8 +25,8 @@ One codebase, four ways to run it, in order of how much you control:
 
 | Path | Who it suits | What you run | Status |
 |---|---|---|---|
-| 1. A local process | a developer or a test suite on one machine | [`bunx orcid-mock`](#with-bunx), [a container](#as-a-container), or [a binary](#as-a-binary) | available in 1.0 |
-| 2. A CI service container | a GitHub Actions job that needs a fresh instance | [the GitHub Action](#as-a-github-action) or [a `services:` container](#as-a-services-container) | available in 1.0 |
+| 1. A local process | a developer or a test suite on one machine | [`bunx orcid-mock`](#with-bunx), [a container](#as-a-container), or [a binary](#as-a-binary) | available from 1.0.0 |
+| 2. A CI service container | a GitHub Actions job that needs a fresh instance | [the GitHub Action](#as-a-github-action) or [a `services:` container](#as-a-services-container) | available from 1.0.0 |
 | 3. A self-hosted Worker | a team that wants a private instance on its own Cloudflare account | none yet | planned for 1.1.0 |
 | 4. Hosted by the Neuroelectromagnetic Data Archive and Tools Resource (NEMAR) | anyone who only wants to point a staging system somewhere, with nothing to install | none yet | planned for 1.2.0 |
 
