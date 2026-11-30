@@ -3,14 +3,7 @@
 import { type Context, Hono } from "hono";
 import type { AppEnv } from "../app";
 import { adminError } from "../errors";
-import {
-  normalizeClient,
-  type PrepareResult,
-  prepareUser,
-  toFixtureUser,
-  zodIssues,
-} from "../fixtures/load";
-import { FixtureClient } from "../fixtures/schema";
+import { type PrepareResult, prepareClient, prepareUser, toFixtureUser } from "../fixtures/load";
 import { ClockRangeError } from "../store/types";
 
 type JsonBody = { ok: true; value: unknown } | { ok: false; response: Response };
@@ -200,12 +193,11 @@ export function adminRoutes(): Hono<AppEnv> {
         { path: "client_id", message: `Body client_id differs from the path ${clientId}` },
       ]);
     }
-    const parsed = FixtureClient.safeParse(isRecord(raw) ? { ...raw, client_id: clientId } : raw);
-    if (!parsed.success) return adminError(c, 400, "invalid_fixture", zodIssues(parsed.error));
+    const prepared = prepareClient(raw, clientId);
+    if (!prepared.ok) return adminError(c, 400, "invalid_fixture", prepared.issues);
 
-    const client = normalizeClient(parsed.data);
-    const outcome = await store.upsertClient(client);
-    return c.json(client, outcome === "created" ? 201 : 200);
+    const outcome = await store.upsertClient(prepared.client);
+    return c.json(prepared.client, outcome === "created" ? 201 : 200);
   });
 
   return admin;

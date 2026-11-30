@@ -24,7 +24,7 @@ Run the mock with its starter users, either from the npm package or from a check
 From the package:
 
 ```bash
-bunx @nemarorg/orcid-mock
+bunx @nemar-org/orcid-mock
 ```
 
 Or from a checkout:
@@ -85,13 +85,13 @@ All of them take the same settings (a users file, `PUBLIC_BASE_URL`, and the adm
 Bun 1.4 or later is required: the package ships TypeScript and starts with `#!/usr/bin/env bun`, so Node cannot run it.
 
 ```bash
-bunx @nemarorg/orcid-mock                              # serve the starter users on http://127.0.0.1:9700
-bunx @nemarorg/orcid-mock fixture --out users.json     # write the starter users file to edit
-bunx @nemarorg/orcid-mock --users users.json           # serve your own file
+bunx @nemar-org/orcid-mock                              # serve the starter users on http://127.0.0.1:9700
+bunx @nemar-org/orcid-mock fixture --out users.json     # write the starter users file to edit
+bunx @nemar-org/orcid-mock --users users.json           # serve your own file
 ```
 
-The package also exports `createApp` from `@nemarorg/orcid-mock` and `createMockApp` (a users file in, an app and its store out) from `@nemarorg/orcid-mock/bootstrap`, both portable (Web APIs only, for a Worker or any `fetch` host),
-`startServer` from `@nemarorg/orcid-mock/server` (Bun only), and the users-file JSON Schema and example as `@nemarorg/orcid-mock/fixtures/users.schema.json` and `.../users.example.json`.
+The package also exports `createApp` from `@nemar-org/orcid-mock` and `createMockApp` (a users file in, an app and its store out) from `@nemar-org/orcid-mock/bootstrap`, both portable (Web APIs only, for a Worker or any `fetch` host),
+`startServer` from `@nemar-org/orcid-mock/server` (Bun only), and the users-file JSON Schema and example as `@nemar-org/orcid-mock/fixtures/users.schema.json` and `.../users.example.json`.
 
 ### As a container
 
@@ -237,6 +237,7 @@ Leave `orcid` empty and the mock mints a checksum-valid iD in the `0009-9...` bl
 An iD from any block is accepted if its checksum is right, for example `0000-0002-1825-0097`, ORCID's own fictional demo record.
 Put-codes you leave out are assigned above the largest one in the file.
 The rules a schema cannot express (checksums, duplicate iDs and emails, one primary email, a public or limited email being verified) are checked when the file loads.
+A user or client holds at most 5,000 JSON values (every object, array, string, number, boolean, and null in it), and validation reports at most 100 issues, both orcid-mock's own limits ([ADR 0016](.context/decisions/0016-fixture-size-limits.md)).
 The Architecture Decision Record (ADR) [0003](.context/decisions/0003-fixture-schema-and-id-minting.md) records the reasoning, including the small risk that a minted iD belongs to someone.
 
 ### The admin API
@@ -250,6 +251,7 @@ A caller that reaches the mock by another name, such as another container, there
 A missing or malformed `Host` is refused too; `GET /__admin/health` alone is exempt, so an orchestrator's probe sent to a pod address works (the `Origin` rule still applies to it).
 Users are read and written in the users-file form, with the minted iD and every put-code filled in, which is how a test learns them.
 A body must be JSON with a JSON `Content-Type`; anything else is `400 {"error":"invalid_request"}`, and a body that fails validation is `400 {"error":"invalid_fixture","issues":[{"path","message"}]}`.
+The `issues` list holds at most the first 100 issues and then, when there were that many, one more with the path `""` whose message begins `Validation stopped after 100 issues`.
 
 | Request | Answer |
 |---|---|
@@ -271,7 +273,7 @@ Deleting a user is the way to end their sessions and tokens.
 ## Test helpers
 
 Helpers for tests that need a mock ORCID: a typed client for the admin API and the headless sign-in, a Testcontainers module that starts the image on a port it picks, Playwright fixtures, and a pytest plugin.
-They are separate packages in this repository, [`clients/node`](clients/node) (`@nemarorg/orcid-mock-testing` on npm) and [`clients/python`](clients/python) (`orcid-mock-testing` on the Python Package Index (PyPI), imported as `orcid_mock`), and carry the server's version, so the default image of a helper is the image of its own version ([ADR 0008](.context/decisions/0008-client-helpers.md)).
+They are separate packages in this repository, [`clients/node`](clients/node) (`@nemar-org/orcid-mock-testing` on npm) and [`clients/python`](clients/python) (`orcid-mock-testing` on the Python Package Index (PyPI), imported as `orcid_mock`), and carry the server's version, so the default image of a helper is the image of its own version ([ADR 0008](.context/decisions/0008-client-helpers.md)).
 
 ### The rules every helper follows
 
@@ -308,7 +310,7 @@ The package ships compiled JavaScript (ES modules) with declarations, so it load
 `testcontainers` and `@playwright/test` are optional peer dependencies, each needed only by the entry point that uses it.
 
 ```bash
-bun add -d @nemarorg/orcid-mock-testing testcontainers
+bun add -d @nemar-org/orcid-mock-testing testcontainers
 ```
 
 ```ts
@@ -316,7 +318,7 @@ import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
 import {
   OrcidMockContainer,
   type StartedOrcidMockContainer,
-} from "@nemarorg/orcid-mock-testing/testcontainers";
+} from "@nemar-org/orcid-mock-testing/testcontainers";
 
 let mock: StartedOrcidMockContainer;
 
@@ -337,14 +339,14 @@ test("a user can sign in", async () => {
 });
 ```
 
-`OrcidMockClient` (from `@nemarorg/orcid-mock-testing/client`, no dependencies) has `health`, `reset`, `users`, `user`, `createUser`, `putUser`, `deleteUser`, `putClient`, `advanceClock`, `publicBaseUrl`, and `signIn`.
+`OrcidMockClient` (from `@nemar-org/orcid-mock-testing/client`, no dependencies) has `health`, `reset`, `users`, `user`, `createUser`, `putUser`, `deleteUser`, `putClient`, `advanceClock`, `publicBaseUrl`, and `signIn`.
 `startOrConnect()` from the Testcontainers entry point does what the fixtures below do: it uses `ORCID_MOCK_URL` when that is set and starts a container otherwise.
 
 ### Playwright
 
 ```ts
 // tests/signin.spec.ts
-import { expect, test } from "@nemarorg/orcid-mock-testing/playwright";
+import { expect, test } from "@nemar-org/orcid-mock-testing/playwright";
 
 test("signs in with ORCID", async ({ page, orcidMock, signInAs }) => {
   await orcidMock.client.putClient("APP-MY-APP", {
@@ -801,7 +803,7 @@ The second minimum viable product (MVP2) is planned to add member-API writes for
 Report a vulnerability privately, as [`SECURITY.md`](SECURITY.md) describes.
 Maintainers cut releases as [`RELEASING.md`](RELEASING.md) describes.
 
-Bun for JavaScript and TypeScript and `uv` for Python, never `npm`, `npx`, or `pip`.
+Bun for JavaScript and TypeScript and `uv` for Python, never `npm`, `npx`, or `pip`, except the npm command line in the Release workflow's `npm` job, which publishes through npm trusted publishing ([ADR 0010](.context/decisions/0010-npm-trusted-publishing.md)).
 Each gate is green before a commit:
 
 | Where | Gates |

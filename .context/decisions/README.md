@@ -34,10 +34,13 @@ Add new entries here as you create ADRs:
 - [ADR 0002](0002-portable-layer.md): the portable layer's Web-APIs-only rule, its enforcement gates, and all state in the Store
 - [ADR 0003](0003-fixture-schema-and-id-minting.md): Zod as the fixture schema source, the generated JSON Schema, and the `0009-9` mint block
 - [ADR 0004](0004-oauth-surface-and-orcid-mock-choices.md): the OAuth surface, fragment error redirects, passwordless sign-in, redirect matching, lifetimes, and revoke edge cases
-- [ADR 0005](0005-distribution-and-release.md): four channels at one version, distroless image, cross-compiled binaries, release order, forward-only floating tags, and `bun publish` without provenance (amended by ADR 0008)
+- [ADR 0005](0005-distribution-and-release.md): four channels at one version, distroless image, cross-compiled binaries, release order, forward-only floating tags, and `bun publish` without provenance (amended by ADR 0008, ADR 0010, and ADR 0017)
 - [ADR 0006](0006-openid-connect-choices.md): the OpenID Connect choices: the 24-hour ID token, ORCID's cross-domain filter, the userinfo scope and token sources, the advertised implicit flow, and the signing key
 - [ADR 0007](0007-record-api-fidelity-and-deviations.md): the record API's JSON-only 406 for Extensible Markup Language (XML), URIs from `PUBLIC_BASE_URL`, the limited view, ordering from source, and minimal normalization (amended by ADR 0009)
-- [ADR 0008](0008-client-helpers.md): the Node and Python client helpers, released in lockstep with the server, the start rules, `ORCID_MOCK_URL`, compiled JavaScript for the Node helper, and proxy variables ignored (amended by ADR 0009)
+- [ADR 0008](0008-client-helpers.md): the Node and Python client helpers, released in lockstep with the server, the start rules, `ORCID_MOCK_URL`, compiled JavaScript for the Node helper, and proxy variables ignored (amended by ADR 0009 and ADR 0017)
 - [ADR 0009](0009-admin-changes-and-live-state.md): the admin API's `Origin` and `Host` guard, and what admin changes do to live state: delete revokes, replace keeps tokens, lock and deactivate stop exchanges and refresh, and a client that loses membership loses limited reads
+- [ADR 0010](0010-npm-trusted-publishing.md): npm trusted publishing through the npm command line, in the Release workflow's `npm` job only, of tarballs Bun packed, with npm installed at an exact version and integrity, dist-tags (`latest`, `next`, `maint-`, `pre-`) chosen so `latest` and `next` only move forward, and a one-time hand publish only if npm cannot take a trusted publisher first (amends ADR 0005) (amended by ADR 0017)
+- [ADR 0016](0016-fixture-size-limits.md): fixture size limits, at most 5,000 JSON values per user or client, counted before Zod parses it, and at most 100 issues per validation (amends ADR 0003)
+- [ADR 0017](0017-npm-scope.md): the npm scope `@nemar-org` for both npm packages, the scope of the npm account that publishes nemar-cli, with the GitHub organization, the image, the Action, and the Python package unchanged (amends ADR 0005, ADR 0008, and ADR 0010)
 
 - ADR 0000 - template (do not edit)

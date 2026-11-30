@@ -20,7 +20,7 @@ The production plan pack, which takes all four distribution paths below to produ
 5. Users come from a JSON file (`USERS_FILE`) validated by a published JSON Schema, and can be added at run time through the admin API.
 6. A fixed `PUBLIC_BASE_URL` decides the issuer and every absolute URL; nothing is derived from the `Host` header.
 7. Fidelity first: ORCID's real response shapes, status codes, error bodies, visibility rules, and put-code semantics, each with a citation.
-8. MIT license; published to npm as `@nemarorg/orcid-mock` and as a container image on GitHub's registry.
+8. MIT license; published to npm as `@nemar-org/orcid-mock` and as a container image on GitHub's registry.
 
 ## First minimum viable product (MVP1): everything easy, all read-only
 
@@ -86,7 +86,7 @@ Sequencing (production plan, decisions D1, D7, and D11): the self-hosted Worker 
 
 One codebase, four ways to run it, in order of how much the user controls:
 
-1. Local process: `bunx @nemarorg/orcid-mock --users users.json`; the user owns everything, nothing leaves the machine.
+1. Local process: `bunx @nemar-org/orcid-mock --users users.json`; the user owns everything, nothing leaves the machine.
 2. CI service container: `ghcr.io/nemarorg/orcid-mock` in a GitHub Actions `services:` block with a health check; one fresh instance per job, gone when the job ends; the fixture file ships with the repository under test.
 3. Self-hosted Worker: `wrangler deploy` from the repository (or a deploy button) puts a private instance on the user's own Cloudflare account; the same code, the Durable Object store, their own base URL.
 4. Hosted by NEMAR: one public multi-tenant instance where a caller creates a tenant, uploads a fixture, and receives an isolated base URL that expires; nothing to install, for people who only want to point a staging system somewhere.
@@ -123,7 +123,7 @@ MVP2:
 4. Hosting: Cloudflare Worker with Durable Objects versus a container on nemar infrastructure; the portable HTTP layer keeps both open.
    The owner chose Cloudflare Workers with SQLite-backed Durable Objects on 2026-11-28 (production plan, decision D7, question Q4), to be recorded as ADR 0011, with a revisit at the plan's checkpoint CP2: a container on nemar infrastructure for the hosted mode if CPU time or cost per request turns out high.
 5. npm publishing after January 2027: npm ends publishing with tokens that bypass two-factor authentication (2FA) then, and its trusted publishing needs the npm command-line tool, which the Bun-only rule excludes (`bun publish` has no OpenID Connect support yet); ADR 0005 records the constraint, and the choice is the owner's before that date.
-   The owner chose the npm command line in the Release workflow's `npm` job only, with trusted publishing, on 2026-11-28 (production plan, decision D4, question Q3), as nemar-cli already does, to be recorded as ADR 0010 in the plan's step A4.1.
+   Settled by [ADR 0010](decisions/0010-npm-trusted-publishing.md): the owner chose the npm command line in the Release workflow's `npm` job only, with trusted publishing, on 2026-11-28 (production plan, decision D4, question Q3), as nemar-cli already does.
 
 ## Not doing
 

@@ -6,13 +6,14 @@ name: Release
 #
 # Order, so that a failure leaves nothing public and a re-run converges:
 #   verify            tag, version, the helpers' versions, and Action default agree; lint, typecheck, tests
-#   preflight         the NPM_TOKEN secret exists and npm accepts it (real runs only)
 #   binaries, smoke   build every binary once, run all eight (smoke-binaries.yml; gating)
-#   node-dist,        build the two helpers' packages (the Node tarball, the Python wheel and sdist),
-#   pypi-dist         gating, in jobs that hold no credentials
+#   server-dist,      build the three packages (the server's and the Node helper's npm tarballs, the
+#   node-dist,        Python wheel and sdist), gating, in jobs that hold no credentials
+#   pypi-dist
 #   image             build and smoke-test the image BEFORE pushing; then push only the exact tag,
 #                     smoke-test what was pushed, and attest it. The first public effect.
-#   npm               publish the server and the Node helper, each unless its version is already there
+#   npm               publish both npm tarballs through npm trusted publishing, each unless its
+#                     version is already there, with dist-tags that only move forward (ADR 0010)
 #   pypi              publish the Python helper through PyPI trusted publishing, unless already there
 #   release           create or update the GitHub Release, upload the binaries again with --clobber
 #   promote           move latest, MAJOR, MAJOR.MINOR and the Action's v<major> tag, but only
@@ -20,8 +21,8 @@ name: Release
 #
 # To rehearse (every build and check, none of the side effects), run this workflow by hand with
 # "dry-run" on; GitHub offers the button only once this file is on main. A dry run does not use the
-# "release" or "pypi" environments, so it cannot check the npm token or the PyPI trusted
-# publisher; it says so.
+# "release" or "pypi" environments, so it cannot check the npm or PyPI trusted publishers; it says
+# so. Its server-dist and node-dist artifacts are the tarballs a hand publish takes (RELEASING.md).
 #
 # The build artifacts are kept 30 days, which is also how long GitHub allows a re-run of a run, so a
 # re-run of the failed jobs always finds them (RELEASING.md).
@@ -158,51 +159,13 @@ jobs:
       # anything is public.
       # Bumping clients/python/pyproject.toml without `uv lock` leaves uv.lock stale, and the
       # published files and the lockfile would then disagree about the version.
-      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+      - uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
         with:
           version: "0.12.15"
           enable-cache: false
       - name: The Python helper's lockfile is current
         working-directory: clients/python
         run: uv lock --check
-
-  # Before anything is public: is there a token, and does npm accept it? The secret lives in the
-  # "release" environment (restricted to v*.*.* tags, with a required reviewer), which a dry run
-  # does not use, so a dry run cannot check it.
-  preflight:
-    needs: verify
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    environment: ${{ needs.verify.outputs.dry-run != 'true' && 'release' || '' }}
-    permissions:
-      contents: read
-    steps:
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version-file: package.json
-          no-cache: true
-      - name: Check the npm token
-        env:
-          DRY_RUN: ${{ needs.verify.outputs.dry-run }}
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
-          # bun reads this variable.
-          NPM_CONFIG_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: |
-          set -euo pipefail
-          if [ "${DRY_RUN}" = true ]; then
-            echo "::notice title=Dry run::The NPM_TOKEN secret lives in the release environment, which a dry run does not use, so its presence and validity are NOT checked. Everything else is."
-            exit 0
-          fi
-          if [ -z "${NPM_TOKEN}" ]; then
-            echo "::error title=npm::The NPM_TOKEN secret is not set in the 'release' environment, so the package cannot be published. Create an npm granular access token that can publish to the @nemarorg scope and add it as an environment secret named NPM_TOKEN on the release environment (see RELEASING.md)."
-            exit 1
-          fi
-          # `bun pm whoami` asks the registry who the token belongs to: a revoked, expired, or
-          # mistyped token fails here, before the image is pushed.
-          if ! bun pm whoami; then
-            echo "::error title=npm::npm did not accept the NPM_TOKEN secret (expired, revoked, or wrong). Replace it, then re-run this workflow."
-            exit 1
-          fi
 
   binaries:
     needs: verify
@@ -225,7 +188,7 @@ jobs:
         working-directory: dist
         run: sha256sum --check SHA256SUMS
       # What the platform runs test is exactly what the release job uploads.
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: binaries
           path: |
@@ -242,8 +205,55 @@ jobs:
     with:
       version: ${{ needs.verify.outputs.version }}
 
+  # The server's tarball, packed before anything is public and without credentials: the npm job,
+  # which holds the OpenID Connect identity, only publishes this file. No install: the package
+  # lists its files, and packing runs nothing from it.
+  server-dist:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+          no-cache: true
+      - name: Pack the server, and check the tarball's version and contents
+        env:
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p server-dist
+          bun pm pack --destination server-dist
+          ls -l server-dist
+          tarball="server-dist/nemar-org-orcid-mock-${VERSION}.tgz"
+          test -f "${tarball}"
+          test "$(find server-dist -type f | wc -l)" -eq 1
+          listing="$(tar -tzf "${tarball}")"
+          for path in package/src/main.ts package/fixtures/users.schema.json package/README.md package/LICENSE; do
+            if ! grep -qxF "${path}" <<< "${listing}"; then
+              echo "::error title=npm::${tarball} does not contain ${path}; check \"files\" in package.json."
+              exit 1
+            fi
+          done
+          if grep -q '^package/tests/' <<< "${listing}"; then
+            echo "::error title=npm::${tarball} contains files under package/tests/; check \"files\" in package.json."
+            exit 1
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: server-dist
+          path: server-dist/*.tgz
+          if-no-files-found: error
+          retention-days: 30
+
   # The Node helper's tarball: compiled JavaScript and declarations, built before anything is public
-  # and without credentials. The npm job, which holds the token, only publishes this file.
+  # and without credentials. The npm job, which holds the OpenID Connect identity, only publishes
+  # this file.
   node-dist:
     needs: verify
     runs-on: ubuntu-latest
@@ -272,9 +282,9 @@ jobs:
           mkdir -p ../../node-dist
           bun pm pack --destination ../../node-dist
           ls -l ../../node-dist
-          test -f "../../node-dist/nemarorg-orcid-mock-testing-${VERSION}.tgz"
+          test -f "../../node-dist/nemar-org-orcid-mock-testing-${VERSION}.tgz"
           test "$(find ../../node-dist -type f | wc -l)" -eq 1
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: node-dist
           path: node-dist/*.tgz
@@ -294,7 +304,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+      - uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
         with:
           version: "0.12.15"
           enable-cache: false
@@ -323,7 +333,7 @@ jobs:
           test -f "dist/orcid_mock_testing-${normalized}.tar.gz"
           # uv build also writes dist/.gitignore, so count only the distribution files.
           test "$(find dist -type f \( -name '*.whl' -o -name '*.tar.gz' \) | wc -l)" -eq 2
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: python-dist
           path: |
@@ -333,7 +343,7 @@ jobs:
           retention-days: 30
 
   image:
-    needs: [verify, preflight, smoke-binaries, node-dist, pypi-dist]
+    needs: [verify, smoke-binaries, server-dist, node-dist, pypi-dist]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -355,7 +365,7 @@ jobs:
           driver-opts: image=${{ env.BUILDKIT_IMAGE }}
       - name: Log in to ghcr.io
         if: needs.verify.outputs.dry-run != 'true'
-        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
+        uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4.7.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -490,14 +500,30 @@ jobs:
           subject-digest: ${{ steps.digest.outputs.digest }}
           push-to-registry: true
 
+  # npm, through trusted publishing (ADR 0010): no stored token, the job's OpenID Connect (OIDC)
+  # identity is the credential, and npm adds provenance itself. Each package's trusted publisher
+  # must name this repository, this workflow, and the "release" environment, and allow both direct
+  # publishing and managing dist-tags (see RELEASING.md). This is the one job that runs the npm
+  # command line, and it only uploads the two tarballs that server-dist and node-dist packed, with
+  # the dist-tags that scripts/npm-tags.ts picks from what the registry already has.
   npm:
-    needs: [verify, image, node-dist]
+    needs: [verify, image, server-dist, node-dist]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: ${{ needs.verify.outputs.dry-run != 'true' && 'release' || '' }}
     permissions:
       contents: read
+      id-token: write
+    env:
+      # An exact version, never a range or latest, and its tarball's sha512 (the registry's
+      # dist.integrity without "sha512-"), bumped together by hand (RELEASING.md, "Pins"). Managing
+      # dist-tags under OIDC needs npm 11.21.0 or later, and no stable Node release bundles that
+      # yet (only Node 27 alphas do), so the job installs this one over the npm that Node bundles.
+      NPM_VERSION: "11.21.3"
+      NPM_INTEGRITY: "5Cf+jE+XctbhH/zjOOqXC+ity7eec/Tkk4Ql38tf6w+1htp2wYPHmE4c1R1Es3DY227Ac14+SLrlYJwkBicbTg=="
     steps:
+      # For Bun's version (package.json) and scripts/npm-tags.ts, which imports only Bun and node:
+      # built-ins, so the job installs nothing from the repository and runs no third-party code.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -505,52 +531,120 @@ jobs:
         with:
           bun-version-file: package.json
           no-cache: true
-      # The Node helper's tarball was built, with its compiled files, by the node-dist job.
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+      # The Node 24 that ci.yml pins; no registry-url, so no .npmrc that expects a token, and no
+      # cache, which a publishing job must not restore.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24.21.0"
+          package-manager-cache: false
+      # npm is the one package installed outside a lockfile here, so zizmor's adhoc-packages
+      # finding is accepted inline: the tarball must match NPM_INTEGRITY before it is installed,
+      # it bundles every dependency, and it runs no install script.
+      - name: Install npm at the pinned version
+        working-directory: ${{ runner.temp }}
+        run: | # zizmor: ignore[adhoc-packages]
+          set -euo pipefail
+          curl --fail --silent --show-error --output "npm-${NPM_VERSION}.tgz" "https://registry.npmjs.org/npm/-/npm-${NPM_VERSION}.tgz"
+          actual="$(openssl dgst -sha512 -binary "npm-${NPM_VERSION}.tgz" | base64 --wrap=0)"
+          if [ "${actual}" != "${NPM_INTEGRITY}" ]; then
+            echo "::error title=npm::npm-${NPM_VERSION}.tgz from the registry has sha512 '${actual}', not NPM_INTEGRITY '${NPM_INTEGRITY}', so it is not installed."
+            exit 1
+          fi
+          echo "npm-${NPM_VERSION}.tgz matches NPM_INTEGRITY."
+          npm install --global --ignore-scripts --no-audit --no-fund "./npm-${NPM_VERSION}.tgz"
+          actual="$(npm --version)"
+          if [ "${actual}" != "${NPM_VERSION}" ]; then
+            echo "::error title=npm::npm --version prints '${actual}' after installing npm ${NPM_VERSION}. This job needs exactly ${NPM_VERSION}: managing dist-tags under OpenID Connect needs npm 11.21.0 or later."
+            exit 1
+          fi
+          echo "npm ${actual} on Node $(node --version)"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: server-dist
+          path: server-dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: node-dist
           path: node-dist
-      # No install: for the server, bun publish packs the files the package lists and runs nothing
-      # from it; for the helper, it uploads the tarball as it is.
-      # The npm upload uses a token because bun has no npm trusted publishing or provenance yet
-      # (oven-sh/bun#15601 and #22423; ADR 0005 records this and the January 2027 deadline), so
-      # zizmor's use-trusted-publishing finding is accepted inline on the run line. The PyPI upload
-      # below does use trusted publishing.
       - name: Publish the server and the Node helper to npm, unless each version is already there
         env:
-          # bun reads this variable. The token is checked in the preflight job.
-          NPM_CONFIG_TOKEN: ${{ secrets.NPM_TOKEN }}
           VERSION: ${{ needs.verify.outputs.version }}
           DRY_RUN: ${{ needs.verify.outputs.dry-run }}
-          PRERELEASE: ${{ needs.verify.outputs.prerelease }}
-        run: | # zizmor: ignore[use-trusted-publishing]
+        run: |
           set -euo pipefail
-          flags=(--access public)
-          # A prerelease must not become the version that gets the default dist-tag.
-          if [ "${PRERELEASE}" = true ]; then flags+=(--tag next); fi
-
-          # Each package is published, or skipped, on its own, so a re-run after a failure between
-          # the two finishes the job. The Node helper's default image tag is its own version, and
-          # the image job has already pushed that tag. The optional argument is a tarball.
-          publish() {
-            local name="$1"
-            shift
-            if [ "${DRY_RUN}" = true ]; then
-              # bun publish refuses even a dry run without a token, and a dry run has none on purpose;
-              # a placeholder lets it pack and report without contacting the registry.
-              NPM_CONFIG_TOKEN="${NPM_CONFIG_TOKEN:-dry-run-placeholder}" bun publish "$@" "${flags[@]}" --dry-run
-              return
-            fi
-            # npm never lets a version be published twice, so a re-run after a later job failed
-            # must not try.
-            if bun pm view "${name}@${VERSION}" version > /dev/null 2>&1; then
-              echo "::notice title=npm::${name}@${VERSION} is already published; nothing to do."
-              return
-            fi
-            bun publish "$@" "${flags[@]}"
+          fail() {
+            echo "::error title=npm::$1"
+            exit 1
           }
-          publish "@nemarorg/orcid-mock"
-          publish "@nemarorg/orcid-mock-testing" "node-dist/nemarorg-orcid-mock-testing-${VERSION}.tgz"
+          if [ "${DRY_RUN}" = true ]; then
+            echo "::notice title=Dry run::A dry run does not use the release environment, so whether npm trusts this workflow to publish and to move dist-tags is NOT checked. The tarballs and the dist-tag decisions are."
+          fi
+          packument="${RUNNER_TEMP}/packument.json"
+
+          # The package's packument (the registry's document for it), read without credentials:
+          # empty when there is no package yet; any answer but 200 or 404 stops the job instead of
+          # guessing.
+          read_packument() {
+            local status
+            status="$(curl --silent --output "${packument}" --write-out '%{http_code}' "https://registry.npmjs.org/${1/\//%2f}")" || status=000
+            case "${status}" in
+              200) ;;
+              404) : > "${packument}" ;;
+              *) fail "The registry answered ${status} for $1, so what it has published is unknown." ;;
+            esac
+          }
+          # One line of scripts/npm-tags.ts's answer.
+          answer() { sed -n "s/^$1=//p" <<< "${decision}"; }
+          # The trusted publisher's "Allow npm dist-tag" permission makes this work. A dry run only
+          # says what it would do. "next moved: NAME@VERSION" is the line to look for in the log.
+          move_next() {
+            if [ "${DRY_RUN}" = true ]; then
+              echo "Dry run: would run npm dist-tag add $1@${VERSION} next"
+              return
+            fi
+            if ! npm dist-tag add "$1@${VERSION}" next; then
+              fail "npm dist-tag add $1@${VERSION} next failed. If npm says this trusted publisher cannot manage dist-tags, turn on \"Allow npm dist-tag\" in the package's trusted publisher on npmjs.com (RELEASING.md), then re-run the failed jobs, which tries the move again."
+            fi
+            echo "next moved: $1@${VERSION}"
+          }
+
+          # Each package is published, or skipped, on its own, and its dist-tags are decided again
+          # from the registry on every run, so a re-run after a failure anywhere finishes the job
+          # (RELEASING.md, "npm dist-tags"). The Node helper's default image tag is its own
+          # version, and the image job has already pushed that tag.
+          publish() {
+            local name="$1" tarball="$2" decision fresh tag move notice warning
+            test -f "${tarball}" || fail "${tarball} is not in the downloaded artifacts."
+            read_packument "${name}"
+            if ! decision="$(bun scripts/npm-tags.ts --version "${VERSION}" < "${packument}")"; then
+              fail "scripts/npm-tags.ts could not decide the dist-tags of ${name}@${VERSION}; its message is above."
+            fi
+            fresh="$(answer publish)"
+            tag="$(answer tag)"
+            move="$(answer next)"
+            notice="$(answer notice)"
+            warning="$(answer warning)"
+            echo "${name}@${VERSION}: publish=${fresh}, tag=${tag}, next=${move}"
+            if [ -n "${warning}" ]; then echo "::warning title=npm::${name}: ${warning}"; fi
+            if [ -n "${notice}" ]; then echo "::notice title=npm::${notice}"; fi
+
+            # npm never lets a version be published twice, so a re-run after a later job failed
+            # must not try (nor a dry run of a version that is already out). Every publish names
+            # its tag: npm refuses to apply latest to a version below its highest.
+            if [ "${fresh}" != true ]; then
+              echo "::notice title=npm::${name}@${VERSION} is already published; nothing to publish."
+            elif [ "${DRY_RUN}" = true ]; then
+              # No OIDC token on a dry run: without these two variables npm cannot ask for one.
+              env -u ACTIONS_ID_TOKEN_REQUEST_URL -u ACTIONS_ID_TOKEN_REQUEST_TOKEN \
+                npm publish "${tarball}" --access public --ignore-scripts --tag "${tag}" --dry-run
+            else
+              npm publish "${tarball}" --access public --ignore-scripts --tag "${tag}"
+            fi
+            if [ "${move}" = true ]; then move_next "${name}"; fi
+          }
+          # The leading ./ matters: npm reads a bare dir/file.tgz as a GitHub owner/repository.
+          publish "@nemar-org/orcid-mock" "./server-dist/nemar-org-orcid-mock-${VERSION}.tgz"
+          publish "@nemar-org/orcid-mock-testing" "./node-dist/nemar-org-orcid-mock-testing-${VERSION}.tgz"
 
   # The Python helper, through PyPI trusted publishing: no stored token, the job's OpenID Connect
   # identity is the credential. The PyPI project must name this repository, this workflow, and the
@@ -565,11 +659,11 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+      - uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
         with:
           version: "0.12.15"
           enable-cache: false
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: python-dist
           path: dist
@@ -601,7 +695,7 @@ jobs:
       id-token: write
       attestations: write
     steps:
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: binaries
           path: dist
@@ -659,7 +753,7 @@ jobs:
           no-cache: true
       - name: Log in to ghcr.io
         if: needs.verify.outputs.dry-run != 'true'
-        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
+        uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4.7.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
