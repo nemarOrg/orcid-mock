@@ -18,6 +18,7 @@ import {
   readWranglerConfig,
   startWorker,
   type WorkerRequestInit,
+  type WorkerResponse,
   type WranglerConfig,
 } from "./helpers/workerd";
 
@@ -61,6 +62,21 @@ const get = (path: string, init?: WorkerRequestInit) => worker.fetch(path, init)
 /** A request with the admin token. */
 const admin = (path: string, init: WorkerRequestInit = {}) =>
   worker.fetch(path, { ...init, headers: { ...AUTH, ...init.headers } });
+/**
+ * Sends a body the Worker refuses for its size. The Worker answers before it reads the body, and
+ * workerd may then close the connection while the client is still sending, which the client
+ * reports as `ECONNRESET` instead of the answer (about once in 20 runs of these files). A reset is
+ * sent again once, with a fresh body from `send`; the answer that does arrive must still be a 413.
+ */
+async function sendTooLarge(send: () => Promise<WorkerResponse>): Promise<WorkerResponse> {
+  try {
+    return await send();
+  } catch (error) {
+    if ((error as { code?: unknown }).code !== "ECONNRESET") throw error;
+    return send();
+  }
+}
+
 const userCount = async () =>
   ((await (await get("/__admin/health")).json()) as { users: number }).users;
 
@@ -258,8 +274,9 @@ describe("the Worker's limits", () => {
 
   // Also the check that the object serves the app behind the cap and the gate, not `app.fetch`.
   test("a body of 2 MiB plus one byte is 413, with a Content-Length and chunked", async () => {
-    for (const body of [tokenForm(WORKER_CAP + 1), chunked(tokenForm(WORKER_CAP + 1))]) {
-      const response = await postToken(body);
+    const bodies = [() => tokenForm(WORKER_CAP + 1), () => chunked(tokenForm(WORKER_CAP + 1))];
+    for (const body of bodies) {
+      const response = await sendTooLarge(() => postToken(body()));
       expect(response.status).toBe(413);
       expect(await response.json()).toEqual({ error: "payload_too_large", max_bytes: WORKER_CAP });
     }
@@ -341,11 +358,13 @@ describe("a Worker whose PUBLIC_BASE_URL has a path", () => {
     const token = await routed.fetch("/orcid/oauth/token", { method: "POST", headers, body: form });
     expect(token.status).toBe(200);
     expect(((await token.json()) as { token_type: string }).token_type).toBe("bearer");
-    const over = await routed.fetch("/orcid/oauth/token", {
-      method: "POST",
-      headers,
-      body: `${form}&padding=${"a".repeat(WORKER_CAP)}`,
-    });
+    const over = await sendTooLarge(() =>
+      routed.fetch("/orcid/oauth/token", {
+        method: "POST",
+        headers,
+        body: `${form}&padding=${"a".repeat(WORKER_CAP)}`,
+      }),
+    );
     expect(over.status).toBe(413);
   });
 
