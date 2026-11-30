@@ -52,6 +52,12 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-29T23:31-08:00 | lead a1-7-r2: A1.7 round 2 covers RELEASING.md:6, ADR 0018 look-alike wording (npm punctuation rule), nemar-orcid-mock alternative, script forms, token wording, held server package, dry-run link and command, --access public note; release.yml comment rejected (a6aaa71) | lead |  |
 | 2026-11-29T23:34-08:00 | lead cp-114-r2: PR #114 round 2 fixed (gates-not-rerun wording, double-quoted Linux script form, Linux form in the exception, D18 records the owner's publish exception over the skill default) (df88727..1569eee); manager-verified | lead |  |
 | 2026-11-30T01:10-08:00 | owner: the manager pushed tag v1.0.0-rc.1 on a2cbcd5 at the owner's direction of 2026-11-30 ('please push the tag, this is your purview'); runbook section 9 still lists tag pushes under Never, for the lead at CP1 | owner |  |
+| 2026-11-30T01:43-08:00 | lead cp-s-1: T1 changes in mock and assertion; client-credentials reply order access_token,scope,orcid,token_type,expires_in, no refresh_token; ADR 0019; Store contract untouched | lead |  |
+| 2026-11-30T01:44-08:00 | lead cp-s-2: A2.3 also moves authorization-code and refresh replies to the observed (Java HashMap) order; refresh reply and id_token placement marked unobserved | lead |  |
+| 2026-11-30T01:44-08:00 | lead cp-s-3: A4.2 depends on A2.3 | lead |  |
+| 2026-11-30T01:44-08:00 | lead cp-s-4: tag push is a standing exception in runbook section 9 (manager types an owner card's tag step on the owner's request; never moves or deletes a tag; environment approvals stay the owner's) | lead |  |
+| 2026-11-30T01:44-08:00 | lead cp-s-5: npm latest=rc.1 on first publish is expected; rc.2 moves only next, v1.0.0 moves latest; no owner dist-tag needed (A4.3 note) | lead |  |
+| 2026-11-30T01:44-08:00 | lead cp-s-6: A3.2's Linux form is script -q -e -c | lead |  |
 
 ## Log
 
@@ -170,3 +176,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-30T01:19-08:00 | A2.2: sandbox record ready (0009-0007-4764-972X), developer app saved; manager did not view the credentials page |
 | 2026-11-30T01:21-08:00 | A2.2: sandbox run 46389691997 skipped: both client secrets stored empty (set via ! with no paste prompt); variable set; owner resets the two secrets in a real terminal |
 | 2026-11-30T01:25-08:00 | A2.2 sandbox run 46390274230: 12 checked lines (A1-A6, B1-B6 pass) but T1 fails: sandbox client-credentials reply keys [access_token, scope, orcid, token_type, expires_in] (no refresh_token), mock expects [access_token, token_type, refresh_token, expires_in, scope, orcid]; CP-S triggered |
+| 2026-11-30T01:44-08:00 | CP-S merged ae97468; A2.3 (#116) dispatched (opus xhigh); CP1 lead called |
