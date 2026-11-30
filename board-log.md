@@ -58,6 +58,7 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-30T01:44-08:00 | lead cp-s-4: tag push is a standing exception in runbook section 9 (manager types an owner card's tag step on the owner's request; never moves or deletes a tag; environment approvals stay the owner's) | lead |  |
 | 2026-11-30T01:44-08:00 | lead cp-s-5: npm latest=rc.1 on first publish is expected; rc.2 moves only next, v1.0.0 moves latest; no owner dist-tag needed (A4.3 note) | lead |  |
 | 2026-11-30T01:44-08:00 | lead cp-s-6: A3.2's Linux form is script -q -e -c | lead |  |
+| 2026-11-30T01:54-08:00 | lead cp1: CP1 done: rc.1 public 2026-11-30 (run 46386483765 at a2cbcd5); A4.2 now waits only for A2.3; A4.3 re-checked against npm trusted-publisher page (read 2026-11-30, last edited 2026-10-06) and edited; Track A a week earlier (sandbox 2026-12-03, rc.2 2026-12-04, 1.0.0 2026-12-11); R2, R3, R4, R10, R24 closed; rc.1 warnings and RELEASING.md item 4 carried to CP2 (7764647) | lead |  |
 
 ## Log
 
@@ -177,3 +178,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-30T01:21-08:00 | A2.2: sandbox run 46389691997 skipped: both client secrets stored empty (set via ! with no paste prompt); variable set; owner resets the two secrets in a real terminal |
 | 2026-11-30T01:25-08:00 | A2.2 sandbox run 46390274230: 12 checked lines (A1-A6, B1-B6 pass) but T1 fails: sandbox client-credentials reply keys [access_token, scope, orcid, token_type, expires_in] (no refresh_token), mock expects [access_token, token_type, refresh_token, expires_in, scope, orcid]; CP-S triggered |
 | 2026-11-30T01:44-08:00 | CP-S merged ae97468; A2.3 (#116) dispatched (opus xhigh); CP1 lead called |
+| 2026-11-30T01:54-08:00 | CP1 merged into pack (7764647), pack synced with main 7848257; checkpoint PR #117 (CP-S + CP1) opened, reviewer dispatched |
