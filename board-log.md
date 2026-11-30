@@ -51,6 +51,7 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-29T23:31-08:00 | lead cp-114: runbook section 9 exception for A3.2's web hand publish, per the owner's decision of 2026-11-30; PR #114 findings all fixed (a437858..bcd4ec5) | lead |  |
 | 2026-11-29T23:31-08:00 | lead a1-7-r2: A1.7 round 2 covers RELEASING.md:6, ADR 0018 look-alike wording (npm punctuation rule), nemar-orcid-mock alternative, script forms, token wording, held server package, dry-run link and command, --access public note; release.yml comment rejected (a6aaa71) | lead |  |
 | 2026-11-29T23:34-08:00 | lead cp-114-r2: PR #114 round 2 fixed (gates-not-rerun wording, double-quoted Linux script form, Linux form in the exception, D18 records the owner's publish exception over the skill default) (df88727..1569eee); manager-verified | lead |  |
+| 2026-11-30T01:10-08:00 | owner: the manager pushed tag v1.0.0-rc.1 on a2cbcd5 at the owner's direction of 2026-11-30 ('please push the tag, this is your purview'); runbook section 9 still lists tag pushes under Never, for the lead at CP1 | owner |  |
 
 ## Log
 
@@ -163,3 +164,6 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-29T23:58-08:00 | waiting on owner security-key approval for npm login |
 | 2026-11-30T00:57-08:00 | A3.2: published orcid-mock@1.0.0-rc.1 and orcid-mock-testing@1.0.0-rc.1 (--tag next) from dry run 46375879434 via npm web login; owner approved 2FA with security key; npm logout; waiting for staged hold before tagging |
 | 2026-11-30T01:00-08:00 | A3.2: both next=1.0.0-rc.1 live; manager pushed tag v1.0.0-rc.1 on a2cbcd5 (owner rule 2026-11-30); Release run 46386483765 |
+| 2026-11-30T01:10-08:00 | A3.2 done: v1.0.0-rc.1 public on npm (orcid-mock, orcid-mock-testing next), PyPI 1.0.0rc1, GHCR public, prerelease GitHub Release; freeze ends. CP1 due (lead); carry: runbook 9 Never still lists tag push, owner directed it 2026-11-30; A3.2 Linux script form lacks -e; npm first publish set latest=1.0.0-rc.1 on orcid-mock-testing |
+| 2026-11-30T01:10-08:00 | budget reset (daily): Agents today was 40 |
+| 2026-11-30T01:10-08:00 | A3.2 done; CP1 due |
