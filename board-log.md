@@ -189,3 +189,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-30T02:09-08:00 | PR #117 merged 7f12a2f (regular); epic sync ce802f6 (pack-only) |
 | 2026-11-30T02:11-08:00 | A2.3 r1: code 0C/0I/2S (helper types, test cast), docs 0C/2I/3S (TokenResponse comment order, ADR 0019 enhancer links); sent to worker |
 | 2026-11-30T02:19-08:00 | A2.3 r2: head 5f6ad6a green; 6 fixed, plan.md:47 left (scope); deviation: helper exported types narrowed at manager's request, outside card Scope; lead asked to rule; r2 delta review dispatched |
+| 2026-11-30T02:21-08:00 | A2.3 merged 94e2c8e; epic sync 1695439 (1035 pass); sandbox rerun 46399126638: 12 checked, T1 key order passes but value check fails '$.orcid: expected null, got string'; routed to lead (CP-S) |
