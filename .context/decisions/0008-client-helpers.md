@@ -1,6 +1,6 @@
 # Architecture Decision Record (ADR) 0008: Client helpers, released in lockstep
 
-**Status:** accepted; amended by [ADR 0009](0009-admin-changes-and-live-state.md), which makes the admin API refuse a `Host` that is neither a loopback name nor the host of `PUBLIC_BASE_URL`, so `ORCID_MOCK_URL` at any other address gets a 403 on admin calls
+**Status:** accepted; amended by [ADR 0009](0009-admin-changes-and-live-state.md), which makes the admin API refuse a `Host` that is neither a loopback name nor the host of `PUBLIC_BASE_URL`, so `ORCID_MOCK_URL` at any other address gets a 403 on admin calls; amended by [ADR 0017](0017-npm-scope.md), which renames the Node helper to `@nemar-org/orcid-mock-testing`
 **Date:** 2026-10-01 (revised 2026-10-02 after review: the Node helper ships compiled JavaScript)
 **Owner:** Seyed Yahya Shirazi
 
