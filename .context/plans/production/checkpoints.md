@@ -30,7 +30,7 @@ Notes the lead left for a named checkpoint; the lead reads each at that checkpoi
 
 - **CP-W, 2027-01-04.**
   Three memories recorded on Bun 1.4.2 come due on 2027-01-02 (`bun-byte-bodies-get-octet-stream`, `coverage-ignores-child-processes`, `playwright-runner-and-ts-packages`, A1.2's patch note): the lead assigns their recheck on the pinned Bun to the next card that touches their surface, or to a batched card.
-  The fourth, `miniflare5-dispatchfetch-under-bun` (due 2026-12-02), is B4's.
+  The fourth, `miniflare5-dispatchfetch-under-bun` (due 2026-12-02), is B4's; B4 waits on A5.1, so it starts after that date, and the lead decided at CP-W on 2026-11-30 that the recheck stays B4's, because no card touches Wrangler or Miniflare before it.
 - **CP4, for C1.**
   ADR 0016 (A1.4) says the hosted mode may set fixture limits lower than its own, recorded in ADR 0015, so ADR 0015 names them (A1.4's patch note); the hosted entry's body cap is at most path 3's 2 MiB (B4, plan decision D10), because A1.4 measured about 94 MB of memory to parse an 8 MiB users file and a Worker isolate has 128 MB.
   C1 is an outline, so this lands in its card when the lead completes it.
