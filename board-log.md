@@ -200,3 +200,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-30T02:50-08:00 | PR #120 converged (r1 9 fixed, r2 1 Sugg fixed); merge after checks |
 | 2026-11-30T02:54-08:00 | PR #120 merged (regular); epic sync 7112a32 (pack-only, 1035 pass) |
 | 2026-11-30T02:54-08:00 | waiting on owner Q13 (A2.4); A4.2 waits A2.4 |
+| 2026-11-30T03:54-08:00 | waiting on owner Q13 (A2.4); A4.2 waits A2.4; observe round 2026-12-01 if unanswered |
