@@ -19,7 +19,7 @@ The first release is `1.0.0`, and [the owner checklist](#owner-checklist-for-100
    it refuses a tag that differs from `package.json` or is not on `main`, and runs lint, type checking, and the tests;
    it builds every binary once and runs all eight ([which binaries CI executes](#which-binaries-ci-executes)), and builds the packages in jobs that hold no credentials: `server-dist` and `node-dist` pack the server's and the Node helper's npm tarballs with Bun, and `pypi-dist` builds the Python helper's wheel and source distribution;
    it builds the image, smoke-tests the amd64 image and runs the arm64 image once, and only then pushes the exact tag `1.2.3`, tests what it pushed, and attests it;
-   it publishes the two npm tarballs, `@nemar-org/orcid-mock` and `@nemar-org/orcid-mock-testing`, through npm trusted publishing, each unless that version is already there, and `orcid-mock-testing` to PyPI through trusted publishing (the `pypi` job only uploads the files the earlier job built, and skips a file the index already has);
+   it publishes the two npm tarballs, `orcid-mock` and `orcid-mock-testing`, through npm trusted publishing, each unless that version is already there, and `orcid-mock-testing` to PyPI through trusted publishing (the `pypi` job only uploads the files the earlier job built, and skips a file the index already has);
    it creates the GitHub Release if it does not exist and uploads the binaries and `SHA256SUMS` (replacing any earlier upload);
    and last it moves `latest`, `1`, and `1.2`, and the `v1` tag that `uses: nemarOrg/orcid-mock@v1` follows.
    The `npm` job is the one place the npm command line runs ([ADR 0010](.context/decisions/0010-npm-trusted-publishing.md)): it installs the npm that `NPM_VERSION` and `NPM_INTEGRITY` pin ([Pins](#pins)), holds no token, and gets provenance from npm.
@@ -153,7 +153,7 @@ Do them in this order.
    The first tag's Release run then skips npm, because both versions exist.
    The trusted publishers follow on the day of the next tag, `v1.0.0-rc.2` (the owner's answer to question Q12 of the production plan, 2026-11-29), whose run is their first publish.
    No npm token is created or stored for the workflow: the `npm` job publishes through trusted publishing ([npm's documentation](https://docs.npmjs.com/trusted-publishers), [ADR 0010](.context/decisions/0010-npm-trusted-publishing.md)).
-   On that day, for each of `@nemar-org/orcid-mock` and `@nemar-org/orcid-mock-testing`, add a trusted publisher on npmjs.com: the package's Settings, "Trusted Publisher", GitHub Actions;
+   On that day, for each of `orcid-mock` and `orcid-mock-testing`, add a trusted publisher on npmjs.com: the package's Settings, "Trusted Publisher", GitHub Actions;
    organization `nemarOrg`, repository `orcid-mock`, workflow `release.yml`, environment `release`;
    allow direct `npm publish`, and turn on "Allow npm dist-tag", because the `npm` job also moves the `next` dist-tag ([npm dist-tags](#npm-dist-tags)).
    The environment `release` is what limits publishing to runs that the `release` environment's reviewer approved, from `v*.*.*` tags: a trusted publisher saved without it lets any run of `release.yml`, on any branch, publish.
@@ -196,7 +196,7 @@ Do them in this order.
     - pull `:1.0.0`, `:1`, and `:latest` anonymously (`docker logout ghcr.io` first);
     - confirm the `v1` tag points at the release commit, and if not, use the manual fallback under [Floating tags](#floating-tags);
     - dispatch Conformance with `job=services-smoke`;
-    - run `bunx @nemar-org/orcid-mock@1.0.0 --version`, and confirm that `next` on both npm packages is `1.0.0` (the `npm` job's log says `next moved: NAME@1.0.0`);
+    - run `bunx orcid-mock@1.0.0 --version`, and confirm that `next` on both npm packages is `1.0.0` (the `npm` job's log says `next moved: NAME@1.0.0`);
     - install `orcid-mock-testing==1.0.0` in a scratch project (`uv init scratch`, then `uv add orcid-mock-testing==1.0.0` inside it);
     - run `gh attestation verify` on a downloaded binary and on the image (`gh attestation verify oci://ghcr.io/nemarorg/orcid-mock:1.0.0 --repo nemarOrg/orcid-mock`);
     - start [#17](https://github.com/nemarOrg/orcid-mock/issues/17), the adoption in nemar-cli.

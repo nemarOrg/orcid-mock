@@ -1,5 +1,5 @@
 {
-  "name": "@nemar-org/orcid-mock-testing",
+  "name": "orcid-mock-testing",
   "version": "1.0.0-rc.1",
   "description": "Test helpers for orcid-mock, an ephemeral mock of the ORCID service: a typed admin client, a Testcontainers module, and a Playwright fixture",
   "license": "MIT",

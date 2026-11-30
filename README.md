@@ -24,7 +24,7 @@ Run the mock with its starter users, either from the npm package or from a check
 From the package:
 
 ```bash
-bunx @nemar-org/orcid-mock
+bunx orcid-mock
 ```
 
 Or from a checkout:
@@ -85,13 +85,13 @@ All of them take the same settings (a users file, `PUBLIC_BASE_URL`, and the adm
 Bun 1.4 or later is required: the package ships TypeScript and starts with `#!/usr/bin/env bun`, so Node cannot run it.
 
 ```bash
-bunx @nemar-org/orcid-mock                              # serve the starter users on http://127.0.0.1:9700
-bunx @nemar-org/orcid-mock fixture --out users.json     # write the starter users file to edit
-bunx @nemar-org/orcid-mock --users users.json           # serve your own file
+bunx orcid-mock                              # serve the starter users on http://127.0.0.1:9700
+bunx orcid-mock fixture --out users.json     # write the starter users file to edit
+bunx orcid-mock --users users.json           # serve your own file
 ```
 
-The package also exports `createApp` from `@nemar-org/orcid-mock` and `createMockApp` (a users file in, an app and its store out) from `@nemar-org/orcid-mock/bootstrap`, both portable (Web APIs only, for a Worker or any `fetch` host),
-`startServer` from `@nemar-org/orcid-mock/server` (Bun only), and the users-file JSON Schema and example as `@nemar-org/orcid-mock/fixtures/users.schema.json` and `.../users.example.json`.
+The package also exports `createApp` from `orcid-mock` and `createMockApp` (a users file in, an app and its store out) from `orcid-mock/bootstrap`, both portable (Web APIs only, for a Worker or any `fetch` host),
+`startServer` from `orcid-mock/server` (Bun only), and the users-file JSON Schema and example as `orcid-mock/fixtures/users.schema.json` and `.../users.example.json`.
 
 ### As a container
 
@@ -273,7 +273,7 @@ Deleting a user is the way to end their sessions and tokens.
 ## Test helpers
 
 Helpers for tests that need a mock ORCID: a typed client for the admin API and the headless sign-in, a Testcontainers module that starts the image on a port it picks, Playwright fixtures, and a pytest plugin.
-They are separate packages in this repository, [`clients/node`](clients/node) (`@nemar-org/orcid-mock-testing` on npm) and [`clients/python`](clients/python) (`orcid-mock-testing` on the Python Package Index (PyPI), imported as `orcid_mock`), and carry the server's version, so the default image of a helper is the image of its own version ([ADR 0008](.context/decisions/0008-client-helpers.md)).
+They are separate packages in this repository, [`clients/node`](clients/node) (`orcid-mock-testing` on npm) and [`clients/python`](clients/python) (`orcid-mock-testing` on the Python Package Index (PyPI), imported as `orcid_mock`), and carry the server's version, so the default image of a helper is the image of its own version ([ADR 0008](.context/decisions/0008-client-helpers.md)).
 
 ### The rules every helper follows
 
@@ -310,7 +310,7 @@ The package ships compiled JavaScript (ES modules) with declarations, so it load
 `testcontainers` and `@playwright/test` are optional peer dependencies, each needed only by the entry point that uses it.
 
 ```bash
-bun add -d @nemar-org/orcid-mock-testing testcontainers
+bun add -d orcid-mock-testing testcontainers
 ```
 
 ```ts
@@ -318,7 +318,7 @@ import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
 import {
   OrcidMockContainer,
   type StartedOrcidMockContainer,
-} from "@nemar-org/orcid-mock-testing/testcontainers";
+} from "orcid-mock-testing/testcontainers";
 
 let mock: StartedOrcidMockContainer;
 
@@ -339,14 +339,14 @@ test("a user can sign in", async () => {
 });
 ```
 
-`OrcidMockClient` (from `@nemar-org/orcid-mock-testing/client`, no dependencies) has `health`, `reset`, `users`, `user`, `createUser`, `putUser`, `deleteUser`, `putClient`, `advanceClock`, `publicBaseUrl`, and `signIn`.
+`OrcidMockClient` (from `orcid-mock-testing/client`, no dependencies) has `health`, `reset`, `users`, `user`, `createUser`, `putUser`, `deleteUser`, `putClient`, `advanceClock`, `publicBaseUrl`, and `signIn`.
 `startOrConnect()` from the Testcontainers entry point does what the fixtures below do: it uses `ORCID_MOCK_URL` when that is set and starts a container otherwise.
 
 ### Playwright
 
 ```ts
 // tests/signin.spec.ts
-import { expect, test } from "@nemar-org/orcid-mock-testing/playwright";
+import { expect, test } from "orcid-mock-testing/playwright";
 
 test("signs in with ORCID", async ({ page, orcidMock, signInAs }) => {
   await orcidMock.client.putClient("APP-MY-APP", {
