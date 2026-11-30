@@ -210,3 +210,5 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-30T07:06-08:00 | A5.1 done; waiting on owner Q13 (A2.4); A4.2 waits A2.4 |
 | 2026-11-30T07:06-08:00 | B4 dispatched (issue #90, worktree b4-worker-entry from epic 0a64e3d) |
 | 2026-11-30T07:06-08:00 | B4 worker running; waiting on owner Q13 (A2.4) |
+| 2026-11-30T07:36-08:00 | B4 PR #122 (b19c79b, 1063 pass, CI green); r1 panel code/tests/errors; lead call on base-path deviation (ADR 0013 vs card) and signing-key fixture |
+| 2026-11-30T07:36-08:00 | B4 r1 panel + lead call running; Q13 owner retrying the command |
