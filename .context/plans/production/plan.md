@@ -164,7 +164,7 @@ Epic B's phases merge into its epic branch only; its final PR (B6) depends on A5
 Track A has priority: it comes first in the board's order, so a free worker slot goes to Track A.
 The owner chose this on 2026-11-28 (question Q4) over holding Epic B until `1.0.0`.
 
-**D3. The dependency backlog is three grouped PRs, not 19 merges, and only two are on the release path.**
+**D3. The dependency backlog is three grouped PRs, not 19 merges, and only two are on the release path; A1.6, added at the first weekly checkpoint, is a fourth, on the release path through A4.2.**
 The 19 open Dependabot PRs are stale (several propose versions below the patched ones: `hono` 4.13.13 where the advisories need 4.13.16; `@types/bun` 1.4.4 beside `oven/bun` 1.4.5 beside `packageManager` 1.4.3),
 and the five Bun pins are already split on `main` (`packageManager` 1.4.3 in both manifests, `@types/bun` 1.4.2 in both, `oven/bun` 1.4.2 in the `Dockerfile`), which `RELEASING.md` forbids.
 So: A1.1 fixes the seven security alerts (hono, zod, certifi) with regression tests for the admin guard; A1.2 moves the five Bun pins together to one version and the GitHub Actions pins; A1.3 takes the remaining tool bumps off the release path (it must merge before the seam review A5.2, not before rc.1).
@@ -296,9 +296,9 @@ The owner answered Q0 to Q5 on 2026-11-28, so the answer gates of A3.1, A4.1, A5
 
 ### Step P0: the pack reaches `main`
 
-**P0 Pack PR: review, then the owner merges** · host `claude` · tier reviewer · depends none · [card](cards/P0.md)
+**P0 Pack PR: review, then a regular merge** · host `claude` · tier reviewer · depends none · [card](cards/P0.md)
 Goal: this pack, the `AGENTS.md` pointer, and the `.context/plan.md` notes are on `main` before any worker starts, so every worktree made from `main` has the pack's paths.
-Gate: the one-reviewer review converges; `gh pr checks N` green; the owner merges with a regular merge; `git ls-tree origin/main .context/plans/production/plan.md` prints one line.
+Gate: the one-reviewer review converges; `gh pr checks N` green; it is merged with a regular merge (section 0.4); `git ls-tree origin/main .context/plans/production/plan.md` prints one line.
 Owns: nothing new (it reviews the pack PR the manager opened in runbook section 5).
 
 ### Track A: Epic A, 1.0.0 release and adoption (single-phase PRs to `main`)

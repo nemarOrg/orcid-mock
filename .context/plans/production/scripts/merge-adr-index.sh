@@ -15,7 +15,8 @@
 # It writes the resolved files into the worktree and prints ADR-OK only when every check holds.
 # Otherwise it prints a STOP line, writes nothing, and exits non-zero; the manager then aborts the
 # merge and calls the lead. It stages and commits nothing.
-/opt/homebrew/bin/python3 - "$E" <<'EOF'
+# Python runs through uv (AGENTS.md, Tooling), isolated (-I), with only the standard library.
+uv run --no-project --python '>=3.10' python -I - "$E" <<'EOF'
 import os, re, subprocess, sys, tempfile
 e = sys.argv[1]
 INDEX = ".context/decisions/README.md"
@@ -36,7 +37,8 @@ if run("git", "-C", e, "rev-parse", "-q", "--verify", "MERGE_HEAD").returncode !
     stop("no merge is in progress in " + e)
 if git("rev-parse", "MERGE_HEAD") != git("rev-parse", "origin/main"):
     stop("the merge in progress is not of origin/main")
-conflicted = git("diff", "--name-only", "--diff-filter=U").split()
+# NUL-separated, so a path with a space or a non-ASCII byte stays one path.
+conflicted = [p for p in git("diff", "--name-only", "-z", "--diff-filter=U").split("\0") if p]
 if not conflicted:
     stop("no path is conflicted")
 for p in conflicted:

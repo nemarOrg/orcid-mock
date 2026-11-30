@@ -195,7 +195,7 @@ Exactly the skill's tick ("The tick", steps 1 to 9), with these project rules:
 
   | Step | Unblocked when |
   |---|---|
-  | A3.1 | Q1 and Q2 are closed (met: Q1 "the account behind nemar-cli", Q2 "OIDC"; A3.2's card covers OIDC from rc.1 and the minimal hand creation) |
+  | A3.1 | Q1 and Q2 are closed (met: Q1 "the account behind nemar-cli", Q2 "OIDC"; A3.2's card is the minimal hand creation, path H, after A2.1's answer of 2026-11-29) |
   | A4.1 | Q3 is closed "yes" (met) |
   | A4.2 | the board log has the lead's decision row for CP1 |
   | A5.1 | Q5 is closed with the recommended option (met: "minor for fixes") |

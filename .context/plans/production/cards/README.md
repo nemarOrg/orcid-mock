@@ -8,7 +8,7 @@ The plan pack is on `main` (step P0), so `.context/plans/production/` exists in 
 ## How you work
 
 - One card, one branch, one pull request (PR), in the worktree the live facts name; use absolute paths, because a shell `cd` does not persist between calls.
-- Only the manager merges, and only after the PR's own `project:pr-review-toolkit` review.
+- You never merge: the manager merges, and only after the PR's own `project:pr-review-toolkit` review (the owner merges A6's PR in nemar-cli, plan section 0.4).
   Push once per review round; never force-push, never rebase a pushed branch; to take in the base, merge it (`git merge origin/BASE`).
 - Stay inside the card's Scope; anything else goes in your report as a patch note for its owner.
 - Run every gate yourself and quote its last lines; a value you computed is never reported as measured.
