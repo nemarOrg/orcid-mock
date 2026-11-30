@@ -37,6 +37,7 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-29T22:01-08:00 | lead cpw: R7 closed (hono 4.13.19, no advisory, guard tests green); CP-W also reads open alerts of any severity | lead |  |
 | 2026-11-29T22:01-08:00 | lead cpw: R10 reads good; rc.1 target 2026-12-07, no plan-5 date moves; if untagged on 12-07, that CP-W moves rc.2, 1.0.0, B6 | lead |  |
 | 2026-11-29T22:01-08:00 | lead cpw: miniflare5 memory recheck stays with B4; uv, zizmor, BuildKit pins carried to CP2 | lead |  |
+| 2026-11-29T22:10-08:00 | lead cpw-review: PR #111 review r1 (0 Critical, 2 Important, 6 Suggestion) all fixed, none rejected; merge scripts run through uv and split paths on NUL; replay of sync e7db472 tree-identical (5ea141f..11fcaa2) | lead |  |
 
 ## Log
 
@@ -130,3 +131,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-29T22:02-08:00 | dispatched A1.6 worker (haiku max, worktree a1-6-node-actions-pins) and PR #111 reviewer (opus medium) |
 | 2026-11-29T22:02-08:00 | CP-W done pending PR #111 review; A1.6 active |
 | 2026-11-29T22:06-08:00 | PR #111 review r1: 0 Critical, 2 Important, 6 Suggestions (rev-cpw-111.md); routed to lead |
+| 2026-11-29T22:10-08:00 | PR #111: lead fixes merged (874edda, pushed); r2 reviewer dispatched |
