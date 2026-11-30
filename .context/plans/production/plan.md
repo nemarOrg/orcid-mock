@@ -377,7 +377,7 @@ Owns: `package.json`, `clients/node/package.json`, `clients/python/pyproject.tom
 Goal: rc.1 is public on every channel, its npm packages `orcid-mock` and `orcid-mock-testing` created by the owner's minimal hand publish from a dry run of `main`'s head after A1.7 (decision D5, path H, which A2.1's answer of 2026-11-29 chose; decision D18), once npm has released both from its staged-release hold.
 Gate (the manager runs these after the owner reports): the registry checks of runbook section 8 for `1.0.0-rc.1` (npm `next` on both packages, PyPI `1.0.0rc1`, an anonymous image manifest), `gh release view v1.0.0-rc.1 --repo nemarOrg/orcid-mock --json isPrerelease --jq .isPrerelease` prints `true`, and the services smoke run on `ghcr.io/nemarorg/orcid-mock:1.0.0-rc.1` exits 0 under `gh run watch --exit-status`.
 
-**A4.2 Release cut `1.0.0-rc.2`** · host `claude` · tier worker-light · depends A3.2, A1.6 · [card](cards/A4.2.md)
+**A4.2 Release cut `1.0.0-rc.2`** · host `claude` · tier worker-light · depends A3.2, A1.6, A2.3 · [card](cards/A4.2.md)
 Goal and gate as A3.1, for `1.0.0-rc.2`; it waits for the CP1 decision row (runbook section 6).
 
 **A4.3 Owner: trusted publishers, tag `v1.0.0-rc.2`, lock publishing** · host `owner` · depends A4.2 · [card](cards/A4.3.md)
@@ -510,6 +510,7 @@ Later that day A3.2 went back to wait for A1.7, the unscoped rename (decision D1
 The critical path is Q0, P0, A1.1, A1.2, A4.1, A3.1, A1.5, A1.7, A3.2, A4.2, A4.3, A5.2, A5.3, A5.4, then B6, then CP4 and all of Epic C.
 A1.4 runs beside A1.1, A1.2, and A4.1, and joins the critical path at A3.1 only if it takes longer than they do (risk R21).
 A1.6 runs during rc.1's release freeze and joins the critical path at A4.2 only if it is not merged when A3.2 is done; the lead then decides at CP1 whether A4.2 waits for it or the dependency moves to A5.3.
+A2.3, completed at CP-S on 2026-11-30, joins the critical path at A4.2: rc.2 must carry the token replies of ADR 0019, which `1.0.0` freezes, and A2.3's target is the sandbox-green date, 2026-12-10, a day before rc.2's.
 The owner's steps and answers are the likeliest delays; the manager notifies on each the tick it becomes ready, and at most once a day after.
 
 ## 6. Open judgment calls for the owner
