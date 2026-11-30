@@ -106,14 +106,14 @@ describe("the headless round trip", () => {
   });
 
   // The id_token itself is verified in tests/oidc.test.ts; here only its place in the response.
-  test("an openid grant adds an id_token after scope, before name", async () => {
+  test("an openid grant adds an id_token after name, before orcid", async () => {
     const token = await obtainToken(server, { orcid: ids.alder, scope: "openid" });
     expect(Object.keys(token)).toEqual([
       "access_token",
       "refresh_token",
       "scope",
-      "id_token",
       "name",
+      "id_token",
       "orcid",
       "token_type",
       "expires_in",

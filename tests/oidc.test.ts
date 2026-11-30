@@ -432,21 +432,23 @@ describe("the id_token", () => {
     }
   });
 
-  // The place of id_token is inferred, not observed (ADR 0019): after scope and before name.
-  test("id_token goes between scope and name in the response", async () => {
+  // The place of id_token is inferred, not observed (ADR 0019): after name and before orcid.
+  test("id_token goes between name and orcid in the response", async () => {
     const authorized = await authorizeAs(server, { orcid: ids.alder, scope: "openid" });
     const reply = await exchangeCode(server, { code: authorized.code });
     expect(Object.keys(reply.json ?? {})).toEqual([
       "access_token",
       "refresh_token",
       "scope",
-      "id_token",
       "name",
+      "id_token",
       "orcid",
       "token_type",
       "expires_in",
     ]);
-    expect(reply.text).toMatch(/,"scope":"openid","id_token":"[\w-]+\.[\w-]+\.[\w-]+","name":/);
+    expect(reply.text).toMatch(
+      /,"name":"[^"]*","id_token":"[\w-]+\.[\w-]+\.[\w-]+","orcid":"[0-9X-]+","token_type":/,
+    );
   });
 
   test("scope openid among others still returns one", async () => {

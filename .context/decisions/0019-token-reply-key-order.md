@@ -25,7 +25,12 @@ Both observed orders are exactly how Java's `java.util.HashMap` iterates over th
 with its default 16 buckets, `String.hashCode()` puts `access_token` in bucket 0, `refresh_token` in 1, `scope` in 7, `name` and `id_token` both in 8, `orcid` in 10, `token_type` in 12, and `expires_in` in 13.
 So the sandbox's client-credentials order and the production authorization-code order are one mechanism, and the mock's authorization-code order, which its README called ORCID's, has been wrong since April 2026.
 No sandbox case shows that, because the suite cannot sign in on the sandbox (README, "Sign-in is checked on the mock only").
-Two places stay unobserved: the refresh reply, and the place of `id_token`, which shares bucket 8 with `name`, so whether it comes before or after `name` depends on an insertion order that is not public.
+Two places stay unobserved: the refresh reply, and the place of `id_token`, which shares bucket 8 with `name`, so whether it comes before or after `name` depends on the order in which the server adds the two, which is not public.
+The only evidence of ORCID's own order is the old server's, which the mock cited for putting `id_token` last, after `orcid`:
+ORCID's OpenID Connect example reply ([`ORCID_AUTH_WITH_OPENID_CONNECT.md`, line 45](https://github.com/ORCID/ORCID-Source/blob/b34bb7b5d1e4eb7ac9f63a54a2094d6b37775a5c/orcid-web/ORCID_AUTH_WITH_OPENID_CONNECT.md#L45)) ends `..."name":"…","orcid":"…","id_token":"…"}`,
+and the legacy [`OpenIDConnectTokenEnhancer`](https://github.com/ORCID/ORCID-Source/blob/7eeb1e7709760f328f5d3f72ebf2629f0a5d54c9/orcid-core/src/main/java/org/orcid/core/oauth/openid/OpenIDConnectTokenEnhancer.java#L66-L71) ran last, after `OrcidTokenEnhancer` ([the chain in `orcid-core-context.xml`, lines 85 to 89](https://github.com/ORCID/ORCID-Source/blob/7eeb1e7709760f328f5d3f72ebf2629f0a5d54c9/orcid-core/src/main/resources/orcid-core-context.xml#L85-L89)), and put `id_token` into a reply that already held `name` and `orcid`.
+Last is impossible in the observed order, where `orcid`, `token_type`, and `expires_in` (buckets 10, 12, and 13) always follow bucket 8;
+but if the new server keeps ORCID's habit of adding `id_token` after `name`, bucket 8 holds `name` first, and `id_token` comes right after `name`, before `orcid`.
 The Neuroelectromagnetic Data Archive and Tools Resource (NEMAR) asks only for `/authenticate`, which is the observed case.
 The `Store` interface gives every `TokenRecord` a refresh token, and the Durable Object store on the Epic B branch parses `refresh_token` as a required string.
 Release `1.0.0` freezes the token reply.
@@ -39,9 +44,9 @@ An observed order wins over a documented one; where neither is observed, the moc
   The token record still gets a refresh token, stored as before and never sent, because the `Store` contract requires one.
   No client can then present a client-credentials refresh token, which is the only difference a client can see.
 - **Authorization code and refresh.** The keys are `access_token, refresh_token, scope, name, orcid, token_type, expires_in`.
-  With `id_token` (the authorization-code grant with `openid`, as before) they are `access_token, refresh_token, scope, id_token, name, orcid, token_type, expires_in`.
+  With `id_token` (the authorization-code grant with `openid`, as before) they are `access_token, refresh_token, scope, name, id_token, orcid, token_type, expires_in`.
   The refresh reply is assumed to have the authorization-code reply's keys and order.
-  `id_token` goes before `name` on the inference that the server adds it when it issues the token, before `name` and `orcid` join the reply; the README and this record say that the place is unobserved.
+  `id_token` goes after `name` because ORCID's one recorded insertion order, the legacy enhancer's, adds it after `name` (Context); its place is inferred and unobserved, and the README says so.
 - **Values unchanged.** `token_type` is `bearer`, `expires_in` is `631138518`, `scope` is space-separated in the order requested, `name` is the public display name, and `orcid` is the bare iD or null; which grants carry `id_token` is unchanged ([ADR 0006](0006-openid-connect-choices.md)).
 
 `buildTokenResponse` writes each order as an object literal, with no emulation of Java's hash, and returns a union of the signed-in reply and the client-credentials reply, so the compiler refuses a `refresh_token` or a `name` on the latter.
@@ -62,6 +67,8 @@ The refresh grant keeps its branch for a parent token without an iD, which no cl
 - **Make `TokenRecord.refresh_token` nullable:** it changes the `Store` contract and Epic B's persisted records, for no difference a client can see.
 - **Emulate Java's hash in code:** obscure where a literal is reviewable.
 - **Drop the order from T1:** a weakened check.
+- **`id_token` last, after `orcid`, as the old server wrote it:** impossible in the observed order, where `orcid`, `token_type`, and `expires_in` always follow the bucket that holds `id_token`.
+- **`id_token` before `name`:** nothing recorded about ORCID's order points there.
 
 ## Receipts
 
@@ -71,6 +78,7 @@ The refresh grant keeps its branch for a parent token without an iD, which no cl
 - [RFC 6749, section 4.4.3](https://www.rfc-editor.org/rfc/rfc6749#section-4.4.3), read 2026-11-30.
 - ORCID-Source's [`AuthorizationServerUtil.java`, lines 341 to 344](https://github.com/ORCID/ORCID-Source/blob/0a3c899794a694441c89ac47e29cbcc40de0721b/orcid-core/src/main/java/org/orcid/core/oauth/authorizationServer/AuthorizationServerUtil.java#L341-L344), `main` on 2026-11-30.
 - The ORCID API Users thread ["Encoding errors since new OAuth upgrade"](https://groups.google.com/g/orcid-api-users/c/0a3rR6_zVjs), posted 2026-04-27, read 2026-11-30.
+- ORCID-Source's OpenID Connect example reply, [`ORCID_AUTH_WITH_OPENID_CONNECT.md`, line 45](https://github.com/ORCID/ORCID-Source/blob/b34bb7b5d1e4eb7ac9f63a54a2094d6b37775a5c/orcid-web/ORCID_AUTH_WITH_OPENID_CONNECT.md#L45), the legacy [`OpenIDConnectTokenEnhancer.java`, lines 66 to 71](https://github.com/ORCID/ORCID-Source/blob/7eeb1e7709760f328f5d3f72ebf2629f0a5d54c9/orcid-core/src/main/java/org/orcid/core/oauth/openid/OpenIDConnectTokenEnhancer.java#L66-L71), and its enhancer chain, [`orcid-core-context.xml`, lines 85 to 89](https://github.com/ORCID/ORCID-Source/blob/7eeb1e7709760f328f5d3f72ebf2629f0a5d54c9/orcid-core/src/main/resources/orcid-core-context.xml#L85-L89), each read 2026-11-30.
 - The bucket of each key, from an emulation of `String.hashCode()` and `HashMap`'s hash spreading on 2026-11-30.
 - The tests that implement it: `CODE_KEYS`, `CREDENTIALS_KEYS`, and the raw-text patterns in `tests/oauth-token.test.ts`; the place of `id_token` in `tests/oidc.test.ts`; the revoked client-credentials token in `tests/oauth-revoke.test.ts`; the `check` and `clientCredentialsGrant` tests in `tests/conformance-support.test.ts`; and T1 in `conformance/conformance.test.ts`.
 - The pull request that closes issue #116 settles this ADR.

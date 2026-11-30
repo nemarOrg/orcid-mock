@@ -44,9 +44,9 @@ export interface SignedInTokenBody {
   access_token: string;
   refresh_token: string;
   scope: string;
+  name: string;
   /** Only from the authorization-code grant, when the token's scopes include `openid`. */
   id_token?: string;
-  name: string;
   orcid: string;
   token_type: "bearer";
   expires_in: number;
@@ -84,8 +84,12 @@ export type TokenResponseBody = SignedInTokenBody | ClientCredentialsTokenBody;
  *   `expires_in`, as a production `/authenticate` reply posted on 2026-04-27, after the upgrade,
  *   to the ORCID API Users group shows it (https://groups.google.com/g/orcid-api-users/c/0a3rR6_zVjs).
  * - Refresh: not observed; assumed to be the authorization-code reply's keys and order.
- * - `id_token`: its place is not observed. It goes before `name`, on the inference that the
- *   server adds it when it issues the token, before `name` and `orcid` join the reply.
+ * - `id_token`: its place is not observed. It shares a hash bucket with `name` and goes right
+ *   after it, before `orcid`, because ORCID's one recorded insertion order adds it after `name`:
+ *   the legacy `OpenIDConnectTokenEnhancer` (removed upstream) ran after `OrcidTokenEnhancer`
+ *   (https://github.com/ORCID/ORCID-Source/blob/7eeb1e7709760f328f5d3f72ebf2629f0a5d54c9/orcid-core/src/main/resources/orcid-core-context.xml#L85-L89)
+ *   and put `id_token` into a reply that already held `name` and `orcid`. Last, after `orcid`,
+ *   as the old server wrote it, is impossible in the observed order.
  * Both observed orders are how Java's `java.util.HashMap` iterates over those keys, one mechanism;
  * the mock writes the orders out instead of emulating it, so a key ORCID adds needs a new decision.
  *
@@ -139,8 +143,8 @@ export async function buildTokenResponse(input: TokenResponseInput): Promise<Tok
     access_token: token.access_token,
     refresh_token: token.refresh_token,
     scope,
-    id_token,
     name,
+    id_token,
     orcid: user.orcid,
     token_type: "bearer",
     expires_in: EXPIRES_IN_SECONDS,

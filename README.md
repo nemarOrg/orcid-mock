@@ -491,7 +491,7 @@ These are orcid-mock's own choices, each marked "orcid-mock choice" where it is 
 - A redirect URI is refused if it holds a character a header cannot carry (percent-encode it), and `%2e` counts as a dot segment, because a browser resolves it as one.
 - When several parameters are missing, only the order of `response_type` before `client_id` was observed; the order of the others is orcid-mock's.
 - The refresh reply's keys and their order are assumed to be the authorization-code reply's, because a refresh on ORCID's new authorization server was not observed ([ADR 0019](.context/decisions/0019-token-reply-key-order.md)).
-- `id_token` goes after `scope` and before `name` on an inference: that the server adds it when it issues the token, before `name` and `orcid` join the reply.
+- `id_token` goes after `name` and before `orcid`, a place inferred from the old server's order: ORCID's legacy implementation added `id_token` to a reply that already held `name`.
   Its place was not observed, and the server's hash map holds `id_token` and `name` in one bucket, so which comes first depends on an insertion order that is not public.
 - A client-credentials token keeps an internal refresh token, because the `Store` contract gives every token one, and the reply never sends it, so no client can refresh a client-credentials token.
 
@@ -522,7 +522,7 @@ The key is generated on the first request that needs it, once per server, and su
 
 ### The ID token
 
-`POST /oauth/token` with `grant_type=authorization_code` adds `id_token` to the response when the granted scope includes `openid`, after `scope` and before `name`, a place that is inferred and not observed ([OAuth: where ORCID is undocumented or unobserved](#oauth-where-orcid-is-undocumented-or-unobserved)).
+`POST /oauth/token` with `grant_type=authorization_code` adds `id_token` to the response when the granted scope includes `openid`, after `name` and before `orcid`, a place that is inferred and not observed ([OAuth: where ORCID is undocumented or unobserved](#oauth-where-orcid-is-undocumented-or-unobserved)).
 A refresh and a client-credentials grant never carry one.
 
 ```bash
@@ -531,7 +531,7 @@ curl -s -X POST $BASE/oauth/token \
   -d grant_type=authorization_code -d code=$CODE \
   -d client_id=APP-ORCIDMOCK000002 -d client_secret=orcid-mock-secret \
   --data-urlencode redirect_uri=http://localhost:3000/callback
-# {"access_token":"...","refresh_token":"...","scope":"openid","id_token":"eyJraWQi...","name":"A. Fennimore","orcid":"0009-9814-3544-3504","token_type":"bearer","expires_in":631138518}
+# {"access_token":"...","refresh_token":"...","scope":"openid","name":"A. Fennimore","id_token":"eyJraWQi...","orcid":"0009-9814-3544-3504","token_type":"bearer","expires_in":631138518}
 ```
 
 Any library for JSON Object Signing and Encryption (JOSE) verifies it against the published key:
