@@ -17,7 +17,7 @@ See [`.context/plan.md`](.context/plan.md) for the roadmap and [`.context/resear
 - [Test helpers](#test-helpers) for Node and Python
 - [OAuth](#oauth), [OpenID Connect](#openid-connect), and the [Record API](#record-api)
 - [Conformance](#conformance): one suite against the mock and ORCID's sandbox
-- [What comes after MVP1](#what-comes-after-mvp1), [Contributing](#contributing), and [License](#license)
+- [What comes after MVP1](#what-comes-after-mvp1), [Versioning](#versioning), [Contributing](#contributing), and [License](#license)
 
 ## Which way to run it
 
@@ -816,6 +816,26 @@ It runs only on a manual dispatch (input `job` set to `services-smoke` or `both`
 ## What comes after MVP1
 
 The second minimum viable product (MVP2) is planned to add member-API writes for works and employments, the hosted multi-tenant service, XML and other representations, webhooks, and rate-limit emulation.
+
+## Versioning
+
+orcid-mock follows semantic versioning from `1.0.0`, and `1.0.0` freezes this public surface:
+
+- the command-line commands, flags, and environment variables ([Run it from a checkout](#run-it-from-a-checkout));
+- the admin API ([The admin API](#the-admin-api));
+- the users-file schema, [`fixtures/users.schema.json`](fixtures/users.schema.json), with its limits;
+- the package exports in [`package.json`](package.json) (`orcid-mock`, `orcid-mock/bootstrap`, `orcid-mock/server`, and the two fixture files);
+- the image tags ([As a container](#as-a-container));
+- the GitHub Action's inputs and outputs ([`action.yml`](action.yml));
+- the public interfaces of the two helpers, `orcid-mock-testing` on npm and on PyPI ([Test helpers](#test-helpers)).
+
+An additive change to that surface is a minor version.
+A fidelity correction, which makes the mock answer more like ORCID does, is also a minor version, and the release notes call it out, because a test that relied on the old answer may need a change.
+Anything that breaks the named surface is a major version.
+[`SECURITY.md`](SECURITY.md) says which versions get security fixes, and [`RELEASING.md`](RELEASING.md) how a release is cut.
+
+A prerelease such as `1.0.0-rc.1` gets only its exact tags, so until `1.0.0` is out, the floating forms above (`ghcr.io/nemarorg/orcid-mock:1`, `nemarOrg/orcid-mock@v1`, and `releases/latest/download`) do not resolve:
+use the exact version instead (`:1.0.0-rc.1`, `@v1.0.0-rc.1` with `version: 1.0.0-rc.1`, and `releases/download/v1.0.0-rc.1`).
 
 ## Contributing
 
