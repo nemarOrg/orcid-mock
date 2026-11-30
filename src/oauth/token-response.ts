@@ -83,13 +83,18 @@ export type TokenResponseBody = SignedInTokenBody | ClientCredentialsTokenBody;
  * - Authorization code: `access_token`, `refresh_token`, `scope`, `name`, `orcid`, `token_type`,
  *   `expires_in`, as a production `/authenticate` reply posted on 2026-04-27, after the upgrade,
  *   to the ORCID API Users group shows it (https://groups.google.com/g/orcid-api-users/c/0a3rR6_zVjs).
- * - Refresh: not observed; assumed to be the authorization-code reply's keys and order.
- * - `id_token`: its place is not observed. It shares a hash bucket with `name` and goes right
- *   after it, before `orcid`, because ORCID's one recorded insertion order adds it after `name`:
- *   the legacy `OpenIDConnectTokenEnhancer` (removed upstream) ran after `OrcidTokenEnhancer`
+ * - orcid-mock choice: a refresh reply was not observed, so it is assumed to have the
+ *   authorization-code reply's keys and order.
+ * - orcid-mock choice: the place of `id_token` was not observed. It shares a hash bucket with
+ *   `name` and goes right after it, before `orcid`, because ORCID's one recorded insertion order
+ *   adds it after `name`: the legacy `OrcidTokenEnhancer` (removed upstream) put `orcid` and
+ *   `name` into a `java.util.HashMap`
+ *   (https://github.com/ORCID/ORCID-Source/blob/7eeb1e7709760f328f5d3f72ebf2629f0a5d54c9/orcid-core/src/main/java/org/orcid/core/oauth/OrcidTokenEnhancer.java#L32-L49),
+ *   and `OpenIDConnectTokenEnhancer` ran after it
  *   (https://github.com/ORCID/ORCID-Source/blob/7eeb1e7709760f328f5d3f72ebf2629f0a5d54c9/orcid-core/src/main/resources/orcid-core-context.xml#L85-L89)
- *   and put `id_token` into a reply that already held `name` and `orcid`. Last, after `orcid`,
- *   as the old server wrote it, is impossible in the observed order.
+ *   and put `id_token` into that reply
+ *   (https://github.com/ORCID/ORCID-Source/blob/7eeb1e7709760f328f5d3f72ebf2629f0a5d54c9/orcid-core/src/main/java/org/orcid/core/oauth/openid/OpenIDConnectTokenEnhancer.java#L79).
+ *   Last, after `orcid`, as the old server wrote it, is impossible in the observed order.
  * Both observed orders are how Java's `java.util.HashMap` iterates over those keys, one mechanism;
  * the mock writes the orders out instead of emulating it, so a key ORCID adds needs a new decision.
  *

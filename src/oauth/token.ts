@@ -267,9 +267,9 @@ async function clientCredentialsGrant(
       return tokenEndpointError(c, 400, "invalid_scope", `Invalid scope: ${outside.join(" ")}`);
     }
   }
-  // The record gets a refresh token, as every `TokenRecord` must under the `Store` contract, and
-  // `buildTokenResponse` leaves it out of the reply: ORCID's sandbox sends none, and RFC 6749
-  // section 4.4.3 says one "SHOULD NOT be included" (ADR 0019).
+  // orcid-mock choice: the record gets a refresh token, as every `TokenRecord` must under the
+  // `Store` contract, and `buildTokenResponse` leaves it out of the reply: ORCID's sandbox sends
+  // none, and RFC 6749 section 4.4.3 says one "SHOULD NOT be included" (ADR 0019).
   const token = await newTokenRecord(store, {
     client,
     orcid: null,
