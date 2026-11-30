@@ -47,7 +47,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 
 | Item | Limit | Used | Resets | Notes |
 |---|---|---|---|---|
-| Agents today | 30 | 28 | daily | proposed for owner approval (template 40); about 4 steps x 6 agents + a lead call, seam, or advisor; below the agent-fanout hard cap of 40 |
+| Agents today | 30 | 29 | daily | proposed for owner approval (template 40); about 4 steps x 6 agents + a lead call, seam, or advisor; below the agent-fanout hard cap of 40 |
 | Agents this wave | 15 | 0 | wave | template default; no named waves in this plan (D13); applies only if a checkpoint names one |
 | Advisor consults | 10 | 0 | never | whole plan; lead tier, or Fable on the plan's frontier triggers (section 0.6); each also spends Agents today |
 
@@ -100,7 +100,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | A1.5 | [npm scope @nemar-org (ADR 0017)](../orcid-mock-plan/.context/plans/production/cards/A1.5.md) | - | worker | network | claude-worker | done | A4.1 | 109 | r1 code+tests clean, comments 1 Imp+5 Sugg fixed; r2 comments 2 Sugg fixed; manager-verified final 2-line nits | 2026-11-29T17:15-08:00 | 4h | merged 275c8ad; post-merge scope grep shows only ADRs 0005/0008/0010 |
 | A1.6 | [Node pins and two Actions pins, in one pull request](../orcid-mock-plan/.context/plans/production/cards/A1.6.md) | - | worker-light | network | - | done | A4.1 | 112 | r1 code clean (rev-a1-6.md), 0 findings | 2026-11-29T22:20-08:00 | 4h | merged d13a969; #50 #56 closed as superseded |
 | A1.7 | [Unscoped npm names (ADR 0018)](../orcid-mock-plan/.context/plans/production/cards/A1.7.md) | - | worker | network | - | done | A1.5 | 115 | r1 code 0C/0I/2S, docs 0C/3I/5S; r2 0C/0I/3S; all fixed or rejected by lead; manager-verified 849842a | 2026-11-29T22:55-08:00 | 4h | merged a2cbcd5; scope grep 4 lines; epic sync f5e8a20 (1032 pass) |
-| A2.4 | [Client-credentials orcid (ADR 0020)](../orcid-mock-plan/.context/plans/production/cards/A2.4.md) | - | worker | network | claude-worker | active | - | 123 | r1 code,tests clean; 1 sugg fixed; manager verified | 2026-11-30T07:46 | 4h | observe merged 811982f (#123); sandbox run 46457195670; T1 orcid line to lead for fix branch |
+| A2.4 | [Client-credentials orcid (ADR 0020)](../orcid-mock-plan/.context/plans/production/cards/A2.4.md) | - | worker | network | claude-worker | active | - | 123 | r1 code,tests clean; 1 sugg fixed; manager verified | 2026-11-30T07:46 | 4h | observe: T1 orcid: the empty string (run 46457195670, 12 checked, only orcid fails); lead adding fix branch |
 
 ## Questions
 
