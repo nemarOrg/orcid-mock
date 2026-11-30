@@ -24,9 +24,10 @@ The server keeps only the token's Secure Hash Algorithm 256 (SHA-256) digest and
 ## Self-hosted Worker
 
 A self-hosted Worker on Cloudflare (README, "Self-hosted on Cloudflare") is reachable from the internet, so it requires `ADMIN_TOKEN`:
-without a token of at least 32 visible characters it serves nothing, and with one it refuses every admin call but the health check that lacks it.
+without a token of at least 32 visible American Standard Code for Information Interchange (ASCII) characters it serves nothing, and with one it refuses every admin call but the health check that lacks it.
 
-- Rotate the token with `bun x wrangler secret put ADMIN_TOKEN`, which deploys the new value at once; the old token stops working, so update `ORCID_MOCK_ADMIN_TOKEN` wherever it is set.
+- Rotate the token with `bun x wrangler secret put ADMIN_TOKEN`, then update `ORCID_MOCK_ADMIN_TOKEN` wherever it is set.
+  The new value is a new version of the Worker, which the Durable Object holding the mock adopts only when it restarts; Cloudflare lets an active object keep its version for up to 300 seconds by default, so the old token can keep working for up to five minutes ([Durable Objects code updates](https://developers.cloudflare.com/durable-objects/deployments/durable-objects-code-updates/)).
 - Keep fixture data fictional.
   The token guards only the admin API: anyone who learns the Worker's address can use its OAuth flow and record API, sign in as any fixture user with `login_as`, and read whatever the fixture makes public, as with any mock reachable on the network.
 - Every value a public request makes the store keep is bounded, and request bodies are capped at 2 MiB, so one request cannot fill the storage; each sign-in still writes rows that stay until `POST /__admin/reset`.
