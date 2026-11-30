@@ -50,6 +50,7 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-29T23:26-08:00 | owner: Agents today may go to 40 on 2026-11-30 (A1.7 review, a second round, one lead call) | owner |  |
 | 2026-11-29T23:31-08:00 | lead cp-114: runbook section 9 exception for A3.2's web hand publish, per the owner's decision of 2026-11-30; PR #114 findings all fixed (a437858..bcd4ec5) | lead |  |
 | 2026-11-29T23:31-08:00 | lead a1-7-r2: A1.7 round 2 covers RELEASING.md:6, ADR 0018 look-alike wording (npm punctuation rule), nemar-orcid-mock alternative, script forms, token wording, held server package, dry-run link and command, --access public note; release.yml comment rejected (a6aaa71) | lead |  |
+| 2026-11-29T23:34-08:00 | lead cp-114-r2: PR #114 round 2 fixed (gates-not-rerun wording, double-quoted Linux script form, Linux form in the exception, D18 records the owner's publish exception over the skill default) (df88727..1569eee); manager-verified | lead |  |
 
 ## Log
 
@@ -155,3 +156,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-29T23:27-08:00 | A1.7: PR #115 (646e3a2) green, dry run 46370184739 ok; review panel (code+tests, docs) dispatched. PR #114 r1: 0 Crit, 2 Imp, 6 Sugg; routed to lead. Agents today 35/40 (owner approved 40) |
 | 2026-11-29T23:28-08:00 | A1.7 r1: code clean (2 Sugg), docs 3 Imp + 5 Sugg; 2 items routed to lead for card scope |
 | 2026-11-29T23:32-08:00 | PR #114 lead fixes merged 381af3b (pushed); r2 delta reviewer dispatched; A1.7 round 2 sent to worker. Agents today 37/40 |
+| 2026-11-29T23:34-08:00 | PR #114 converged (r1 8 fixed, r2 4 fixed, manager-verified); merge when A1.7 lands |
