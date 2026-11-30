@@ -11,6 +11,7 @@ import {
   type StarterIds,
   userIds,
 } from "./helpers/oauth";
+import { getRecord } from "./helpers/record";
 
 let server: TestServer;
 let ids: StarterIds;
@@ -56,13 +57,17 @@ describe("POST /oauth/revoke", () => {
     expect((await refreshTokens(server, { refreshToken: token.refresh_token })).status).toBe(400);
   });
 
+  // A client-credentials reply has no refresh token (ADR 0019), so a record read shows the
+  // revocation: the token reads the record before and is refused after.
   test("a client-credentials token can be revoked too", async () => {
     const credentials = await clientCredentials(server);
-    expect((await revoke(String(credentials.json?.access_token))).status).toBe(200);
-    const refreshed = await refreshTokens(server, {
-      refreshToken: String(credentials.json?.refresh_token),
-    });
-    expect(refreshed.status).toBe(400);
+    const token = String(credentials.json?.access_token);
+    const path = `/v3.0/${ids.alder}/record`;
+    expect((await getRecord(server, path, { token })).status).toBe(200);
+    expect((await revoke(token)).status).toBe(200);
+    const refused = await getRecord(server, path, { token });
+    expect(refused.status).toBe(401);
+    expect((refused.json as { error: string }).error).toBe("invalid_token");
   });
 
   test("HTTP Basic credentials authenticate the client, as at the token endpoint", async () => {

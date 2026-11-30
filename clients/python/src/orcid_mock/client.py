@@ -28,16 +28,21 @@ class Health(TypedDict):
 
 
 class TokenResponse(TypedDict):
-    """The body of a successful token response; ``name`` is absent for client credentials."""
+    """The reply that ``sign_in`` returns: the authorization-code grant's token response.
+
+    The fields are in the order the mock writes them. ``name`` is the public display name,
+    ``""`` when the name is not public, and ``id_token`` is present only when the scope
+    includes ``openid``.
+    """
 
     access_token: str
-    token_type: str
     refresh_token: str
-    expires_in: int
     scope: str
-    orcid: str | None
-    name: NotRequired[str]
+    name: str
     id_token: NotRequired[str]
+    orcid: str
+    token_type: str
+    expires_in: int
 
 
 class OrcidMockError(Exception):
