@@ -248,6 +248,8 @@ gh run watch "$RUN" --repo nemarOrg/orcid-mock --exit-status
 
 **After A1.1 merges.** Within an hour, `gh api "repos/nemarOrg/orcid-mock/dependabot/alerts?state=open" --jq length` must print `0`; if not, call the lead (an alert the bump did not clear).
 
+**After A1.5 merges.** Run the last Acceptance command of card A1.5 on `origin/main` (it must print only the three lines of ADRs 0005, 0008, and 0010), then the epic sync of section 3, which takes the rename in with `merge-scope-rename.sh` and `merge-adr-index.sh`; A3.2 becomes ready once A2.1 is `done` too.
+
 **After A1.3 merges.** For each of the 19 Dependabot PRs open on 2026-11-28:
 ```bash
 for n in 32 33 35 39 43 44 45 46 50 51 52 53 55 56 58 61 66 67 68; do
@@ -258,8 +260,8 @@ Close each still `OPEN` whose dependency `main` now has at or above the proposed
 
 **Registry checks** (after each owner tag step; `V` is the version, `PYV` its Python spelling such as `1.0.0rc1`):
 ```bash
-curl -s https://registry.npmjs.org/@nemarorg%2forcid-mock | jq -r '."dist-tags"'
-curl -s https://registry.npmjs.org/@nemarorg%2forcid-mock-testing | jq -r '."dist-tags"'
+curl -s https://registry.npmjs.org/@nemar-org%2forcid-mock | jq -r '."dist-tags"'
+curl -s https://registry.npmjs.org/@nemar-org%2forcid-mock-testing | jq -r '."dist-tags"'
 curl -s "https://pypi.org/pypi/orcid-mock-testing/$PYV/json" | jq -r .info.version
 TOKEN=$(curl -s "https://ghcr.io/token?scope=repository:nemarorg/orcid-mock:pull" | jq -r .token)
 curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $TOKEN" \
