@@ -109,3 +109,6 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-29T16:49-08:00 | resumed: A2.1 and A2.2 not done (no tag, npm and PyPI 404, no conformance secrets or variable); nothing ready; CP-W waits for the Monday 05:23 UTC sandbox run |
 | 2026-11-29T17:15-08:00 | lead scope merged (44179e1); A1.5 #108 created and dispatched; Q12 recorded |
 | 2026-11-29T17:22-08:00 | A2.1 done (owner: public packages on, scoped token offered); A1.5 PR #109 verified, r1 panel started; A2.2 registration started in browser, owner finishing password step |
+| 2026-11-29T17:23-08:00 | rev-a1-5-code: ready, no findings (residual token-scope risk already answered by owner on A2.1 step 5) |
+| 2026-11-29T17:24-08:00 | rev-a1-5-docs: 1 Important (hand-publish fallback) + 5 Suggestions, all accepted; fixes dispatched to implementer |
+| 2026-11-29T17:41-08:00 | A1.5 merged 275c8ad; A3.2 to owner (release freeze); dry run 46336345376 on main started |
