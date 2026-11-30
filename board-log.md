@@ -240,3 +240,6 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-30T08:48-08:00 | A4.2 PR #125 (a1dc67f, 928 pass, 16 checks, dry run 46464890028 success). Worker questions answered by manager from A4.3 acceptance and the README example (no lead call). Patch notes: A4.2 acceptance should say uvx uv@PIN lock --check; gh run watch can exit 1 on a transient HTTP 500 |
 | 2026-11-30T08:49-08:00 | A4.2 merged 76b8709 (#125). A4.3 to owner: step 1 skipped (merged) |
 | 2026-11-30T08:49-08:00 | A4.3 owner: trusted publishers, tag v1.0.0-rc.2, approvals |
+| 2026-11-30T09:52-08:00 | rc.2 tag not pushed yet; waiting on owner (A4.3) |
+| 2026-11-30T09:52-08:00 | 09:52 tick: tag v1.0.0-rc.2 not on origin yet, no Release run; B5 ready (B4 done), set to owner, queued behind A4.3 |
+| 2026-11-30T09:56-08:00 | owner asked the manager to do all of A4.3 and B5; manager may type only the tag push (runbook section 9), after both trusted publishers are saved; npm settings (2FA), the release approval and the Cloudflare deploy stay with the owner |
