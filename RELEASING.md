@@ -148,7 +148,7 @@ Do them in this order.
    then `unset NPM_CONFIG_TOKEN`, and delete the token on npmjs.com right after.
    Any path to the tarball works for `bun publish`.
    The exported token is for `bun publish` only: the npm command line does not read `NPM_CONFIG_TOKEN` as a credential.
-   If that route fails, publish without a token instead: run `npm login`, then, for each tarball, `npm publish ./TARBALL --access public --tag next --otp CODE`, where `CODE` is a current two-factor authentication code, then `npm logout`, which revokes the session token;
+   If that route fails, publish without a granular token instead: run `npm login`, then, for each tarball, `npm publish ./TARBALL --access public --tag next --otp CODE`, where `CODE` is a current two-factor authentication code, then `npm logout`, which revokes the session token;
    the npm command line needs a path that is absolute or starts with `./`, because it reads a bare `dir/file.tgz` as a GitHub repository.
    The first tag's Release run then skips npm, because both versions exist.
    The trusted publishers follow on the day of the next tag, `v1.0.0-rc.2` (the owner's answer to question Q12 of the production plan, 2026-11-29), whose run is their first publish.
