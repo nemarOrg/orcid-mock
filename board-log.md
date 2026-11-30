@@ -69,6 +69,8 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-30T02:49-08:00 | lead cp120-1: A2.4 waits for Q13 or 2026-12-01; an unexpected Q13 answer goes to the lead before dispatch (4df1398..fc537f6) | lead |  |
 | 2026-11-30T02:49-08:00 | lead cp120-2: owner keeps the Q13 command already sent; the plan's version only adds diagnostics | lead |  |
 | 2026-11-30T02:50-08:00 | lead cp120r2-1: A2.4 observe-round value words corrected (135799d); manager-verified | lead |  |
+| 2026-11-30T07:38-08:00 | lead-b4-1: accept B4's base-path stripping per ADR 0013; card B4 wording corrected | lead |  |
+| 2026-11-30T07:38-08:00 | lead-b4-2: no committed fixture holds a generated private key; C2 (1.2.0) covers the stored key row with RFC 7515 A.2 test key, CP4 carried item | lead |  |
 
 ## Log
 
