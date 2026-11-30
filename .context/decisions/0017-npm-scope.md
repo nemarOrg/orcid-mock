@@ -22,7 +22,7 @@ ADRs 0005, 0008, and 0010 keep their text, and their status lines point here.
 ## Consequences
 
 The npm scope is spelled differently from the GitHub organization and the image path, so documentation names each in full and never derives one from another.
-The packages share an npm account with nemar-cli, so any token for the one-time hand publish (`RELEASING.md`, owner checklist item 4) is limited to the `@nemar-org` scope and never covers all of that account's packages.
+The packages share an npm account with nemar-cli, so any granular token for the one-time hand publish (`RELEASING.md`, owner checklist item 4) is limited to the `@nemar-org` scope and never covers all of that account's packages; on the route through `npm login`, whose session token covers the whole account, the session is ended with `npm logout` right after the publish, which revokes that token.
 Each package gets its own trusted publisher and its own "Require two-factor authentication and disallow tokens", set on its own settings page.
 
 ## Alternatives considered
