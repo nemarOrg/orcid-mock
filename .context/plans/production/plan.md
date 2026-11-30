@@ -385,8 +385,8 @@ Owns: `package.json`, `clients/node/package.json`, `clients/python/pyproject.tom
 Goal: rc.1 is public on every channel, its npm packages `orcid-mock` and `orcid-mock-testing` created by the owner's minimal hand publish from a dry run of `main`'s head after A1.7 (decision D5, path H, which A2.1's answer of 2026-11-29 chose; decision D18), once npm has released both from its staged-release hold.
 Gate (the manager runs these after the owner reports): the registry checks of runbook section 8 for `1.0.0-rc.1` (npm `next` on both packages, PyPI `1.0.0rc1`, an anonymous image manifest), `gh release view v1.0.0-rc.1 --repo nemarOrg/orcid-mock --json isPrerelease --jq .isPrerelease` prints `true`, and the services smoke run on `ghcr.io/nemarorg/orcid-mock:1.0.0-rc.1` exits 0 under `gh run watch --exit-status`.
 
-**A4.2 Release cut `1.0.0-rc.2`** · host `claude` · tier worker-light · depends A3.2, A1.6, A2.3 · [card](cards/A4.2.md)
-Goal and gate as A3.1, for `1.0.0-rc.2`; it waited for the CP1 decision row (runbook section 6), made on 2026-11-30, and from then on waits only for A2.3 (A3.2 and A1.6 are done).
+**A4.2 Release cut `1.0.0-rc.2`** · host `claude` · tier worker-light · depends A3.2, A1.6, A2.3, A2.4 · [card](cards/A4.2.md)
+Goal and gate as A3.1, for `1.0.0-rc.2`; it waited for the CP1 decision row (runbook section 6), made on 2026-11-30, and from then on waits only for A2.3 and, since CP-S's second reading on 2026-11-30, A2.4 (A3.2 and A1.6 are done).
 
 **A4.3 Owner: trusted publishers, tag `v1.0.0-rc.2`, lock publishing** · host `owner` · depends A4.2 · [card](cards/A4.3.md)
 Goal: rc.2 is on npm with provenance through trusted publishing (both configurations added on rc.2's tag day, as A3.2 added none on rc.1's), both packages refuse tokens, and no npm token exists anywhere.
@@ -504,7 +504,7 @@ Targets, not deadlines; the risks in [`risks.md`](risks.md) carry the dates on w
 | Security, fixture limits, and pins on `main` | A1.1, A1.4, A1.2 | 2026-12-02 |
 | Trusted-publishing job on `main` | A4.1 | 2026-12-04 |
 | `v1.0.0-rc.1` public | A2.1, A3.1, A1.5, A1.7, A3.2 | 2026-12-07; met 2026-11-30 |
-| Sandbox green | A2.2 (and A2.3 if needed) | 2026-12-03 (2026-12-10 before CP1) |
+| Sandbox green | A2.2 (and A2.3 and A2.4 if needed) | 2026-12-03 (2026-12-10 before CP1) |
 | `v1.0.0-rc.2` on trusted publishing | A1.6, A4.2, A4.3 | 2026-12-04 (2026-12-11 before CP1) |
 | `v1.0.0` public | A1.3, A5.1 to A5.4 | 2026-12-11 (2026-12-18 before CP1) |
 | Epic B verified on a real account | B1 to B5 | 2026-12-18 |
@@ -522,6 +522,7 @@ The dates in [`risks.md`](risks.md) stay as they are (R1 on 2026-12-19, R5 on 20
 The critical path is Q0, P0, A1.1, A1.2, A4.1, A3.1, A1.5, A1.7, A3.2, A4.2, A4.3, A5.2, A5.3, A5.4, then B6, then CP4 and all of Epic C.
 A1.4 runs beside A1.1, A1.2, and A4.1, and joins the critical path at A3.1 only if it takes longer than they do (risk R21).
 A1.6 merged on 2026-11-30 (PR #112, `d13a969`), before A3.2 was done, so it never joined the critical path, and A4.2 keeps it in Depends, already met (CP1).
+A2.4, written at CP-S's second reading on 2026-11-30 after A2.3's merge, joins the critical path at A4.2 in the same way; with Q13 answered by 2026-12-01 it is one round and the sandbox-green target of 2026-12-03 holds, and with its observe round it is two, which can move that target and rc.2's by a day.
 A2.3, completed at CP-S on 2026-11-30, joins the critical path at A4.2: rc.2 must carry the token replies of ADR 0019, which `1.0.0` freezes, and A2.3's target is the sandbox-green date, 2026-12-03 since CP1, a day before rc.2's; from CP1 it is the only step A4.2 still waits for.
 The owner's steps and answers are the likeliest delays; the manager notifies on each the tick it becomes ready, and at most once a day after.
 
