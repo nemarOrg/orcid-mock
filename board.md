@@ -47,7 +47,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 
 | Item | Limit | Used | Resets | Notes |
 |---|---|---|---|---|
-| Agents today | 30 | 9 | daily | proposed for owner approval (template 40); about 4 steps x 6 agents + a lead call, seam, or advisor; below the agent-fanout hard cap of 40 |
+| Agents today | 30 | 12 | daily | proposed for owner approval (template 40); about 4 steps x 6 agents + a lead call, seam, or advisor; below the agent-fanout hard cap of 40 |
 | Agents this wave | 15 | 0 | wave | template default; no named waves in this plan (D13); applies only if a checkpoint names one |
 | Advisor consults | 10 | 0 | never | whole plan; lead tier, or Fable on the plan's frontier triggers (section 0.6); each also spends Agents today |
 
@@ -67,7 +67,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | A1.3 | [Tool bumps](../orcid-mock-plan/.context/plans/production/cards/A1.3.md) | - | worker | network | claude-worker | done | A1.2 | 101 | r1 code 1 fixed (one-line bump, no r2) | 2026-11-28T19:41-08:00 | 1d | merged to main |
 | A2.1 | [Owner: npm scope, OIDC check, PyPI, public packages](../orcid-mock-plan/.context/plans/production/cards/A2.1.md) | - | - | owner | - | done | - | - | - | - | 1d | done 2026-11-29: scope @nemar-org, path H, PyPI done, public packages on, scoped token available |
 | A2.2 | [Owner: sandbox client and a green sandbox run](../orcid-mock-plan/.context/plans/production/cards/A2.2.md) | - | - | owner | - | owner | - | - | - | - | 1d | secrets set; run 46390274230: 12 checked, T1 failed (token key order, no refresh_token); CP-S |
-| A2.3 | [Sandbox conformance fixes](../orcid-mock-plan/.context/plans/production/cards/A2.3.md) | - | worker-hard | network | - | review | - | 118 | - | 2026-11-30T02:00-08:00 | 1d | PR #118 head 9671308 green; local conformance 21 pass incl. T1; review panel running |
+| A2.3 | [Sandbox conformance fixes](../orcid-mock-plan/.context/plans/production/cards/A2.3.md) | - | worker-hard | network | - | review | - | 118 | r1 code 0C/0I/2S, docs 0C/2I/3S | 2026-11-30T02:00-08:00 | 1d | round 2 with worker (7 findings) |
 | A3.1 | [Release cut 1.0.0-rc.1](../orcid-mock-plan/.context/plans/production/cards/A3.1.md) | - | worker-light | network | claude-worker | done | A4.1, A1.4 | 106 | r1 code clean | 2026-11-29T00:46-08:00 | 2h | merged to main (owner rule 2026-11-28) |
 | A3.2 | [Owner: hand-create npm packages, tag rc.1](../orcid-mock-plan/.context/plans/production/cards/A3.2.md) | - | - | owner | - | done | A3.1, A2.1, A1.5, A1.7 | - | acceptance 6/6: npm next both 1.0.0-rc.1; already-published count 2; PyPI 1.0.0rc1; anon manifest 200; isPrerelease true; services smoke 46387966233 exit 0 | - | 1d | tagged a2cbcd5; Release run 46386483765 success; image already public (owner) |
 | A4.2 | [Release cut 1.0.0-rc.2](../orcid-mock-plan/.context/plans/production/cards/A4.2.md) | - | worker-light | network | - | blocked | A3.2, A1.6, A2.3 | - | - | - | 2h | issue #79 |

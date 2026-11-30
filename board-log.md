@@ -62,6 +62,7 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-30T02:02-08:00 | lead cp117-1: tag exception standing but owner-asked only (A4.3 step 3, A5.4 step 2, or a later card naming it) | lead |  |
 | 2026-11-30T02:02-08:00 | lead cp117-2: id_token after name, before orcid (legacy enhancer chain ran last; 'last' impossible in observed HashMap order); marked inferred, unobserved | lead |  |
 | 2026-11-30T02:04-08:00 | lead cp117r2-1: A2.3 citations fixed (OpenIDConnectTokenEnhancer#L79, OrcidTokenEnhancer#L32-L49 at 7eeb1e7; explicit-list wording) (002f4cc); manager-verified | lead |  |
+| 2026-11-30T02:20-08:00 | lead cp118-1: A2.3 Scope deviation 60fdcc5 accepted: helpers' sign-in reply types have name and orcid as plain strings in wire order, no other change; types match the reply; 1.0.0 freezes them | lead |  |
 
 ## Log
 
@@ -186,3 +187,5 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-30T02:02-08:00 | PR #117 r1 fixed by lead (a801652..a51318e), merged into pack; r2 delta review next |
 | 2026-11-30T02:08-08:00 | A2.3: PR #118 (9671308) green; local conformance 21 pass incl. T1; review panel (code+tests, docs) dispatched. Patch note for .memory: bun hides pass lines when CLAUDECODE/AI_AGENT set |
 | 2026-11-30T02:09-08:00 | PR #117 merged 7f12a2f (regular); epic sync ce802f6 (pack-only) |
+| 2026-11-30T02:11-08:00 | A2.3 r1: code 0C/0I/2S (helper types, test cast), docs 0C/2I/3S (TokenResponse comment order, ADR 0019 enhancer links); sent to worker |
+| 2026-11-30T02:19-08:00 | A2.3 r2: head 5f6ad6a green; 6 fixed, plan.md:47 left (scope); deviation: helper exported types narrowed at manager's request, outside card Scope; lead asked to rule; r2 delta review dispatched |
