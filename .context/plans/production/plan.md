@@ -189,7 +189,7 @@ So the owner checks in A2.1, without saving anything, whether npm offers a trust
 - **OIDC from rc.1** (npm allows it): on the day of the rc.1 tag the owner adds the trusted publishers for both names, and the tag's Release run publishes rc.1 through OIDC.
 - **Minimal hand creation first** (npm does not allow it): the owner publishes rc.1's two tarballs, built by a dry run of the release-cut commit, by hand with interactive 2FA (`bun publish`, or the npm command line); the tag's Release run skips npm because the versions exist; the trusted publishers are added on the day rc.2 is tagged, and rc.2's run is their first publish.
 Either way A4.1 lands before rc.1, so the workflow holds no token and the dry run uploads both tarballs.
-A short-lived bypass token, used by hand and deleted the same day, is the last resort only if both fail (risk R3); npm's changelog does not settle whether such a token may create a new package.
+A short-lived bypass token, used by hand and deleted the same day, is the last resort only if both fail (risk R3); npm's changelog does not settle whether such a token may create a new package (withdrawn on 2026-11-30, decision D18: A3.2 creates no token).
 The owner answered A2.1 on 2026-11-29: npm offers no trusted publisher for a package that does not exist yet, so A3.2 is the minimal hand creation, through npm's web login with no token (A3.2's route since 2026-11-30, decision D18), and rc.2's run is the trusted publishers' first publish (A4.3).
 The owner also planned to add the trusted publishers on rc.1's day; npm expires a configuration that has not published within two days (read 2026-11-29), so A4.3 removes and adds them again if they are older than that, and question Q12 asks which day the owner prefers.
 
