@@ -198,3 +198,5 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-30T02:21-08:00 | A2.3 merged 94e2c8e; epic sync 1695439 (1035 pass); sandbox rerun 46399126638: 12 checked, T1 key order passes but value check fails '$.orcid: expected null, got string'; routed to lead (CP-S) |
 | 2026-11-30T02:46-08:00 | PR #120 r1: 0 Crit, 5 Imp (queue gate, no Q13 gate, merge authority, A2.4 scope, A2.2/A5.2 refs), 4 Sugg; routed to lead |
 | 2026-11-30T02:50-08:00 | PR #120 converged (r1 9 fixed, r2 1 Sugg fixed); merge after checks |
+| 2026-11-30T02:54-08:00 | PR #120 merged (regular); epic sync 7112a32 (pack-only, 1035 pass) |
+| 2026-11-30T02:54-08:00 | waiting on owner Q13 (A2.4); A4.2 waits A2.4 |
