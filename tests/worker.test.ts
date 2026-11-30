@@ -490,7 +490,7 @@ describe("a Worker without a usable setting answers every request 500 and names 
     ["an object", { token: "z".repeat(40) }, /ADMIN_TOKEN binding is an object, not text/],
   ])("ADMIN_TOKEN is %s, so the admin API stays closed", async (_label, token, message) => {
     await expectMisconfigured({ PUBLIC_BASE_URL, ADMIN_TOKEN: token }, message);
-    const other = await start({ PUBLIC_BASE_URL, ADMIN_TOKEN: token });
+    const other = await start({ PUBLIC_BASE_URL, ADMIN_TOKEN: token }, { quiet: true });
     try {
       const response = await other.fetch("/__admin/users", {
         headers: { authorization: "Bearer 1234" },
