@@ -206,3 +206,5 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-30T06:52-08:00 | A5.1 dispatched (issue #81, worktree a5-1-readme-paths from 7959130); missed as ready on the 03:54-05:52 ticks |
 | 2026-11-30T06:52-08:00 | A5.1 worker running; waiting on owner Q13 (A2.4) |
 | 2026-11-30T07:00-08:00 | A5.1 PR #121 (6cd35a8, gates green, 918 pass); r1 reviewer dispatched. Patch note for RELEASING.md owner: npm latest is rc.1 on both packages |
+| 2026-11-30T07:06-08:00 | A5.1 merged ef90158 (#121). Epic sync 0a64e3d pushed: clean merge, scope grep 4 lines, 1035 pass. Patch notes: RELEASING.md 1.0.0 checklist delete README Versioning prerelease paragraph; npm latest is rc.1 on both packages (expected, v1.0.0 moves it); B4 adds path 3 command in table row 3 and upgrade note in Versioning |
+| 2026-11-30T07:06-08:00 | A5.1 done; waiting on owner Q13 (A2.4); A4.2 waits A2.4 |
