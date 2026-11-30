@@ -132,3 +132,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-29T22:02-08:00 | CP-W done pending PR #111 review; A1.6 active |
 | 2026-11-29T22:06-08:00 | PR #111 review r1: 0 Critical, 2 Important, 6 Suggestions (rev-cpw-111.md); routed to lead |
 | 2026-11-29T22:10-08:00 | PR #111: lead fixes merged (874edda, pushed); r2 reviewer dispatched |
+| 2026-11-29T22:11-08:00 | A1.6: PR #112 opened, head d4ca8eb, 16/16 checks, dry run 46363905244 success; manager re-ran acceptance greps (match) and tag hashes via ls-remote and gh api (match; worker's 404 was local) |
