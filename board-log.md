@@ -29,6 +29,7 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-29T17:04-08:00 | A2.1: PyPI pending publisher for orcid-mock-testing added; npm offers no trusted-publisher setting before a package exists, so A3.2 takes path H (hand-create both @nemar-org packages from the dry-run tarballs, then add trusted publishers) | owner |  |
 | 2026-11-29T17:15-08:00 | lead scope: new step A1.5 renames npm scope to @nemar-org with ADR 0017 amending 0005/0008/0010 status lines; A3.2 Depends A1.5 and is path H only; Epic B takes rename at next sync via merge-scope-rename.sh; new risk R23 (trusted publisher 2-day expiry) (commit b72151a, merge 44179e1) | lead |  |
 | 2026-11-29T17:16-08:00 | Q12: npm trusted publishers are added on rc.2's tag day, in A4.3 (matches the lead's recommendation; no card change) | owner |  |
+| 2026-11-29T17:21-08:00 | A2.1 steps 4-5: GitHub org public packages already on; npm offers a granular token limited to the @nemar-org scope (nemar-org is an individual account), so A3.2's hand publish uses that scoped token | owner |  |
 
 ## Log
 
@@ -107,3 +108,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-29T11:03-08:00 | paused: everything left waits on the owner (A2.1 then A3.2 tag; A2.2); CP-W (2026-11-30) runs when the loop resumes |
 | 2026-11-29T16:49-08:00 | resumed: A2.1 and A2.2 not done (no tag, npm and PyPI 404, no conformance secrets or variable); nothing ready; CP-W waits for the Monday 05:23 UTC sandbox run |
 | 2026-11-29T17:15-08:00 | lead scope merged (44179e1); A1.5 #108 created and dispatched; Q12 recorded |
+| 2026-11-29T17:22-08:00 | A2.1 done (owner: public packages on, scoped token offered); A1.5 PR #109 verified, r1 panel started; A2.2 registration started in browser, owner finishing password step |

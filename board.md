@@ -47,7 +47,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 
 | Item | Limit | Used | Resets | Notes |
 |---|---|---|---|---|
-| Agents today | 30 | 16 | daily | proposed for owner approval (template 40); about 4 steps x 6 agents + a lead call, seam, or advisor; below the agent-fanout hard cap of 40 |
+| Agents today | 30 | 18 | daily | proposed for owner approval (template 40); about 4 steps x 6 agents + a lead call, seam, or advisor; below the agent-fanout hard cap of 40 |
 | Agents this wave | 15 | 0 | wave | template default; no named waves in this plan (D13); applies only if a checkpoint names one |
 | Advisor consults | 10 | 0 | never | whole plan; lead tier, or Fable on the plan's frontier triggers (section 0.6); each also spends Agents today |
 
@@ -65,7 +65,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | A1.2 | [Bun five pins and Actions pins](../orcid-mock-plan/.context/plans/production/cards/A1.2.md) | - | worker-light | network | claude-worker | done | A1.1 | 99 | r1 code clean | 2026-11-28T19:26-08:00 | 4h | merged to main |
 | A4.1 | [Trusted publishing for npm (ADR 0010)](../orcid-mock-plan/.context/plans/production/cards/A4.1.md) | - | worker-hard | network | claude-worker | done | A1.2 | 102 | r1 security+code 10 fixed; r2 clean (1 suggestion fixed by test b75d2c5, verified by manager revert check) | 2026-11-28T19:39-08:00 | 1d | merged to main |
 | A1.3 | [Tool bumps](../orcid-mock-plan/.context/plans/production/cards/A1.3.md) | - | worker | network | claude-worker | done | A1.2 | 101 | r1 code 1 fixed (one-line bump, no r2) | 2026-11-28T19:41-08:00 | 1d | merged to main |
-| A2.1 | [Owner: npm scope, OIDC check, PyPI, public packages](../orcid-mock-plan/.context/plans/production/cards/A2.1.md) | - | - | owner | - | owner | - | - | - | - | 1d | steps 1-3 answered (scope @nemar-org, no pre-package publisher, PyPI done); left: step 4 GitHub public packages, step 5 npm token scope check |
+| A2.1 | [Owner: npm scope, OIDC check, PyPI, public packages](../orcid-mock-plan/.context/plans/production/cards/A2.1.md) | - | - | owner | - | done | - | - | - | - | 1d | done 2026-11-29: scope @nemar-org, path H, PyPI done, public packages on, scoped token available |
 | A2.2 | [Owner: sandbox client and a green sandbox run](../orcid-mock-plan/.context/plans/production/cards/A2.2.md) | - | - | owner | - | owner | - | - | - | - | 1d | issue #76 |
 | A2.3 | [Sandbox conformance fixes](../orcid-mock-plan/.context/plans/production/cards/A2.3.md) | - | worker-hard | network | - | outline | - | - | - | - | - | outline: lead completes at CP-S; dropped if A2.2 goes green |
 | A3.1 | [Release cut 1.0.0-rc.1](../orcid-mock-plan/.context/plans/production/cards/A3.1.md) | - | worker-light | network | claude-worker | done | A4.1, A1.4 | 106 | r1 code clean | 2026-11-29T00:46-08:00 | 2h | merged to main (owner rule 2026-11-28) |
@@ -97,7 +97,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | C9 | [Owner: tag v1.2.0, production deploy](../orcid-mock-plan/.context/plans/production/cards/C9.md) | - | - | owner | - | outline | C8 | - | - | - | - | outline: lead completes at CP4; needs CP5 go |
 | A1.4 | [Bounded fixture validation (ADR 0016)](../orcid-mock-plan/.context/plans/production/cards/A1.4.md) | - | worker-hard | network | claude-worker | done | P0 | 100 | r1 code+comments/tests/errors 7 fixed; r2 clean | 2026-11-28T19:11-08:00 | 1d | merged to main; synced into epic c30407c |
 | B3.1 | [Both stores agree on the refresh-token index](../orcid-mock-plan/.context/plans/production/cards/B3.1.md) | - | worker | network | claude-worker | done | B3 | 104 | r1 code+tests clean | 2026-11-28T23:07-08:00 | 4h | merged into epic branch |
-| A1.5 | [npm scope @nemar-org (ADR 0017)](../orcid-mock-plan/.context/plans/production/cards/A1.5.md) | - | worker | network | claude-worker | active | A4.1 | - | - | 2026-11-29T17:15-08:00 | 4h | implementer dispatched; PR, dry run, then review |
+| A1.5 | [npm scope @nemar-org (ADR 0017)](../orcid-mock-plan/.context/plans/production/cards/A1.5.md) | - | worker | network | claude-worker | review | A4.1 | 109 | - | 2026-11-29T17:15-08:00 | 4h | verified (grep, cmp, dry run 46333984187 green); r1 panel code+tests, comments |
 
 ## Questions
 
@@ -159,4 +159,6 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | rev-A3.1 | reviewer |  | opus medium | A3.1 | 01:00 | done |
 | rev-B2.2-code | reviewer |  | opus medium | B2.2 | 01:05 | done |
 | rev-B2.2-tests | reviewer |  | opus medium | B2.2 | 01:05 | done |
-| impl-a1-5 | implementer | claude-worker |  | A1.5 | 2026-11-29T17:15-08:00 | running |
+| impl-a1-5 | implementer | claude-worker |  | A1.5 | 2026-11-29T17:15-08:00 | done |
+| rev-a1-5-code | reviewer | - |  | A1.5 | 2026-11-29T17:22-08:00 | running |
+| rev-a1-5-docs | reviewer | - |  | A1.5 | 2026-11-29T17:22-08:00 | running |
