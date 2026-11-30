@@ -3,7 +3,7 @@
 For maintainers; nothing here is needed to use the mock.
 A release is cut by pushing a tag: the [Release workflow](.github/workflows/release.yml) repeats some of the checks that continuous integration (CI) runs on every pull request, and then publishes.
 One version, from `package.json`, numbers the npm package, the image, the binaries, the two [test helpers](README.md#test-helpers), and (as its major) the Action.
-The reasoning is in Architecture Decision Records (ADRs) [0005](.context/decisions/0005-distribution-and-release.md), [0008](.context/decisions/0008-client-helpers.md), and [0010](.context/decisions/0010-npm-trusted-publishing.md).
+The reasoning is in Architecture Decision Records (ADRs) [0005](.context/decisions/0005-distribution-and-release.md), [0008](.context/decisions/0008-client-helpers.md), [0010](.context/decisions/0010-npm-trusted-publishing.md), and [0017](.context/decisions/0017-npm-scope.md).
 The first release is `1.0.0`, and [the owner checklist](#owner-checklist-for-100) lists, in order, everything that has to be done by hand for it.
 
 ## Cutting a release
