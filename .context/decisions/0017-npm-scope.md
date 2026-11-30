@@ -22,16 +22,16 @@ ADRs 0005, 0008, and 0010 keep their text, and their status lines point here.
 ## Consequences
 
 The npm scope is spelled differently from the GitHub organization and the image path, so documentation names each in full and never derives one from another.
-The packages share an npm account with nemar-cli, so the token for the one-time hand publish (`RELEASING.md`, owner checklist item 4) is limited to the `@nemar-org` scope and never covers all of that account's packages.
+The packages share an npm account with nemar-cli, so any token for the one-time hand publish (`RELEASING.md`, owner checklist item 4) is limited to the `@nemar-org` scope and never covers all of that account's packages.
 Each package gets its own trusted publisher and its own "Require two-factor authentication and disallow tokens", set on its own settings page.
 
 ## Alternatives considered
 
-- **An npm organization `nemarorg`, created to match the image path:** rejected by the owner on 2026-11-29, because it is a second npm identity to secure with two-factor authentication and trusted publishers, while `nemar-org` already holds nemar-cli's; until it was created, anyone could have registered it.
+- **An npm organization `nemarorg`, created to match the image path:** rejected by the owner on 2026-11-29, because it is a second npm identity to secure with two-factor authentication and trusted publishers, while `nemar-org` already holds nemar-cli's; until then, anyone could have registered it.
 - **Unscoped names:** `orcid-mock` is free on npm (read 2026-11-29), but nothing ties an unscoped name to the Neuroelectromagnetic Data Archive and Tools Resource (NEMAR), and anyone can publish a look-alike beside it, while only `nemar-org` can publish under its scope.
 
 ## Receipts
 
 - On 2026-11-29, `curl -s https://registry.npmjs.org/-/user/nemar-org/package` printed `{"nemar-cli":"write"}`, and `curl -s https://registry.npmjs.org/-/org/nemarorg/package` printed `{"error":"Scope not found"}`; `@nemar-org/orcid-mock`, `@nemar-org/orcid-mock-testing`, unscoped `orcid-mock`, and PyPI's `orcid-mock-testing` all answered 404.
 - The owner's answer on issue #75 of 2026-11-29, as recorded in the production board's decision log, chose the scope `@nemar-org`.
-- The release dry run of the pull request that settles this ADR (issue #108) uploaded `nemar-org-orcid-mock-1.0.0-rc.1.tgz` and `nemar-org-orcid-mock-testing-1.0.0-rc.1.tgz`.
+- Pull request #109 settles this ADR; its release dry run [46333984187](https://github.com/nemarOrg/orcid-mock/actions/runs/46333984187) uploaded the artifacts `server-dist` and `node-dist`, carrying `nemar-org-orcid-mock-1.0.0-rc.1.tgz` and `nemar-org-orcid-mock-testing-1.0.0-rc.1.tgz`.
