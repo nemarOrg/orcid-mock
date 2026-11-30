@@ -28,7 +28,10 @@ class Health(TypedDict):
 
 
 class TokenResponse(TypedDict):
-    """The body of a successful token response; ``name`` is absent for client credentials."""
+    """The reply that ``sign_in`` returns: the authorization-code grant's token response.
+
+    ``id_token`` is present only when the scope includes ``openid``.
+    """
 
     access_token: str
     token_type: str

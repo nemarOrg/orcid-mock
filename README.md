@@ -49,7 +49,7 @@ BASE=http://127.0.0.1:9700
 ORCID=$(curl -s $BASE/__admin/users | grep -o '"orcid":"[^"]*"' | head -1 | cut -d'"' -f4)
 CODE=$(curl -si "$BASE/oauth/authorize?client_id=APP-ORCIDMOCK000001&response_type=code&scope=/authenticate&redirect_uri=http://localhost:3000/callback&login_as=$ORCID" | sed -n 's/^[Ll]ocation:.*[?&]code=\([0-9A-Za-z]*\).*/\1/p')
 curl -s -X POST $BASE/oauth/token -d grant_type=authorization_code -d code=$CODE -d client_id=APP-ORCIDMOCK000001 -d client_secret=orcid-mock-secret --data-urlencode redirect_uri=http://localhost:3000/callback
-# {"access_token":"82b915f4-...","token_type":"bearer","refresh_token":"d6e12d69-...","expires_in":631138518,"scope":"/authenticate","name":"A. Fennimore","orcid":"0009-9814-3544-3504"}
+# {"access_token":"82b915f4-...","refresh_token":"d6e12d69-...","scope":"/authenticate","name":"A. Fennimore","orcid":"0009-9814-3544-3504","token_type":"bearer","expires_in":631138518}
 ```
 
 A test does the same with one call, `signIn` (`sign_in` in Python), from the [Node and Python helpers](#test-helpers).
@@ -429,11 +429,11 @@ curl -s -X POST $BASE/oauth/token \
   -d grant_type=authorization_code -d code=$CODE \
   -d client_id=APP-ORCIDMOCK000001 -d client_secret=orcid-mock-secret \
   --data-urlencode redirect_uri=http://localhost:3000/callback
-# {"access_token":"82b915f4-...","token_type":"bearer","refresh_token":"d6e12d69-...","expires_in":631138518,"scope":"/authenticate","name":"A. Fennimore","orcid":"0009-9814-3544-3504"}
+# {"access_token":"82b915f4-...","refresh_token":"d6e12d69-...","scope":"/authenticate","name":"A. Fennimore","orcid":"0009-9814-3544-3504","token_type":"bearer","expires_in":631138518}
 ```
 
-The response has ORCID's keys in ORCID's order:
-`access_token`, `token_type` (always `bearer`), `refresh_token`, `expires_in` (`631138518`, about twenty years), `scope` (space-separated, `openid` without a slash), `name`, and `orcid` (the bare iD).
+The response has ORCID's keys in ORCID's order, the order of ORCID's new authorization server since April 2026, as a production reply showed it ([ADR 0019](.context/decisions/0019-token-reply-key-order.md)):
+`access_token`, `refresh_token`, `scope` (space-separated, `openid` without a slash), `name`, `orcid` (the bare iD), `token_type` (always `bearer`), and `expires_in` (`631138518`, about twenty years).
 `name` is the public display name:
 the credit name if the name is public and there is one, else the given and family names if the name is public, else `""`.
 The code is six characters from `[0-9a-zA-Z]`, works once, and the `state` comes back exactly as sent.
@@ -465,7 +465,7 @@ Three grants are served:
 |---|---|
 | `authorization_code` | The code, the same `redirect_uri` as at authorize, and the same client; a used, expired, or unknown code is `400 invalid_grant`, and so is a code whose user has since been locked or deactivated; a `/read-limited` code for a client that is no longer a member is `400 invalid_scope`. Either way the code is spent. |
 | `refresh_token` | Rotates both tokens; `scope` may narrow but not widen; `revoke_old` defaults to true and `false` keeps the old tokens valid; a locked or deactivated user is `400 invalid_grant` (the refresh token is not spent), and keeping `/read-limited` for a client that is no longer a member is `400 invalid_scope`, so ask for a narrower `scope`. |
-| `client_credentials` | `/read-public` only; the response has `"orcid": null` and no `name`. |
+| `client_credentials` | `/read-public` only; the response is `access_token`, `scope`, `"orcid": null`, `token_type`, and `expires_in`, with neither `name` nor `refresh_token`. |
 
 `POST /oauth/revoke` takes a `token` (access or refresh) and the same client credentials, revokes the pair, and answers 200 with an empty body.
 `POST /__admin/clock` moves the server's clock to expire codes (ten minutes), sessions (24 hours), and tokens (twenty years) without sleeping.
@@ -490,6 +490,10 @@ These are orcid-mock's own choices, each marked "orcid-mock choice" where it is 
 - The 415 body is the sentence alone, without the web server's error page around it.
 - A redirect URI is refused if it holds a character a header cannot carry (percent-encode it), and `%2e` counts as a dot segment, because a browser resolves it as one.
 - When several parameters are missing, only the order of `response_type` before `client_id` was observed; the order of the others is orcid-mock's.
+- The refresh reply's keys and their order are assumed to be the authorization-code reply's, because a refresh on ORCID's new authorization server was not observed ([ADR 0019](.context/decisions/0019-token-reply-key-order.md)).
+- `id_token` goes after `scope` and before `name` on an inference: that the server adds it when it issues the token, before `name` and `orcid` join the reply.
+  Its place was not observed, and the server's hash map holds `id_token` and `name` in one bucket, so which comes first depends on an insertion order that is not public.
+- A client-credentials token keeps an internal refresh token, because the `Store` contract gives every token one, and the reply never sends it, so no client can refresh a client-credentials token.
 
 ## OpenID Connect
 
@@ -518,7 +522,7 @@ The key is generated on the first request that needs it, once per server, and su
 
 ### The ID token
 
-`POST /oauth/token` with `grant_type=authorization_code` adds `id_token` to the response when the granted scope includes `openid`, as the last key, after `orcid`.
+`POST /oauth/token` with `grant_type=authorization_code` adds `id_token` to the response when the granted scope includes `openid`, after `scope` and before `name`, a place that is inferred and not observed ([OAuth: where ORCID is undocumented or unobserved](#oauth-where-orcid-is-undocumented-or-unobserved)).
 A refresh and a client-credentials grant never carry one.
 
 ```bash
@@ -527,7 +531,7 @@ curl -s -X POST $BASE/oauth/token \
   -d grant_type=authorization_code -d code=$CODE \
   -d client_id=APP-ORCIDMOCK000002 -d client_secret=orcid-mock-secret \
   --data-urlencode redirect_uri=http://localhost:3000/callback
-# {"access_token":"...","token_type":"bearer","refresh_token":"...","expires_in":631138518,"scope":"openid","name":"A. Fennimore","orcid":"0009-9814-3544-3504","id_token":"eyJraWQi..."}
+# {"access_token":"...","refresh_token":"...","scope":"openid","id_token":"eyJraWQi...","name":"A. Fennimore","orcid":"0009-9814-3544-3504","token_type":"bearer","expires_in":631138518}
 ```
 
 Any library for JSON Object Signing and Encryption (JOSE) verifies it against the published key:
@@ -698,7 +702,7 @@ The cases are listed at the top of [`conformance/conformance.test.ts`](conforman
 
 | Group | Cases |
 |---|---|
-| `T` token endpoint | A client-credentials grant for `/read-public`: ORCID's keys in ORCID's order, `token_type` `bearer`, `orcid` null, no `name`, and a lifetime over ten years. |
+| `T` token endpoint | A client-credentials grant for `/read-public`: ORCID's keys in ORCID's order, with no `refresh_token`; `token_type` `bearer`, `orcid` null, no `name`, and a lifetime over ten years. |
 | `A` anonymous reads | `personal-details`, `person`, `record`, `works`, `employments`, and `email` of one public record: status, `application/json`, every container's keys in order, every `path`, and the keys and value types of any item present. |
 | `B` reads with a token | The same six reads with the client-credentials bearer token. |
 | `E` error shapes | A wrong client secret (401), a JSON body at the token endpoint (415), a bad bearer (401, the token echoed, no `WWW-Authenticate`), an unknown iD and an iD with a wrong check character (404, error 9016), `Accept: text/csv` (406, error 9001, no `Content-Type`), and 101 put-codes on bulk works (400, error 9042). |

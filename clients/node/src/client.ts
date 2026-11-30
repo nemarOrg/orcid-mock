@@ -58,7 +58,10 @@ export interface OrcidMockHealth {
   clients: number;
 }
 
-/** The body of a successful token response; `name` is absent for client credentials. */
+/**
+ * The reply that `signIn` returns: the body of the authorization-code grant's token response,
+ * with `id_token` only when the scope includes `openid`.
+ */
 export interface OrcidMockTokenResponse {
   access_token: string;
   token_type: string;
