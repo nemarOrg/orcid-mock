@@ -184,8 +184,8 @@ if (target.anonymousOnly) {
 describe.skipIf(target.anonymousOnly)(`T: token endpoint${NEEDS_CLIENT}`, () => {
   test("T1 client credentials with /read-public", async () => {
     const reply = await client.clientCredentials();
-    // What the reply's orcid is, described without printing a credential: the observation that
-    // ADR 0020 settled the mock's value from.
+    // What the reply's orcid is, described without printing a credential: the observation from
+    // which ADR 0020 settled the mock's value.
     const orcid = describeOrcid(reply.json, target.clientId);
     console.log(`T1 orcid: ${orcid}`);
     // Every problem goes into one list, so one run reports them all.

@@ -18,7 +18,7 @@ ORCID's registry agrees with an empty value: it treats a token whose `orcid` is 
 
 The client-credentials reply's `orcid` is exactly `""`, the empty string, for every client-credentials grant, with the keys and their order of ADR 0019 unchanged: `{"access_token":"…","scope":"/read-public","orcid":"","token_type":"bearer","expires_in":631138518}`.
 `ClientCredentialsTokenBody.orcid` has the literal type `""`, so the compiler refuses anything else there.
-The token record's `orcid` stays null: it tells the record application programming interface (API) that the token has no user (the public view, ADR 0007) and tells the `Store`; the reply's value is written when the reply is built and never stored.
+The token record's `orcid` stays null: it tells the record application programming interface (API) that the token has no user (the public view, ADR 0007) and tells the `Store` that the token has no user; the reply's value is written when the reply is built and never stored.
 Conformance case T1 checks `orcid` as a string and adds the problem `$.orcid: expected the empty string, got ` and the value's description when it is anything else, so a mismatch never prints the value.
 
 ## Consequences
