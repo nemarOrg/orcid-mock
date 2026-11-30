@@ -82,6 +82,21 @@ export interface RunningWorker {
   stop(): Promise<void>;
 }
 
+/**
+ * The lines `worker` logged that `matches`, once at least one has arrived (workerd reports them
+ * after the response) and a little longer, so that a second one would have arrived too.
+ */
+export async function loggedLines(
+  worker: RunningWorker,
+  matches: (line: string) => boolean,
+): Promise<string[]> {
+  for (let waited = 0; waited < 2000 && !worker.logs.some(matches); waited += 25) {
+    await Bun.sleep(25);
+  }
+  await Bun.sleep(200);
+  return worker.logs.filter(matches);
+}
+
 /** Where requests are addressed; the Worker never derives anything from it. */
 export const REQUEST_HOST = "http://worker.test";
 

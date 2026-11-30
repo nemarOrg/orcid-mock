@@ -4,14 +4,17 @@
 // directory, a cold start like the first request after a deploy, finds everything again.
 // The second part opens tests/fixtures/do-storage-v1/, storage that this release's code wrote
 // (generate.ts there), which every later release must still open.
+import { Database } from "bun:sqlite";
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { cp, mkdtemp, rm } from "node:fs/promises";
+import { cp, mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { STARTER_USERS_FILE } from "../src/fixtures/starter";
+import { SCHEMA_VERSION } from "../src/store/durable-object";
 import { CLIENTS, REDIRECT_URI } from "./helpers/oauth";
 import {
   bundleWorker,
+  loggedLines,
   type RunningWorker,
   readWranglerConfig,
   startWorker,
@@ -47,13 +50,23 @@ afterAll(async () => {
 });
 
 /** Starts the Worker with its objects' storage in `persistDir`, kept after it stops. */
-const startOn = (persistDir: string) =>
+const startOn = (persistDir: string, opts: { quiet?: boolean } = {}) =>
   startWorker({
     bundle,
     compatibilityDate,
     bindings: { PUBLIC_BASE_URL, ADMIN_TOKEN },
     persistDir,
+    quiet: opts.quiet ?? false,
   });
+
+/** The object's own SQLite database in a persist directory, beside Miniflare's metadata one. */
+async function objectDatabase(persistDir: string): Promise<string> {
+  const files = (await readdir(persistDir, { recursive: true })).filter(
+    (file) => file.endsWith(".sqlite") && !file.endsWith("metadata.sqlite"),
+  );
+  expect(files).toHaveLength(1);
+  return join(persistDir, files[0] as string);
+}
 
 /** A request with the admin token, answered with its status and parsed JSON body. */
 async function admin(
@@ -171,6 +184,47 @@ interface FixtureFacts {
   client: { client_id: string; client_secret: string; redirect_uris: string[] };
   token: { access_token: string; refresh_token: string; orcid: string; scope: string };
 }
+
+describe("storage this release cannot open", () => {
+  test("storage a later release migrated answers a JSON 500 that says so, logged once", async () => {
+    const persistDir = join(workDir, "downgrade");
+    const first = await startOn(persistDir);
+    try {
+      expect((await first.fetch("/__admin/health")).status).toBe(200);
+    } finally {
+      await first.stop();
+    }
+    // What a later release would leave behind: a schema version this code does not know.
+    const db = new Database(await objectDatabase(persistDir));
+    try {
+      db.query("UPDATE meta SET value = ? WHERE key = 'schema_version'").run(
+        String(SCHEMA_VERSION + 1),
+      );
+    } finally {
+      db.close();
+    }
+
+    const second = await startOn(persistDir, { quiet: true });
+    try {
+      // Not the runtime's error page: JSON that names the problem, on every request, because a
+      // failed build is not kept and the next request builds, and fails, again.
+      for (const path of ["/__admin/health", "/.well-known/openid-configuration"]) {
+        const response = await second.fetch(path);
+        expect(response.status).toBe(500);
+        expect(response.headers.get("content-type")).toBe("application/json");
+        const body = (await response.json()) as { error: string; message: string };
+        expect(body.error).toBe("misconfigured");
+        expect(body.message).toContain(
+          `schema version ${SCHEMA_VERSION + 1}, newer than version ${SCHEMA_VERSION}`,
+        );
+      }
+      const lines = await loggedLines(second, (line) => line.includes('"event":"misconfigured"'));
+      expect(lines).toHaveLength(1);
+    } finally {
+      await second.stop();
+    }
+  });
+});
 
 describe("storage persisted by orcid-mock 1.1.0 (tests/fixtures/do-storage-v1)", () => {
   let facts: FixtureFacts;

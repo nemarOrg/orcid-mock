@@ -21,7 +21,11 @@ import { FixtureError, parseUsersFile } from "./fixtures/load";
 import { STARTER_USERS_FILE } from "./fixtures/starter";
 import { createLogger } from "./log";
 import { requestTarget } from "./request-target";
-import { type DurableObjectSqlStorage, DurableObjectStore } from "./store/durable-object";
+import {
+  type DurableObjectSqlStorage,
+  DurableObjectStore,
+  StoreVersionError,
+} from "./store/durable-object";
 import type { Snapshot } from "./store/types";
 
 // The structural types of the few runtime objects used here, declared instead of depending on
@@ -86,6 +90,18 @@ function misconfigured(message: string): Response {
     log.error("misconfigured", { message });
   }
   return Response.json({ error: "misconfigured", message }, { status: 500 });
+}
+
+/**
+ * The JSON 500 for a failure nothing else answers, instead of the runtime's own error page, logged
+ * as the error's class and message (neither ever holds the token).
+ */
+function failed(event: string, error: unknown): Response {
+  log.error(event, {
+    error_class: error instanceof Error ? error.name : typeof error,
+    message: error instanceof Error ? error.message : String(error),
+  });
+  return Response.json({ error: "internal_error" }, { status: 500 });
 }
 
 /** What a binding that is set but not text holds, for a message that never shows its value. */
@@ -185,7 +201,11 @@ export default {
     }
     const forwarded = withoutBasePath(request, checked.settings.baseUrl);
     if (forwarded === null) return Response.json({ error: "not_found" }, { status: 404 });
-    return namespace.get(namespace.idFromName(TENANT_NAME)).fetch(forwarded);
+    try {
+      return await namespace.get(namespace.idFromName(TENANT_NAME)).fetch(forwarded);
+    } catch (error) {
+      return failed("tenant_fetch_failed", error);
+    }
   },
 };
 
@@ -227,7 +247,10 @@ export class OrcidMockTenant {
     } catch (error) {
       // The next request tries again.
       if (this.#handler === building) this.#handler = undefined;
-      throw error;
+      // Storage that a later release migrated: the deploy is what is wrong, and the message says
+      // how to put it right.
+      if (error instanceof StoreVersionError) return misconfigured(error.message);
+      return failed("tenant_build_failed", error);
     }
     return handler(request);
   }

@@ -12,6 +12,7 @@ import { STARTER_USERS_FILE } from "../src/fixtures/starter";
 import { CLIENTS, REDIRECT_URI } from "./helpers/oauth";
 import {
   bundleWorker,
+  loggedLines,
   REQUEST_HOST,
   type RunningWorker,
   readWranglerConfig,
@@ -39,21 +40,6 @@ let worker: RunningWorker;
 
 const start = (bindings: Record<string, Json>, extra: { tenant?: false; quiet?: boolean } = {}) =>
   startWorker({ bundle, compatibilityDate, bindings, ...extra });
-
-/**
- * The lines `worker` logged that `matches`, once at least one has arrived (workerd reports them
- * after the response) and a little longer, so that a second one would have arrived too.
- */
-async function loggedLines(
-  worker: RunningWorker,
-  matches: (line: string) => boolean,
-): Promise<string[]> {
-  for (let waited = 0; waited < 2000 && !worker.logs.some(matches); waited += 25) {
-    await Bun.sleep(25);
-  }
-  await Bun.sleep(200);
-  return worker.logs.filter(matches);
-}
 
 beforeAll(async () => {
   workDir = await mkdtemp(join(tmpdir(), "orcid-mock-worker-"));
