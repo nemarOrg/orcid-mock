@@ -1,7 +1,7 @@
 # Production plan: every distribution path usable
 
 **Status:** approved by the owner on 2026-11-28 (question Q0); pack review dispositioned (Appendix A); the owner's answers to Q0 to Q5 are in section 6
-**Date:** 2026-11-28, revised the same day after the pack review, and after A1.1's stop (decision D16); revised 2026-11-29 after the owner named the npm scope (decision D17)
+**Date:** 2026-11-28, revised the same day after the pack review, and after A1.1's stop (decision D16); revised 2026-11-29 after the owner named the npm scope (decision D17), and 2026-11-30 after the owner chose unscoped names (decision D18)
 **Lead:** plan lead, Opus at `xhigh`
 **Seeded by:** [`advisor-2026-11-28.md`](advisor-2026-11-28.md), a long-horizon advisor consult (strong input, not binding; where this plan differs, section 3 says why)
 
@@ -270,7 +270,7 @@ Rejected: per-array `maxItems` (nested arrays multiply, so per-array bounds that
 A1.4 depends only on P0 and runs beside A1.1, A1.2, and A4.1, so rc.1 waits for it only if it takes longer than those three (risk R21); B2.1 depends on it, so the baseline upload is built on the bounded loader.
 The lead added this decision on 2026-11-28, after the owner approved the plan; it moves no owner step and no target date.
 
-**D17. Both npm packages publish under the scope `@nemar-org`, renamed on `main` before rc.1 is tagged (ADR 0017, written in A1.5).**
+**D17. Both npm packages publish under the scope `@nemar-org`, renamed on `main` before rc.1 is tagged (ADR 0017, written in A1.5); superseded by D18 on 2026-11-30.**
 On 2026-11-29 the owner answered A2.1 (issue #75): the scope is `@nemar-org`, the scope of the npm account `nemar-org` (`https://www.npmjs.com/~nemar-org`) that owns and publishes nemar-cli, not the `@nemarorg` that this plan and the repository assumed.
 No npm scope `nemarorg` exists (`https://registry.npmjs.org/-/org/nemarorg/package` answers "Scope not found"), and nothing is published anywhere (npm and PyPI answer 404, no tags), so the rename breaks no user; only the npm scope changes: the GitHub organization `nemarOrg`, the image `ghcr.io/nemarorg/orcid-mock` (the registry lowercases the organization), the Action, and the PyPI project `orcid-mock-testing` keep their names.
 A1.5 renames `@nemarorg` to `@nemar-org` and the tarball names `nemarorg-orcid-mock-*` to `nemar-org-orcid-mock-*` by one substitution in every tracked file outside the ADRs and this pack, rewords three sentences of `RELEASING.md`, and writes ADR 0017, which amends ADRs 0005, 0008, and 0010 through their status lines and index entries only: an accepted ADR's text is never rewritten (`.context/decisions/README.md`, Convention), so those three keep the old name as history.
@@ -278,6 +278,15 @@ A3.2 depends on A1.5, so the tag lands on a commit that has it; A3.1's release c
 Epic B takes the rename in at the next epic sync, resolved by `scripts/merge-scope-rename.sh` and `scripts/merge-adr-index.sh` (runbook section 3), which the lead tested on a scratch merge of the epic branch at `f44b82b`.
 Rejected: an npm organization `nemarorg` to match the image path (the owner chose the account that already holds nemar-cli's trusted publishing), and unscoped names (nothing ties them to NEMAR, and anyone can publish a look-alike).
 The lead added this decision on 2026-11-29; it adds one step before rc.1's tag and moves no target date.
+
+**D18. Both npm packages are unscoped, `orcid-mock` and `orcid-mock-testing`, renamed on `main` before rc.1 is tagged (ADR 0018, written in A1.7, superseding ADR 0017).**
+On 2026-11-30 the first hand publish of rc.1 (A3.2) put both packages on npm as `@nemar-org/orcid-mock` and `@nemar-org/orcid-mock-testing`, and npm held each new package as a staged release (a holding version `0.0.0-stage` while the registry answered Not found; the testing package went live about three minutes later).
+The owner then chose unscoped names, as nemar-cli is published, had both scoped packages deleted on npmjs.com, and pushed no tag; `@nemar-org/*@1.0.0-rc.1` can never be published again (`https://docs.npmjs.com/policies/unpublish`, read 2026-11-30), while `1.0.0-rc.1` under the new names was never used, so A3.1's release cut stands.
+A1.7 removes the scope by one substitution in the same 15 files that A1.5 renamed, rewrites `RELEASING.md`'s hand publish as the web-login route that worked, and writes ADR 0018, which supersedes ADR 0017 and amends ADRs 0005, 0008, and 0010 through their status lines and index entries.
+A3.2 depends on A1.7, so A3.2 leaves the `owner` state until A1.7 merges, which ends rc.1's release freeze for that time; the freeze starts again when A3.2 is `owner` once more.
+Epic B takes the rename in at the next epic sync, resolved by `scripts/merge-scope-rename.sh` (now applying both renames in order) and `scripts/merge-adr-index.sh` (now also taking an index entry that main marks superseded), which the lead tested on a scratch merge of this change into the epic branch at `e7db472`: both printed their OK line, and the epic's gates passed.
+Rejected: keeping `@nemar-org` (the owner's choice), and an npm organization `nemarorg` (rejected in D17).
+The lead added this decision on 2026-11-30; it adds one step before rc.1's tag and moves no target date (risk R10).
 
 ## 4. Steps
 
@@ -333,6 +342,11 @@ Goal: the Node 24 and Node 22 pins of `ci.yml` and the Node 24 pin of `release.y
 Gate: the card's two pin counts; `WORKFLOW_GATES`; a dry run of `release.yml` on the PR branch exits 0 and prints `npm 11.21.3 on Node v24.22.3`; after the merge, the manager closes #50 and #56 as superseded.
 Owns: in `.github/workflows/ci.yml` and `release.yml`, the three `node-version:` values, the five `astral-sh/setup-uv` `uses:` lines, and the two `docker/login-action` `uses:` lines.
 
+**A1.7 Unscoped npm names `orcid-mock` and `orcid-mock-testing` (ADR 0018)** · host `claude` · tier worker · depends A1.5 · [card](cards/A1.7.md)
+Goal: `main` names both npm packages unscoped everywhere except in the text of accepted ADRs, the tarballs carry the new names, `RELEASING.md` describes the web-login hand publish, and ADR 0018 supersedes ADR 0017, before A3.2 tags rc.1 (decision D18).
+Gate: `git grep -c -e '@nemarorg' -e 'nemarorg-orcid-mock' -e '@nemar-org' -e 'nemar-org-orcid-mock' HEAD -- . ':!.context/plans/production/' ':!.context/decisions/0017-npm-scope.md' ':!.context/decisions/0018-unscoped-npm-names.md'` prints only the four lines of ADRs 0005, 0008, and 0010 and the ADR index; every other changed file equals its base under the substitution; `SERVER_GATES`; `NODE_GATES`; `WORKFLOW_GATES`; a dry run of `release.yml` on the PR branch exits 0 and uploads `orcid-mock-1.0.0-rc.1.tgz` and `orcid-mock-testing-1.0.0-rc.1.tgz`.
+Owns: the same 15 files as A1.5 (with `RELEASING.md`'s owner checklist item 4 rewritten as the web-login route), ADR 0018 (new), the ADR index, and the status lines of ADRs 0005, 0008, 0010, and 0017.
+
 **A2.1 Owner: npm scope, OIDC check, Python Package Index (PyPI) pending publisher, public packages** · host `owner` · depends none · [card](cards/A2.1.md)
 Goal: everything rc.1 needs from the owner's accounts exists (the `@nemar-org` scope of the npm account `nemar-org`, which publishes nemar-cli, decision D17), the owner reports whether npm allows a trusted publisher before a package exists, and no npm token is stored anywhere.
 Answered on 2026-11-29: the scope is `@nemar-org`; npm allows no trusted publisher before a package exists (path H); the PyPI pending publisher is saved; left are the organization's package setting and a look at whether a granular token can be limited to the scope.
@@ -356,8 +370,8 @@ Goal: a PR that sets all three versions to `1.0.0-rc.1` and passes a release dry
 Gate: the three-version check in the card; `SERVER_GATES`; a dry run of `release.yml` on the PR branch exits 0 under `gh run watch --exit-status`.
 Owns: `package.json`, `clients/node/package.json`, `clients/python/pyproject.toml` (the `version` lines), `clients/python/uv.lock`.
 
-**A3.2 Owner: minimal hand creation, tag `v1.0.0-rc.1`, make the image public** · host `owner` · depends A3.1, A2.1, A1.5 · [card](cards/A3.2.md)
-Goal: rc.1 is public on every channel, its npm packages `@nemar-org/orcid-mock` and `@nemar-org/orcid-mock-testing` created by the owner's minimal hand publish from a dry run of `main`'s head after A1.5 (decision D5, path H, which A2.1's answer of 2026-11-29 chose; decision D17).
+**A3.2 Owner: minimal hand creation, tag `v1.0.0-rc.1`, make the image public** · host `owner` · depends A3.1, A2.1, A1.5, A1.7 · [card](cards/A3.2.md)
+Goal: rc.1 is public on every channel, its npm packages `orcid-mock` and `orcid-mock-testing` created by the owner's minimal hand publish from a dry run of `main`'s head after A1.7 (decision D5, path H, which A2.1's answer of 2026-11-29 chose; decision D18), once npm has released both from its staged-release hold.
 Gate (the manager runs these after the owner reports): the registry checks of runbook section 8 for `1.0.0-rc.1` (npm `next` on both packages, PyPI `1.0.0rc1`, an anonymous image manifest), `gh release view v1.0.0-rc.1 --repo nemarOrg/orcid-mock --json isPrerelease --jq .isPrerelease` prints `true`, and the services smoke run on `ghcr.io/nemarorg/orcid-mock:1.0.0-rc.1` exits 0 under `gh run watch --exit-status`.
 
 **A4.2 Release cut `1.0.0-rc.2`** · host `claude` · tier worker-light · depends A3.2, A1.6 · [card](cards/A4.2.md)
@@ -478,7 +492,7 @@ Targets, not deadlines; the risks in [`risks.md`](risks.md) carry the dates on w
 | Plan approved, pack on `main` | Q0, P0 | 2026-11-30 |
 | Security, fixture limits, and pins on `main` | A1.1, A1.4, A1.2 | 2026-12-02 |
 | Trusted-publishing job on `main` | A4.1 | 2026-12-04 |
-| `v1.0.0-rc.1` public | A2.1, A3.1, A1.5, A3.2 | 2026-12-07 |
+| `v1.0.0-rc.1` public | A2.1, A3.1, A1.5, A1.7, A3.2 | 2026-12-07 |
 | Sandbox green | A2.2 (and A2.3 if needed) | 2026-12-10 |
 | `v1.0.0-rc.2` on trusted publishing | A1.6, A4.2, A4.3 | 2026-12-11 |
 | `v1.0.0` public | A1.3, A5.1 to A5.4 | 2026-12-18 |
@@ -489,7 +503,7 @@ Targets, not deadlines; the risks in [`risks.md`](risks.md) carry the dates on w
 
 Read at CP-W on 2026-11-30: the first three milestones were met on 2026-11-28 and 2026-11-29, ahead of their targets (P0 #69, A1.1 #95, A1.4 #100, A1.2 #99, A4.1 #102), and rc.1 waits only on the owner's A3.2; no target moved (risk R10).
 
-The critical path is Q0, P0, A1.1, A1.2, A4.1, A3.1, A1.5, A3.2, A4.2, A4.3, A5.2, A5.3, A5.4, then B6, then CP4 and all of Epic C.
+The critical path is Q0, P0, A1.1, A1.2, A4.1, A3.1, A1.5, A1.7, A3.2, A4.2, A4.3, A5.2, A5.3, A5.4, then B6, then CP4 and all of Epic C.
 A1.4 runs beside A1.1, A1.2, and A4.1, and joins the critical path at A3.1 only if it takes longer than they do (risk R21).
 A1.6 runs during rc.1's release freeze and joins the critical path at A4.2 only if it is not merged when A3.2 is done; the lead then decides at CP1 whether A4.2 waits for it or the dependency moves to A5.3.
 The owner's steps and answers are the likeliest delays; the manager notifies on each the tick it becomes ready, and at most once a day after.
