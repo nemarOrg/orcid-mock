@@ -161,3 +161,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-29T23:39-08:00 | PR #114 merged (regular); epic sync af893dd (pack-only, 1032 pass) |
 | 2026-11-29T23:43-08:00 | A1.7 merged a2cbcd5 (#115); post-merge grep 4 lines; epic sync f5e8a20 via both scripts, 1032 pass; A3.2 owner (freeze); dry run 46375879434 dispatched |
 | 2026-11-29T23:58-08:00 | waiting on owner security-key approval for npm login |
+| 2026-11-30T00:57-08:00 | A3.2: published orcid-mock@1.0.0-rc.1 and orcid-mock-testing@1.0.0-rc.1 (--tag next) from dry run 46375879434 via npm web login; owner approved 2FA with security key; npm logout; waiting for staged hold before tagging |
