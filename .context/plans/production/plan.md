@@ -304,7 +304,7 @@ Gates use the repository's own commands; four are named once here and used throu
 
 Every PR also needs `gh pr checks N` green on its final head (the merge gate), which runs the helpers' Docker tests that no local machine here can.
 Every card that edits Markdown also runs the em-dash check of the worker preamble.
-The owner answered Q0 to Q5 on 2026-11-28, so the answer gates of A3.1, A4.1, A5.1, and B1 are met; A4.2 still waits on the lead's CP1 decision (runbook section 6, "Gates on answers").
+The owner answered Q0 to Q5 on 2026-11-28, so the answer gates of A3.1, A4.1, A5.1, and B1 are met; A4.2 waited on the lead's CP1 decision (runbook section 6, "Gates on answers"), made on 2026-11-30, and now waits only for A2.3.
 
 ### Step P0: the pack reaches `main`
 
@@ -379,7 +379,7 @@ Goal: rc.1 is public on every channel, its npm packages `orcid-mock` and `orcid-
 Gate (the manager runs these after the owner reports): the registry checks of runbook section 8 for `1.0.0-rc.1` (npm `next` on both packages, PyPI `1.0.0rc1`, an anonymous image manifest), `gh release view v1.0.0-rc.1 --repo nemarOrg/orcid-mock --json isPrerelease --jq .isPrerelease` prints `true`, and the services smoke run on `ghcr.io/nemarorg/orcid-mock:1.0.0-rc.1` exits 0 under `gh run watch --exit-status`.
 
 **A4.2 Release cut `1.0.0-rc.2`** · host `claude` · tier worker-light · depends A3.2, A1.6, A2.3 · [card](cards/A4.2.md)
-Goal and gate as A3.1, for `1.0.0-rc.2`; it waits for the CP1 decision row (runbook section 6).
+Goal and gate as A3.1, for `1.0.0-rc.2`; it waited for the CP1 decision row (runbook section 6), made on 2026-11-30, and from then on waits only for A2.3 (A3.2 and A1.6 are done).
 
 **A4.3 Owner: trusted publishers, tag `v1.0.0-rc.2`, lock publishing** · host `owner` · depends A4.2 · [card](cards/A4.3.md)
 Goal: rc.2 is on npm with provenance through trusted publishing (both configurations added on rc.2's tag day, as A3.2 added none on rc.1's), both packages refuse tokens, and no npm token exists anywhere.
