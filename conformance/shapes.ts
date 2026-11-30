@@ -28,7 +28,13 @@ function kindOf(value: unknown): string {
   return typeof value;
 }
 
-/** Every way `value` departs from `shape`, each prefixed with where it happened; empty if none. */
+/**
+ * Every way `value` departs from `shape`, each prefixed with where it happened; empty if none.
+ * When an object's keys differ from the shape's, that comes first, and the value of every key the
+ * two share is still checked, in the shape's order, so one run shows every difference.
+ * An `is` mismatch prints the value it got when that is a string, so a shape never puts `is` on a
+ * credential: a token is `"string"`, and a mismatch there prints only a kind.
+ */
 export function check(value: unknown, shape: Shape, at = "$"): string[] {
   if (shape === "any") return [];
   if (typeof shape === "string") {
@@ -37,7 +43,9 @@ export function check(value: unknown, shape: Shape, at = "$"): string[] {
     return ok ? [] : [`${at}: expected ${shape}, got ${kind}`];
   }
   if ("is" in shape) {
-    return value === shape.is ? [] : [`${at}: expected ${JSON.stringify(shape.is)}`];
+    if (value === shape.is) return [];
+    const got = typeof value === "string" ? JSON.stringify(value) : kindOf(value);
+    return [`${at}: expected ${JSON.stringify(shape.is)}, got ${got}`];
   }
   if ("matches" in shape) {
     return typeof value === "string" && shape.matches.test(value)
@@ -63,12 +71,17 @@ export function check(value: unknown, shape: Shape, at = "$"): string[] {
   }
   const actual = Object.keys(value);
   const expected = Object.keys(shape.keys);
-  if (actual.join("\u0000") !== expected.join("\u0000")) {
-    return [`${at}: keys [${actual.join(", ")}] but expected [${expected.join(", ")}]`];
-  }
-  return expected.flatMap((key) =>
-    check((value as Record<string, unknown>)[key], shape.keys[key] as Shape, `${at}.${key}`),
-  );
+  const keyProblems =
+    actual.join("\u0000") === expected.join("\u0000")
+      ? []
+      : [`${at}: keys [${actual.join(", ")}] but expected [${expected.join(", ")}]`];
+  const shared = expected.filter((key) => Object.hasOwn(value, key));
+  return [
+    ...keyProblems,
+    ...shared.flatMap((key) =>
+      check((value as Record<string, unknown>)[key], shape.keys[key] as Shape, `${at}.${key}`),
+    ),
+  ];
 }
 
 const nullable = (shape: Shape): Shape => ({ either: ["null", shape] });
@@ -328,14 +341,19 @@ export const invalidToken: Shape = keys({
   error_description: "string",
 });
 
-/** A successful client-credentials grant: ORCID's keys in ORCID's order, with `orcid` null. */
+/**
+ * A successful client-credentials grant. The keys and their order are what ORCID's sandbox
+ * answered in conformance run 46390274230 on 2026-11-30, with no `name` and no refresh token
+ * (https://github.com/nemarOrg/orcid-mock/actions/runs/46390274230); the values are those of
+ * ORCID's tutorial, "Read data on a record" (ADR 0019):
+ * https://info.orcid.org/documentation/api-tutorials/api-tutorial-read-data-on-a-record/
+ */
 export const clientCredentialsGrant: Shape = keys({
   access_token: "string",
-  token_type: { is: "bearer" },
-  refresh_token: "string",
-  expires_in: "number",
   scope: { is: "/read-public" },
   orcid: "null",
+  token_type: { is: "bearer" },
+  expires_in: "number",
 });
 
 /** What a read held, so a run can say how much it actually checked. */
