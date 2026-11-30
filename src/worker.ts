@@ -37,11 +37,15 @@ interface TenantState {
   storage: DurableObjectSqlStorage;
 }
 
+/**
+ * The bindings. A text binding is a string, but a `[vars]` entry written without quotes arrives as
+ * a number, a boolean, or an object, so the two settings are `unknown` until checked.
+ */
 export interface WorkerEnv {
   /** Absolute http(s) URL of this Worker as callers reach it; a variable, not a secret. */
-  PUBLIC_BASE_URL?: string;
+  PUBLIC_BASE_URL?: unknown;
   /** The admin API's bearer token, which this entry requires (ADR 0014); a secret. */
-  ADMIN_TOKEN?: string;
+  ADMIN_TOKEN?: unknown;
   /** The Durable Object namespace of `OrcidMockTenant`, bound in wrangler.toml. */
   TENANT?: DurableObjectNamespaceLike;
 }
@@ -68,6 +72,13 @@ function misconfigured(message: string): Response {
   return Response.json({ error: "misconfigured", message }, { status: 500 });
 }
 
+/** What a binding that is set but not text holds, for a message that never shows its value. */
+function kindOf(value: unknown): string {
+  if (value === null) return "null";
+  if (Array.isArray(value)) return "an array";
+  return typeof value === "object" ? "an object" : `a ${typeof value}`;
+}
+
 /**
  * The bindings, validated, or the 500 that names the first one missing or refused. Each message
  * comes from here or from `ConfigError`, and none shows the token.
@@ -84,6 +95,15 @@ function readSettings(env: WorkerEnv): Checked {
       ),
     };
   }
+  if (typeof rawBaseUrl !== "string") {
+    return {
+      ok: false,
+      response: misconfigured(
+        `The PUBLIC_BASE_URL binding is ${kindOf(rawBaseUrl)}, not text. Set it as a quoted ` +
+          "string under [vars] in wrangler.toml, or with --var PUBLIC_BASE_URL:https://...",
+      ),
+    };
+  }
   try {
     const baseUrl = parsePublicBaseUrl(rawBaseUrl);
     const rawToken = env.ADMIN_TOKEN;
@@ -94,6 +114,18 @@ function readSettings(env: WorkerEnv): Checked {
           "The ADMIN_TOKEN binding is not set. A Worker is reachable from the internet, so its " +
             "admin API always requires a bearer token: set a secret of at least 32 visible ASCII " +
             "characters with `bun x wrangler secret put ADMIN_TOKEN`.",
+        ),
+      };
+    }
+    // A token that is not text would skip parseAdminToken's length check, and its value would be
+    // compared as text: `ADMIN_TOKEN = 1234` under [vars] would open the admin API to `Bearer 1234`.
+    if (typeof rawToken !== "string") {
+      return {
+        ok: false,
+        response: misconfigured(
+          `The ADMIN_TOKEN binding is ${kindOf(rawToken)}, not text, so it is not used as a ` +
+            "token (the value is not shown). Set it as a secret with " +
+            "`bun x wrangler secret put ADMIN_TOKEN`, never under [vars].",
         ),
       };
     }

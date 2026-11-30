@@ -11,7 +11,7 @@
 // line, and the version of each is exact in package.json.
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { Miniflare } from "miniflare";
+import { type Json, Miniflare } from "miniflare";
 
 export const ROOT = join(import.meta.dir, "..", "..");
 
@@ -86,7 +86,8 @@ export const REQUEST_HOST = "http://worker.test";
 export interface StartOptions {
   bundle: string;
   compatibilityDate: string;
-  bindings: Record<string, string>;
+  /** Text bindings, or any JSON value, as an unquoted `[vars]` entry in wrangler.toml would be. */
+  bindings: Record<string, Json>;
   /** The Durable Object binding, as wrangler.toml declares it; `false` leaves it out. */
   tenant?: { binding: string; className: string } | false;
   /** A directory for the objects' SQLite storage, kept across instances; in memory without one. */

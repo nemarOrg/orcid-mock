@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { Json } from "miniflare";
 import { STARTER_USERS_FILE } from "../src/fixtures/starter";
 import { CLIENTS, REDIRECT_URI } from "./helpers/oauth";
 import {
@@ -36,7 +37,7 @@ let wrangler: WranglerConfig;
 let compatibilityDate: string;
 let worker: RunningWorker;
 
-const start = (bindings: Record<string, string>, extra: { tenant?: false } = {}) =>
+const start = (bindings: Record<string, Json>, extra: { tenant?: false } = {}) =>
   startWorker({ bundle, compatibilityDate, bindings, ...extra });
 
 beforeAll(async () => {
@@ -359,7 +360,7 @@ describe("a Worker whose PUBLIC_BASE_URL has a path", () => {
 
 describe("a Worker without a usable setting answers every request 500 and names it", () => {
   async function expectMisconfigured(
-    bindings: Record<string, string>,
+    bindings: Record<string, Json>,
     message: RegExp,
     extra: { tenant?: false } = {},
   ): Promise<void> {
@@ -373,7 +374,8 @@ describe("a Worker without a usable setting answers every request 500 and names 
         expect(body.error).toBe("misconfigured");
         expect(body.message).toMatch(message);
         // The token is a secret: no answer shows it, whatever was wrong with it.
-        if (bindings.ADMIN_TOKEN) expect(text).not.toContain(bindings.ADMIN_TOKEN);
+        const token = bindings.ADMIN_TOKEN;
+        if (token !== undefined && token !== "") expect(text).not.toContain(String(token));
       }
     } finally {
       await other.stop();
@@ -384,6 +386,7 @@ describe("a Worker without a usable setting answers every request 500 and names 
     ["is missing", {}, /PUBLIC_BASE_URL binding is not set/],
     ["is empty", { PUBLIC_BASE_URL: "" }, /PUBLIC_BASE_URL binding is not set/],
     ["is not a URL", { PUBLIC_BASE_URL: "orcid-mock" }, /must be an absolute http or https URL/],
+    ["is a number, not text", { PUBLIC_BASE_URL: 8080 }, /PUBLIC_BASE_URL binding is a number/],
   ])("PUBLIC_BASE_URL %s", async (_label, bindings, message) => {
     await expectMisconfigured({ ADMIN_TOKEN, ...bindings }, message);
   });
@@ -396,6 +399,24 @@ describe("a Worker without a usable setting answers every request 500 and names 
     ["is not ASCII", { ADMIN_TOKEN: `${"w".repeat(32)}é` }, /ADMIN_TOKEN: must be visible/],
   ])("ADMIN_TOKEN %s", async (_label, bindings, message) => {
     await expectMisconfigured({ PUBLIC_BASE_URL, ...bindings }, message);
+  });
+
+  // An unquoted `[vars]` entry arrives as a number, or as an object, not as text.
+  test.each([
+    ["a number", 1234, /ADMIN_TOKEN binding is a number, not text/],
+    ["an object", { token: "z".repeat(40) }, /ADMIN_TOKEN binding is an object, not text/],
+  ])("ADMIN_TOKEN is %s, so the admin API stays closed", async (_label, token, message) => {
+    await expectMisconfigured({ PUBLIC_BASE_URL, ADMIN_TOKEN: token }, message);
+    const other = await start({ PUBLIC_BASE_URL, ADMIN_TOKEN: token });
+    try {
+      const response = await other.fetch("/__admin/users", {
+        headers: { authorization: "Bearer 1234" },
+      });
+      expect(response.status).toBe(500);
+      expect(((await response.json()) as { error: string }).error).toBe("misconfigured");
+    } finally {
+      await other.stop();
+    }
   });
 
   test("the TENANT binding is missing", async () => {
