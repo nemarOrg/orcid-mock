@@ -15,7 +15,8 @@
 # It writes the resolved files into the worktree and prints ADR-OK only when every check holds.
 # Otherwise it prints a STOP line, writes nothing, and exits non-zero; the manager then aborts the
 # merge and calls the lead. It stages and commits nothing.
-/opt/homebrew/bin/python3 - "$E" <<'EOF'
+# Python runs through uv (AGENTS.md, Tooling), isolated (-I), with only the standard library.
+uv run --no-project --python '>=3.10' python -I - "$E" <<'EOF'
 import os, re, subprocess, sys, tempfile
 e = sys.argv[1]
 INDEX = ".context/decisions/README.md"
