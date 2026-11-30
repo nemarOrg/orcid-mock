@@ -189,10 +189,10 @@ Exactly the skill's tick ("The tick", steps 1 to 9), with these project rules:
   Its timebox only re-notifies the owner, at most once a day; it never goes to the advisor.
   When the owner reports, run the card's Acceptance commands yourself where they are read-only, and set the step `done` only if each prints what it says.
 - **Outline steps:** never dispatched; `card` refuses them.
-  A2.3 is completed by the lead when the first real sandbox run fails (CP-S); A6 at CP2; C1 to C6 and C9 at CP4.
-  When A2.2 is `done` and A2.3 is still `outline`, set A2.3 `dropped` and log it; the plan authorizes exactly that change.
+  A2.3 is completed by the lead when the first real sandbox run fails (CP-S; completed on 2026-11-30); A6 at CP2; C1 to C6 and C9 at CP4.
+  When A2.2 is `done` and A2.3 is still `outline`, set A2.3 `dropped` and log it; the plan authorizes exactly that change (moot: A2.3 was completed at CP-S).
 - **Gates on answers:** these steps go to `todo` only when the named condition holds; any other answer goes to the lead, who corrects the card first.
-  On 2026-11-28 the owner answered Q0 to Q5 (board log, Decisions), which met the gates of A3.1, A4.1, A5.1, and B1; they start `todo`, and only A4.2's CP1 gate remains.
+  On 2026-11-28 the owner answered Q0 to Q5 (board log, Decisions), which met the gates of A3.1, A4.1, A5.1, and B1; they start `todo`, and only A4.2's CP1 gate remains (met 2026-11-30).
 
   | Step | Unblocked when |
   |---|---|
@@ -281,8 +281,8 @@ The skill's "Never" list, and for this project:
 
 - Push or move a tag, create or edit a GitHub Release, approve an environment deployment, or rerun a release job that waits on an environment.
   One exception, standing since the owner's direction of 2026-11-30 ("please push the tag, this is your purview"), on which you pushed `v1.0.0-rc.1` at `a2cbcd5`, and which overrides the skill's "Never" item on outward actions for this case only:
-  when the owner, in the session, asks for the tag or reports the earlier steps of an owner release card done (A4.3, step 3; A5.4, step 2; the tag step of each later release card), you type that card's tag step exactly as written,
-  after `git ls-remote --tags origin refs/tags/vV` prints nothing and `jq -r .version package.json` prints `V` on the commit to tag.
+  when the owner, in the session, asks you to type the tag step of A4.3 (step 3) or A5.4 (step 2), or of a later release card that names this exception, you type that step exactly as written.
+  After the step's own `pull --ff-only` and before its `git tag`, both checks run in `/Users/yahya/Documents/git/nemar/orcid-mock`: `git -C /Users/yahya/Documents/git/nemar/orcid-mock ls-remote --tags origin refs/tags/vV` prints nothing, and `jq -r .version /Users/yahya/Documents/git/nemar/orcid-mock/package.json` prints `V`, as the card writes it; if either does not, stop and tell the owner.
   You never move, delete, or push again a tag that exists, and every environment approval stays the owner's, so nothing publishes without it.
 - Run `npm publish`, `npm dist-tag`, `bun publish`, `uv publish`, `wrangler deploy`, `wrangler secret`, or `wrangler delete`, or change repository, organization, environment, secret, variable, ruleset, or package-visibility settings.
   One exception, the owner's decision of 2026-11-30, which overrides the skill's "Never" item on outward actions for this case only: in A3.2's hand publish, and only when the owner asks for it in the session, you type step 4's web route (`npm login --auth-type=web`, the two `script -q /dev/null npm publish ... --auth-type=web` commands, or step 4's Linux form, `npm logout`) while the owner signs in and approves two-factor authentication in the owner's own browser;
