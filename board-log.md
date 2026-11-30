@@ -74,6 +74,10 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-30T07:43-08:00 | Q13: sandbox client-credentials orcid is another string (neither the client id nor an iD); sent to the lead before A2.4 | owner |  |
 | 2026-11-30T07:45-08:00 | lead-a24-1: hold A2.4; owner runs a second local command (q13b) describing the orcid string without printing it unless certainly public | lead |  |
 | 2026-11-30T07:45-08:00 | lead-a24-2 (replaces lead-a24-1): A2.4 observe round in CI with ORCID_VALUE=unknown and a richer describing function; card A2.4 and runbook Q13 sentence edited first; no owner action | lead |  |
+| 2026-11-30T08:25-08:00 | Owner: Agents today up to 40 on 2026-11-30 (A2.4 fix round, B4 r2) | owner |  |
+| 2026-11-30T08:25-08:00 | lead-a24-3: A2.4 branch (c) ORCID_VALUE=the empty string; mock writes "orcid":"" for client credentials; ADR 0020 cites run 46457195670 | lead |  |
+| 2026-11-30T08:25-08:00 | lead-b4-3: S4 rejection accepted; document the up-to-300s old-token window and rotation with --durable-objects-code-update-mode immediate in SECURITY.md and README path 3; B5 checks rotation (9626b6c) | lead |  |
+| 2026-11-30T08:25-08:00 | lead-b4-4: 39772da retry is not a weakened assertion; untested Worker catch (S1, S2) accepted as unchecked | lead |  |
 
 ## Log
 
@@ -225,3 +229,5 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-30T08:02-08:00 | A2.4 observe round merged 811982f (#123); sandbox run 46457195670 dispatched on main |
 | 2026-11-30T08:03-08:00 | A2.4 observation: T1 orcid: the empty string (sandbox run 46457195670 on 811982f; 12 checked; T1's only problem $.orcid expected null, got string) |
 | 2026-11-30T08:03-08:00 | B4 r1 fixes c64c725 (1070 pass, CI green); S4 escalated to lead: DO keeps old version up to 300s after deploy, old admin token valid that long. Agents today 30/30 |
+| 2026-11-30T08:25-08:00 | lead-a24-3, lead-b4-3, lead-b4-4 merged d5254ca; owner allowed Agents today up to 40; A2.4 fix round (c) dispatched; B4 S4 docs sent |
+| 2026-11-30T08:25-08:00 | A2.4 fix round (c) and B4 S4 docs running |
