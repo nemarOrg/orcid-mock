@@ -9,6 +9,7 @@ See [`.context/plan.md`](.context/plan.md) for the roadmap and [`.context/resear
 
 ## Contents
 
+- [Which way to run it](#which-way-to-run-it): the four distribution paths
 - [Quick start](#quick-start)
 - [What it does](#what-it-does) and [Why](#why)
 - [Install and run](#install-and-run): `bunx`, a container, a binary, a GitHub Action, a `services:` container, and the Cloudflare Worker entry
@@ -17,6 +18,20 @@ See [`.context/plan.md`](.context/plan.md) for the roadmap and [`.context/resear
 - [OAuth](#oauth), [OpenID Connect](#openid-connect), and the [Record API](#record-api)
 - [Conformance](#conformance): one suite against the mock and ORCID's sandbox
 - [What comes after MVP1](#what-comes-after-mvp1), [Contributing](#contributing), and [License](#license)
+
+## Which way to run it
+
+One codebase, four ways to run it, in order of how much you control:
+
+| Path | Who it suits | What you run | Status |
+|---|---|---|---|
+| 1. A local process | a developer or a test suite on one machine | [`bunx orcid-mock`](#with-bunx), [a container](#as-a-container), or [a binary](#as-a-binary) | available in 1.0 |
+| 2. A CI service container | a GitHub Actions job that needs a fresh instance | [the GitHub Action](#as-a-github-action) or [a `services:` container](#as-a-services-container) | available in 1.0 |
+| 3. A self-hosted Worker | a team that wants a private instance on its own Cloudflare account | none yet | planned for 1.1.0 |
+| 4. Hosted by the Neuroelectromagnetic Data Archive and Tools Resource (NEMAR) | anyone who only wants to point a staging system somewhere, with nothing to install | none yet | planned for 1.2.0 |
+
+Every path takes the same three settings: the users file, `PUBLIC_BASE_URL`, and the admin API.
+Path 3 is not [the Cloudflare Worker entry](#the-cloudflare-worker-entry) of today, which is a portability check and not a way to host the mock.
 
 ## Quick start
 
@@ -72,7 +87,7 @@ ORCID's sandbox is shared, cannot be reset from an API, delivers mail only to on
 so nobody can drive a brand-new ORCID sign-up from an automated test.
 No open-source project mocks ORCID's identity layer and its record API together:
 ORCID retired its own mock in 2012, and the generic OAuth and OpenID Connect mocks would still need the whole ORCID surface built on top.
-It was built first for the Neuroelectromagnetic Data Archive and Tools Resource (NEMAR), whose command-line sign-in goes through ORCID, and it is meant for anyone with the same problem.
+It was built first for NEMAR, whose command-line sign-in goes through ORCID, and it is meant for anyone with the same problem.
 
 ## Install and run
 
