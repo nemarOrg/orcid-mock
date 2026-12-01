@@ -20,7 +20,7 @@ name: Deploy hosted
 # sets a TEST_ONLY_ setting, with which the Worker answers 500.
 #
 # The deploy's Wrangler is the exact version in deploy/package.json and deploy/bun.lock, apart from
-# the repository's own test pin (ADR 0011); its install step holds no token.
+# the repository's own test pin (ADR 0011); the install steps hold no token.
 on:
   push:
     tags:
@@ -110,6 +110,10 @@ jobs:
             echo "creation=${CREATION:-true}"
             echo "serving=${SERVING:-true}"
           } >> "${GITHUB_OUTPUT}"
+      # The Worker's runtime dependencies, which the bundle imports, and not the repository's test
+      # Wrangler, a development dependency; then the deploy's own Wrangler. Neither step holds a token.
+      - name: Install the Worker's dependencies
+        run: bun install --frozen-lockfile --production
       - name: Install the deploy's Wrangler
         working-directory: deploy
         run: bun install --frozen-lockfile
@@ -187,6 +191,10 @@ jobs:
             echo "creation=${CREATION:-true}"
             echo "serving=${SERVING:-true}"
           } >> "${GITHUB_OUTPUT}"
+      # The Worker's runtime dependencies, which the bundle imports, and not the repository's test
+      # Wrangler, a development dependency; then the deploy's own Wrangler. Neither step holds a token.
+      - name: Install the Worker's dependencies
+        run: bun install --frozen-lockfile --production
       - name: Install the deploy's Wrangler
         working-directory: deploy
         run: bun install --frozen-lockfile
@@ -271,6 +279,10 @@ jobs:
             echo "creation=${CREATION:-true}"
             echo "serving=${SERVING:-true}"
           } >> "${GITHUB_OUTPUT}"
+      # The Worker's runtime dependencies, which the bundle imports, and not the repository's test
+      # Wrangler, a development dependency; then the deploy's own Wrangler. Neither step holds a token.
+      - name: Install the Worker's dependencies
+        run: bun install --frozen-lockfile --production
       - name: Install the deploy's Wrangler
         working-directory: deploy
         run: bun install --frozen-lockfile

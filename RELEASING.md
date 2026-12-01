@@ -127,7 +127,7 @@ Unlike the `release` environment ([ADR 0022](.context/decisions/0022-release-wit
   `1.2.0`'s tag is the first: after the reviewer approves, it deploys production.
   A prerelease tag such as `v1.2.0-rc.1` also matches `v*.*.*`, so its run waits for approval too; reject it unless that prerelease should serve production.
 - Each deploy checks that `wrangler.hosted.toml` names its environment's Worker and refuses otherwise,
-  installs the deploy's own Wrangler from `deploy/` ([Pins](#pins)) in a step that holds no token,
+  installs the Worker's runtime dependencies (`--production`, so not the tests' Wrangler) and the deploy's own Wrangler from `deploy/` ([Pins](#pins)) in steps that hold no token,
   and runs `wrangler deploy` with `--name` set to that Worker, the route `HOSTED_HOSTNAME/*`, `PUBLIC_BASE_URL` set to `https://HOSTED_HOSTNAME`, both kill switches, and `--durable-objects-code-update-mode immediate`.
   The token and the account id reach only that last step, and neither is printed.
   The Worker's secrets survive a deploy; a variable set in the dashboard does not.
