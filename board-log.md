@@ -270,3 +270,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-30T19:25-08:00 | A5.5 fix round waits for the new day's budget (40/40 used on 2026-11-30) |
 | 2026-11-30T19:33-08:00 | session scratchpad (board helper, prompts, review files) found deleted at 19:28, not by the manager; helper recreated from plugin 0.14.1, board check OK |
 | 2026-11-30T19:33-08:00 | cleanup at owner's ask: deleted ~/.wrangler/logs files older than 2026-11-30 (219M, 29k files); worktrees kept (a5-5 PR open, epic-worker for Epic B) |
+| 2026-11-30T19:40-08:00 | A5.5 merged 9cbe22c (#127) after manager verified fix round 1 at 90c12ac (checks green); worktree removed; delta seam review dispatched |
