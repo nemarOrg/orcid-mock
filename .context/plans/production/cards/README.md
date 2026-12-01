@@ -23,6 +23,7 @@ The plan pack is on `main` (step P0), so `.context/plans/production/` exists in 
   In `clients/python`: uv only (never `pip`, `conda`, or `virtualenv`), Ruff, Ty, pytest with coverage.
   Run every `uv lock` there, with or without `--check`, through the uv version the workflows pin, not your local one, because a newer uv rewrites the lockfile's `revision` line (uv 0.13 turns 3 into 5):
   `PIN=$(grep -hoE 'version: "0\.[0-9.]+"' .github/workflows/ci.yml | head -1 | grep -oE '[0-9][0-9.]*')`, then `uvx "uv@$PIN" lock ...` (0.12.15 on 2026-11-28; `RELEASING.md`, "Pins"); `grep -m1 '^revision' clients/python/uv.lock` must print what it printed before your change.
+  Since A5.7 the pin is uv 0.13.10, which writes `revision = 5`: the first lockfile write under it (C8's release cut) moves the line from 3 to 5 once, and that card says so; every other card keeps the line as it found it.
   Run `git -C WORKTREE config core.hooksPath .githooks` once; the hook runs Ruff on staged Python files.
 - **Tests.** No mocks: the server's tests start the real server and drive it over HyperText Transfer Protocol (HTTP) (`tests/harness.ts`); the `Store` contract suite and pure functions are tested directly with real inputs.
   A test that cannot fail is not a test; for every fix, show that the new test fails without it.
