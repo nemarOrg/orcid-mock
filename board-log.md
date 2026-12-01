@@ -111,6 +111,7 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-01T11:43-08:00 | H1: C10 owner allowlist (ADR 0024: decimal repository_owner_id in ALLOWED_OWNER_IDS from HOSTED_ALLOWED_OWNER_IDS, nemarOrg at launch; burst guard by owner; 20 live and 60 a day per owner; probe pool 2 live 8 a day by repository id plus workflow; renewal rechecks; bulk delete); C11 redirect interstitial (ADR 0025, hosted only); C12 self-delete; C4 fixes L1 and records the rest open; C6 sets HOSTED_ALLOWED_OWNER_IDS; C7 depends on C10-C12 | lead | lead-c4-1, after advisor consult 3 and QH1, QH2 |
 | 2026-12-01T11:52-08:00 | The hosted policy text in C4's PR #154 (SECURITY.md Policy, /policy) is approved as written | owner | Q10 answer 2026-12-01 |
 | 2026-12-01T11:55-08:00 | C4 lows: C13 hosted hardening (kill switches from environment variables, exact gate policy names, nosniff and Referrer-Policy, banner, sameDigest, .dev.vars ignored) before C7; A5.9 dependency round before C8; C4's PR fixes two ADR 0015 sentences; C10 adds caps to the policy page with owner approval; SECURITY.md keeps no open-findings list; C6 adds HSTS, a non-imitating hostname, a member count | lead | lead-c4-2 |
+| 2026-12-01T12:04-08:00 | A5.9: add the ws 8.23.0 override and continue; keep undici 7.30.2 and jose 6.2.18; align clients/node to Biome 2.6.9 in this card; Acceptance strips color codes and checks ws | lead | lead-a59-1 |
 
 ## Log
 
