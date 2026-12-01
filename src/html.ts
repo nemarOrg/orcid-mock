@@ -11,3 +11,10 @@ const ESCAPES: Record<string, string> = {
 export function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (char) => ESCAPES[char] ?? char);
 }
+
+/**
+ * The Content Security Policy of the pages the mock renders for people, the sign-in page and the
+ * hosted service's policy page: no script and no external asset, only the page's own inline style.
+ * The fixed HTML error bodies of src/errors.ts are not such pages and do not send it.
+ */
+export const STRICT_PAGE_CSP = "default-src 'none'; style-src 'unsafe-inline'";

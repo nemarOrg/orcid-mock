@@ -267,7 +267,7 @@ A job creates its tenant with a GitHub Actions OpenID Connect (OIDC) token whose
 oidc="$(curl -sS -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
   "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=orcid-mock-hosted" | jq -er .value)"
 tenant="$(curl -sS --fail -X POST -H "Authorization: Bearer $oidc" "$HOSTED/tenants")"
-# {"base_url":"https://.../t/<id>","admin_token":"...","expires_at":"..."}
+# {"base_url":"https://.../t/<id>","admin_token":"...","expires_at":"...","policy_url":"https://.../policy"}
 URL="$(jq -er .base_url <<< "$tenant")" ADMIN_TOKEN="$(jq -er .admin_token <<< "$tenant")"
 echo "::add-mask::$ADMIN_TOKEN"
 ```
@@ -284,6 +284,8 @@ echo "::add-mask::$ADMIN_TOKEN"
 - **Limits.**
   A request body holds at most 256 kibibytes (`413`), and a tenant at most 200 users and 5 clients (`400 {"error":"limit_exceeded"}`); creations and requests have quotas too, all in [the hosted policy](.context/decisions/0015-hosted-policy.md).
   A token that is missing, expired, or meant for another audience answers `401`.
+- **The policy.**
+  The terms of the service are at `$HOSTED/policy`, which every creation's answer names as `policy_url`, and creating or using a tenant means accepting them; [`SECURITY.md`](SECURITY.md) copies them.
 
 ## Run it from a checkout
 
