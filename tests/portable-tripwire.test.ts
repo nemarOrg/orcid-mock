@@ -49,7 +49,7 @@ process.exit(0);
  * load (the only way a Durable Object's methods can be called by remote procedure call). workerd
  * itself refuses random values, outbound requests, and code generation at module scope, so
  * tests/hosted-*.test.ts, which start that bundle in workerd, hold it to this test's rule; every
- * module it imports, under src/hosted/, is imported here.
+ * module it imports, under src/hosted/, is imported here (ADR 0023).
  */
 const NOT_IMPORTED = new Set(["src/main.ts", "src/server.ts", "src/hosted.ts"]);
 

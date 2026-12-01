@@ -11,7 +11,8 @@
 // Both classes extend the runtime's `DurableObject`, the only way their methods can be called by
 // remote procedure call (RPC), which is how the Worker provisions a tenant and talks to the
 // directory (the lead's ruling lead-c1-3). That import makes this the one module under src/ that
-// only workerd can load; everything it uses lives under src/hosted/ and is portable (ADR 0002).
+// only workerd can load (ADR 0023), so it holds only the import, the default export, and the two
+// classes, which delegate; everything they use lives under src/hosted/ and is portable (ADR 0002).
 //
 // Workers forbid random values, outbound requests, and code generation while a module is being
 // evaluated, so nothing random or asynchronous runs at module scope.
