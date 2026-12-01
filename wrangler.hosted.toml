@@ -13,7 +13,8 @@
 #                     Information Interchange (ASCII) characters, a secret
 #   PUBLIC_BASE_URL   the https Uniform Resource Locator (URL) of its hostname, a variable that the
 #                     deploy passes (`--var PUBLIC_BASE_URL:https://...`); no hostname is written
-#                     here, and no route: the deploy workflow passes both (step C5)
+#                     here, and there is no route: the owner attaches the hostname once as a
+#                     Custom Domain, which a deploy leaves in place (steps C5 and C6)
 # Until both secrets are set and valid, every request answers 500 and names each missing or
 # refused secret, never its value.
 # CREATION_ENABLED and SERVING_ENABLED are kill switches, true when unset. The TEST_ONLY_ settings
@@ -30,7 +31,7 @@ main = "src/hosted.ts"
 compatibility_date = "2026-07-01"
 # nodejs_compat is off on purpose: the portable layer uses Web APIs only (ADR 0002).
 
-# Never on the shared account's workers.dev address; only on the route the deploy passes (ADR 0015).
+# Never on the shared account's workers.dev address; only on its Custom Domain (ADR 0015).
 workers_dev = false
 
 [vars]
