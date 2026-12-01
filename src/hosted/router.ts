@@ -242,7 +242,12 @@ async function operate(
   if (!isTenantDigest(digest)) return tenantNotFound();
   const found = await directory.lookup(digest);
   if (found === null) return tenantNotFound();
-  await settings.tenants.get(settings.tenants.idFromString(found.objectId)).destroy();
+  // The storage first, then the row: a failure leaves the row, so the operator can try again.
+  const held = await settings.tenants.get(settings.tenants.idFromString(found.objectId)).destroy();
+  if (!held) {
+    // The registry named a tenant whose object holds none (it expired, or its creation failed).
+    deps.log.warn("registry_mismatch", { tenant: digest, step: "delete" });
+  }
   await directory.remove(digest);
   deps.log.info("tenant_deleted", { tenant: digest, creator: found.creator });
   return new Response(null, { status: 204 });

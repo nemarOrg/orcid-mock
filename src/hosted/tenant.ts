@@ -6,9 +6,10 @@
 // procedure call (RPC), which a forwarded request can never reach (the lead's ruling lead-c1-3).
 // Until then, and once its expiry has passed, every forwarded request answers 404 and writes
 // nothing: the object asks whether its tables exist before it opens its store, because opening a
-// store creates its schema (ADR 0012). Its alarm, set at its expiry, tells the directory and
-// deletes its storage with `deleteAll`; `POST {base URL}/__admin/renew`, with the tenant's admin
-// token, moves the expiry and the alarm.
+// store creates its schema (ADR 0012). Its alarm, set at its expiry, deletes its storage with
+// `deleteAll` and then tells the directory, so a failure leaves the registry row in sight;
+// `POST {base URL}/__admin/renew`, with the tenant's admin token, moves the expiry and the alarm.
+// While the storage is being deleted, every request answers 404 and no renewal is taken.
 import { withAdminGate } from "../admin-gate";
 import type { FetchHandler } from "../app";
 import { createMockApp } from "../bootstrap";
@@ -92,6 +93,14 @@ function withFields(log: Logger, fields: LogFields): Logger {
   return { debug: at("debug"), info: at("info"), warn: at("warn"), error: at("error") };
 }
 
+/** An error as a log line's fields: its class and message, never a stack. */
+function describe(error: unknown): LogFields {
+  return {
+    error_class: error instanceof Error ? error.name : typeof error,
+    message: error instanceof Error ? error.message : String(error),
+  };
+}
+
 /** The bundled starter users as a baseline, validated as a users file is. */
 function starterSnapshot(nowMs: number): Snapshot {
   const loaded = parseUsersFile(STARTER_USERS_FILE, nowMs);
@@ -120,6 +129,15 @@ export class HostedTenant {
   #record: TenantRecord | null | undefined;
   /** The app, built on the first live request; a build that fails is not kept. */
   #served: Promise<Served> | undefined;
+  /** Set while the storage is being deleted, at expiry or by the operator. */
+  #ending = false;
+  /**
+   * The digest of a tenant whose storage the alarm deleted but whose expiry the directory has not
+   * heard of yet, so that a retried alarm can still tell it.
+   */
+  #unreported: string | null = null;
+  /** Renewals run one after another, so that each starts from the expiry the last one set. */
+  #renewals: Promise<unknown> = Promise.resolve();
 
   constructor(storage: HostedStorage, opts: HostedTenantOptions) {
     this.#storage = storage;
@@ -127,29 +145,41 @@ export class HostedTenant {
     this.#log = opts.log ?? createLogger("info");
   }
 
-  /** A forwarded request, its path already stripped of the base path and `/t/{id}`. */
+  /**
+   * A forwarded request, its path already stripped of the base path and `/t/{id}`. A failure
+   * answers a JSON 500 and logs one line with the tenant's digest.
+   */
   async fetch(request: Request): Promise<Response> {
-    const record = this.#stored();
-    if (record === null || Date.now() >= record.expires_ms) return tenantNotFound();
-    this.#served ??= this.#build(record);
-    const building = this.#served;
-    let served: Served;
+    let route = "app";
     try {
-      served = await building;
+      const record = this.#stored();
+      if (record === null || this.#ending || Date.now() >= record.expires_ms) {
+        return tenantNotFound();
+      }
+      this.#served ??= this.#build(record);
+      const building = this.#served;
+      let served: Served;
+      try {
+        served = await building;
+      } catch (error) {
+        // The next request tries again.
+        if (this.#served === building) this.#served = undefined;
+        route = "build";
+        throw error;
+      }
+      if (request.method === "POST" && served.getPath(request) === RENEW_PATH) {
+        route = "renew";
+        return await served.renew(request);
+      }
+      return await served.fetch(request);
     } catch (error) {
-      // The next request tries again.
-      if (this.#served === building) this.#served = undefined;
-      this.#log.error("tenant_build_failed", {
-        tenant: record.digest,
-        error_class: error instanceof Error ? error.name : typeof error,
-        message: error instanceof Error ? error.message : String(error),
+      this.#log.error("tenant_request_failed", {
+        tenant: this.#digest(),
+        route,
+        ...describe(error),
       });
       return Response.json({ error: "internal_error" }, { status: 500 });
     }
-    if (request.method === "POST" && served.getPath(request) === RENEW_PATH) {
-      return served.renew(request);
-    }
-    return served.fetch(request);
   }
 
   /** Called once, by the hosted entry only, through RPC: stores the tenant and its first state. */
@@ -181,13 +211,15 @@ export class HostedTenant {
       await this.#storage.setAlarm(record.expires_ms);
     } catch (error) {
       // The id was never handed out, so the storage goes back to empty.
-      this.#forget();
+      this.#record = undefined;
+      this.#served = undefined;
       try {
         await this.#storage.deleteAll();
+        this.#forget();
       } catch (cleanup) {
         this.#log.error("tenant_provision_cleanup_failed", {
           tenant: record.digest,
-          message: cleanup instanceof Error ? cleanup.message : String(cleanup),
+          ...describe(cleanup),
         });
       }
       throw error;
@@ -196,41 +228,96 @@ export class HostedTenant {
   }
 
   /**
-   * The alarm, at the tenant's expiry: tells the directory and deletes the storage, the alarm
-   * included. An alarm that finds the expiry moved (a renewal raced it) sets itself again. A
-   * failure throws, so the runtime retries the alarm (at least once, ADR 0013).
+   * The alarm, at the tenant's expiry: deletes the storage, the alarm included, and then tells the
+   * directory, so that a failure leaves the registry row for the operator to see. An alarm that
+   * finds the expiry moved (a renewal raced it) sets itself again. A failure is logged and
+   * thrown, so the runtime retries the alarm (at least once, ADR 0013); the storage is read again
+   * on the retry, and a digest the directory has not heard of is kept to tell it then.
    */
   async alarm(): Promise<void> {
+    if (this.#unreported !== null) {
+      await this.#reportExpiry(this.#unreported);
+      return;
+    }
     const record = this.#stored();
     if (record === null) return;
     if (Date.now() < record.expires_ms) {
       await this.#storage.setAlarm(record.expires_ms);
       return;
     }
-    await this.#directory().expired(record.digest);
-    this.#forget();
-    await this.#storage.deleteAll();
+    await this.#deleteStorage(record.digest, "tenant_expiry_failed");
+    this.#unreported = record.digest;
+    await this.#reportExpiry(record.digest);
   }
 
-  /** Called by the hosted entry only, through RPC: deletes the storage at once. */
+  /**
+   * Called by the hosted entry only, through RPC: deletes the storage at once; whether it held a
+   * tenant. The caller removes the registry row afterwards, so a failure here leaves it in sight.
+   */
   async destroy(): Promise<boolean> {
-    const held = this.#stored() !== null;
-    this.#forget();
-    await this.#storage.deleteAll();
+    const held = this.#hasTables();
+    await this.#deleteStorage(this.#record?.digest ?? null, "tenant_delete_failed");
     return held;
   }
 
-  async #renew(): Promise<Response> {
+  /** Deletes the storage; requests answer 404 meanwhile, and a failure keeps nothing cached. */
+  async #deleteStorage(digest: string | null, failure: string): Promise<void> {
+    this.#ending = true;
+    try {
+      await this.#storage.deleteAll();
+    } catch (error) {
+      this.#log.error(failure, { tenant: digest, step: "delete_storage", ...describe(error) });
+      this.#record = undefined;
+      this.#served = undefined;
+      throw error;
+    } finally {
+      this.#ending = false;
+    }
+    this.#forget();
+  }
+
+  async #reportExpiry(digest: string): Promise<void> {
+    try {
+      await this.#directory().expired(digest);
+    } catch (error) {
+      this.#log.error("tenant_expiry_failed", {
+        tenant: digest,
+        step: "registry",
+        ...describe(error),
+      });
+      throw error;
+    }
+    this.#unreported = null;
+  }
+
+  /** A renewal, after the ones before it. */
+  #renew(): Promise<Response> {
+    const renewal = this.#renewals.then(() => this.#renewOnce());
+    this.#renewals = renewal.catch(() => {});
+    return renewal;
+  }
+
+  async #renewOnce(): Promise<Response> {
     const record = this.#stored();
     const now = Date.now();
-    if (record === null || now >= record.expires_ms) return tenantNotFound();
+    if (record === null || this.#ending || now >= record.expires_ms) return tenantNotFound();
     // 24 hours from now, never past 7 days from creation, and never earlier than it was.
     const expiresMs = Math.max(
       record.expires_ms,
       Math.min(now + record.ttl_ms, record.max_expires_ms),
     );
     // The directory first: if it cannot be told, nothing changes and the renewal can be retried.
-    await this.#directory().renewed(record.digest, expiresMs);
+    const registered = await this.#directory().renewed(record.digest, expiresMs);
+    // A tenant that the registry does not hold, or that expired or was deleted meanwhile, is not
+    // renewed: nothing is written, and the line says the two disagreed.
+    if (!registered || this.#record !== record || this.#ending) {
+      this.#log.warn("registry_mismatch", {
+        tenant: record.digest,
+        step: "renew",
+        registered,
+      });
+      return tenantNotFound();
+    }
     const renewed = { ...record, expires_ms: expiresMs };
     this.#sql(
       `UPDATE ${TENANT_TABLE} SET value = ? WHERE key = ?`,
@@ -239,7 +326,14 @@ export class HostedTenant {
     );
     this.#record = renewed;
     await this.#storage.setAlarm(expiresMs);
-    return Response.json({ expires_at: isoTime(expiresMs) });
+    return Response.json(
+      {
+        expires_at: isoTime(expiresMs),
+        // The cap: no later renewal can move it.
+        max_lifetime_reached: expiresMs >= record.max_expires_ms,
+      },
+      { headers: { "Cache-Control": "no-store" } },
+    );
   }
 
   async #build(record: TenantRecord): Promise<Served> {
@@ -293,6 +387,21 @@ export class HostedTenant {
     if (record === null) throw new Error("This tenant's stored record is unreadable.");
     this.#record = record;
     return record;
+  }
+
+  /** The tenant's digest when its record is known, for a log line; null otherwise. */
+  #digest(): string | null {
+    return this.#record?.digest ?? null;
+  }
+
+  /** Whether the storage holds a store or a record, read without parsing anything. */
+  #hasTables(): boolean {
+    return (
+      this.#sql<{ name: string }>(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('meta', ?)",
+        TENANT_TABLE,
+      ).length > 0
+    );
   }
 
   #forget(): void {

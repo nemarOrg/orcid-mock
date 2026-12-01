@@ -29,9 +29,9 @@ const OPERATOR_TOKEN = "hosted-test-operator-token-0123456789abcdef";
 const TENANT_ID_KEY = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f";
 const PRODUCTION_AUDIENCE = "orcid-mock-hosted";
 const STAGING_AUDIENCE = "orcid-mock-hosted-staging";
-/** The test-only lifetime: 4 seconds to live, and at most 6 from creation. */
+/** The test-only lifetime: 4 seconds to live, and at most 8 from creation. */
 const TTL_SECONDS = 4;
-const MAX_LIFETIME_SECONDS = 6;
+const MAX_LIFETIME_SECONDS = 8;
 
 let workDir: string;
 let bundle: string;
@@ -188,25 +188,73 @@ describe("expiry and renewal, with a test-only lifetime", () => {
     const firstExpiry = Date.parse(tenant.expires_at);
     expect(firstExpiry - createdAt).toBe(TTL_SECONDS * 1000);
 
-    await Bun.sleep(2500);
+    // Past half its life, a renewal moves the expiry to four seconds from then, under the cap.
+    await waitFor(async () => Date.now() > createdAt + 2100);
+    const before = Date.now();
     const renewed = await renew(worker, tenant);
     expect(renewed.status).toBe(200);
-    // Four seconds from now would be past six seconds from creation, so the cap holds it there.
-    const { expires_at } = (await renewed.json()) as { expires_at: string };
-    expect(Date.parse(expires_at) - createdAt).toBe(MAX_LIFETIME_SECONDS * 1000);
+    expect(renewed.headers.get("cache-control")).toBe("no-store");
+    const first = (await renewed.json()) as { expires_at: string; max_lifetime_reached: boolean };
+    expect(first.max_lifetime_reached).toBe(false);
+    expect(Date.parse(first.expires_at)).toBeGreaterThanOrEqual(before + TTL_SECONDS * 1000);
+    expect(Date.parse(first.expires_at)).toBeLessThan(createdAt + MAX_LIFETIME_SECONDS * 1000);
     expect((await listed(worker)).find((row) => row.digest === digest)?.expires_at).toBe(
-      expires_at,
+      first.expires_at,
     );
 
-    // Past the first expiry, the renewed tenant still answers, and another renewal cannot move it.
+    // Past the first expiry, the renewed tenant still answers; four seconds from then would pass
+    // eight from creation, so the cap holds the next renewal there, and the one after it too.
     await waitFor(async () => Date.now() > firstExpiry + 300);
     expect((await worker.fetch(`${tenant.path}/__admin/health`)).status).toBe(200);
-    const again = await renew(worker, tenant);
-    expect(((await again.json()) as { expires_at: string }).expires_at).toBe(expires_at);
+    const capped = (await (await renew(worker, tenant)).json()) as {
+      expires_at: string;
+      max_lifetime_reached: boolean;
+    };
+    expect(Date.parse(capped.expires_at) - createdAt).toBe(MAX_LIFETIME_SECONDS * 1000);
+    expect(capped.max_lifetime_reached).toBe(true);
+    const again = (await (await renew(worker, tenant)).json()) as { expires_at: string };
+    expect(again.expires_at).toBe(capped.expires_at);
 
     // At the maximum lifetime it goes, alarm and all.
     await waitFor(async () => (await listed(worker)).every((row) => row.digest !== digest));
     expect((await worker.fetch(`${tenant.path}/__admin/health`)).status).toBe(404);
+    expect(await tenantTables(worker, persistDir(), tenant.id)).toEqual([]);
+  });
+
+  test("renewals racing the expiry never renew a tenant that is gone", async () => {
+    const tenant = await create(worker);
+    const digest = await tenantDigest(tenant.id);
+    const createdAt = Date.parse(
+      (await listed(worker)).find((row) => row.digest === digest)?.created_at as string,
+    );
+    // Renew it up to its cap, then renew it, over and over, across that expiry.
+    await waitFor(async () => Date.now() > createdAt + 2100);
+    expect((await renew(worker, tenant)).status).toBe(200);
+    await waitFor(async () => Date.now() > createdAt + 4100);
+    const capped = (await (await renew(worker, tenant)).json()) as { expires_at: string };
+    const expiry = Date.parse(capped.expires_at);
+    expect(expiry - createdAt).toBe(MAX_LIFETIME_SECONDS * 1000);
+    await waitFor(async () => Date.now() > expiry - 600);
+    const answers: Array<{ sent: number; status: number }> = [];
+    while (Date.now() < expiry + 1200) {
+      const batch = await Promise.all(
+        Array.from({ length: 4 }, async () => {
+          const sent = Date.now();
+          const response = await renew(worker, tenant);
+          await response.text();
+          return { sent, status: response.status };
+        }),
+      );
+      answers.push(...batch);
+    }
+    expect(new Set(answers.map((answer) => answer.status))).toEqual(new Set([200, 404]));
+    // A 200 only for a renewal sent before the expiry, and never one once a 404 has come back.
+    const firstGone = Math.min(...answers.filter((a) => a.status === 404).map((a) => a.sent));
+    for (const answer of answers.filter((a) => a.status === 200)) {
+      expect(answer.sent).toBeLessThan(expiry);
+      expect(answer.sent).toBeLessThanOrEqual(firstGone);
+    }
+    await waitFor(async () => (await listed(worker)).every((row) => row.digest !== digest));
     expect(await tenantTables(worker, persistDir(), tenant.id)).toEqual([]);
   });
 });
@@ -278,6 +326,140 @@ describe("an alarm that has not run", () => {
       await second.stop();
     }
     expect(dumpTables(objectFile)).toBe(stored);
+  });
+});
+
+/** Runs SQL statements on a persisted SQLite file while the runtime that owns it is stopped. */
+function editDatabase(file: string, ...statements: string[]): void {
+  const db = new Database(file);
+  try {
+    for (const statement of statements) db.run(statement);
+  } finally {
+    db.close();
+  }
+}
+
+/** The files of the directory object and of one tenant's object in a persist directory. */
+async function objectFiles(worker: RunningWorker, persistDir: string, id: string) {
+  const [tenant, directory] = await Promise.all([
+    worker.objectId("HOSTED_TENANT", id),
+    worker.objectId("DIRECTORY", "directory"),
+  ]);
+  return {
+    tenant: join(persistDir, `${wrangler.name}-OrcidMockHostedTenant`, `${tenant}.sqlite`),
+    directory: join(persistDir, `${wrangler.name}-OrcidMockDirectory`, `${directory}.sqlite`),
+  };
+}
+
+describe("the tenant and the registry disagreeing", () => {
+  test("an expiry the directory cannot hear of still deletes the storage and keeps the row", async () => {
+    // The directory refuses to open storage of a schema version it does not know, so every call to
+    // it fails until the version is put back: the expiry deletes the tenant's storage first, logs
+    // the failure, and leaves the registry row for the operator.
+    const persistDir = join(workDir, "expiry-failure");
+    const lifetime = {
+      TEST_ONLY_TENANT_TTL_SECONDS: String(TTL_SECONDS),
+      TEST_ONLY_TENANT_MAX_LIFETIME_SECONDS: String(MAX_LIFETIME_SECONDS),
+    };
+    const first = await start(persistDir, lifetime);
+    let tenant: Tenant;
+    let files: { tenant: string; directory: string };
+    try {
+      tenant = await create(first);
+      files = await objectFiles(first, persistDir, tenant.id);
+    } finally {
+      await first.stop();
+    }
+    const digest = await tenantDigest(tenant.id);
+    editDatabase(
+      files.directory,
+      "UPDATE directory_meta SET value = '99' WHERE key = 'schema_version'",
+    );
+    await waitFor(async () => Date.now() > Date.parse(tenant.expires_at) + 200);
+
+    const second = await start(persistDir, lifetime);
+    try {
+      expect((await second.fetch(`${tenant.path}/__admin/health`)).status).toBe(404);
+      await waitFor(async () => (await tenantTables(second, persistDir, tenant.id)).length === 0);
+      const lines = await loggedLines(
+        second,
+        (line) => line.includes('"event":"tenant_expiry_failed"') && line.includes(digest),
+      );
+      expect(lines[0]).toContain('"step":"registry"');
+    } finally {
+      await second.stop();
+    }
+
+    editDatabase(
+      files.directory,
+      "UPDATE directory_meta SET value = '1' WHERE key = 'schema_version'",
+    );
+    const third = await start(persistDir, lifetime);
+    try {
+      expect((await listed(third)).map((row) => row.digest)).toContain(digest);
+      expect((await third.fetch(`${tenant.path}/__admin/health`)).status).toBe(404);
+    } finally {
+      await third.stop();
+    }
+  });
+
+  test("a renewal the registry cannot record, and a deletion of a tenant already gone", async () => {
+    const persistDir = join(workDir, "mismatch");
+    const first = await start(persistDir);
+    let kept: Tenant;
+    let gone: Tenant;
+    let keptFiles: { tenant: string; directory: string };
+    let goneFiles: { tenant: string; directory: string };
+    try {
+      kept = await create(first);
+      gone = await create(first);
+      keptFiles = await objectFiles(first, persistDir, kept.id);
+      goneFiles = await objectFiles(first, persistDir, gone.id);
+    } finally {
+      await first.stop();
+    }
+    const keptDigest = await tenantDigest(kept.id);
+    const goneDigest = await tenantDigest(gone.id);
+    // The registry loses one tenant's row, and the other tenant loses its storage.
+    editDatabase(keptFiles.directory, `DELETE FROM tenants WHERE digest = '${keptDigest}'`);
+    const db = new Database(goneFiles.tenant);
+    const tables = (
+      db.query("SELECT name FROM sqlite_master WHERE type = 'table'").all() as Array<{
+        name: string;
+      }>
+    ).filter((table) => !table.name.startsWith("_cf_"));
+    db.close();
+    editDatabase(goneFiles.tenant, ...tables.map(({ name }) => `DROP TABLE "${name}"`));
+    const stored = dumpTables(keptFiles.tenant);
+
+    const second = await start(persistDir);
+    try {
+      // A renewal the registry does not take is no renewal: 404, and nothing written.
+      const renewed = await renew(second, kept);
+      expect(renewed.status).toBe(404);
+      expect((await second.fetch(`${kept.path}/__admin/health`)).status).toBe(200);
+      const renewLines = await loggedLines(
+        second,
+        (line) => line.includes('"event":"registry_mismatch"') && line.includes(keptDigest),
+      );
+      expect(renewLines[0]).toContain('"step":"renew"');
+
+      // Deleting a tenant whose storage is already gone removes its row, and says they disagreed.
+      const deleted = await second.fetch(`/tenants/${goneDigest}`, {
+        method: "DELETE",
+        headers: bearer(OPERATOR_TOKEN),
+      });
+      expect(deleted.status).toBe(204);
+      expect((await listed(second)).map((row) => row.digest)).not.toContain(goneDigest);
+      const deleteLines = await loggedLines(
+        second,
+        (line) => line.includes('"event":"registry_mismatch"') && line.includes(goneDigest),
+      );
+      expect(deleteLines[0]).toContain('"step":"delete"');
+    } finally {
+      await second.stop();
+    }
+    expect(dumpTables(keptFiles.tenant)).toBe(stored);
   });
 });
 

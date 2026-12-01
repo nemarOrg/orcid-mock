@@ -674,6 +674,50 @@ describe("operations", () => {
     }
   });
 
+  test("two creations at once make two tenants, each counted once", async () => {
+    const before = await metrics();
+    const [a, b] = await Promise.all([createTenant(), createTenant()]);
+    expect(a.id).not.toBe(b.id);
+    const digests = (await listTenants()).map((row) => row.digest);
+    expect(digests).toContain(await tenantDigest(a.id));
+    expect(digests).toContain(await tenantDigest(b.id));
+    const after = await metrics();
+    expect(after.creations_today).toBe(before.creations_today + 2);
+    expect(after.live_tenants).toBe(before.live_tenants + 2);
+  });
+
+  test("a deletion racing the tenant's own requests leaves no table behind", async () => {
+    const tenant = await createTenant();
+    const digest = await tenantDigest(tenant.id);
+    const auth = { ...bearer(tenant.admin_token), "content-type": "application/json" };
+    // Some requests start before the deletion and some after; none may bring the store back.
+    const requests = Array.from({ length: 24 }, (_, i) => {
+      const kind = i % 3;
+      if (kind === 0) {
+        return worker.fetch(`${tenant.path}/__admin/users`, {
+          method: "POST",
+          headers: auth,
+          body: JSON.stringify({ name: { given_names: `Racer${i}`, visibility: "public" } }),
+        });
+      }
+      if (kind === 1)
+        return worker.fetch(`${tenant.path}/__admin/renew`, { method: "POST", headers: auth });
+      return worker.fetch(`${tenant.path}/.well-known/openid-configuration`);
+    });
+    const [deleted, ...answers] = await Promise.all([
+      operator(`/tenants/${digest}`, { method: "DELETE" }),
+      ...requests,
+    ]);
+    expect(deleted.status).toBe(204);
+    for (const answer of answers) {
+      expect([200, 201, 404, 500]).toContain(answer.status);
+      await answer.text();
+    }
+    expect((await worker.fetch(`${tenant.path}/__admin/health`)).status).toBe(404);
+    expect(tablesOf(await tenantFile(tenant.id))).toEqual([]);
+    expect((await listTenants()).map((row) => row.digest)).not.toContain(digest);
+  });
+
   test("GET /tenants/metrics counts live tenants, creations today, and refusals", async () => {
     const before = await metrics();
     await createTenant();
