@@ -471,6 +471,12 @@ Gate: the owner's report quotes the five checks of the card, each as expected, a
 Goal: the epic branch merges into `main` after a seam review finds every Epic B goal met.
 Gate: the lead-confirmed goal matrix lists each goal `met` and its Review is recorded; `gh pr checks N` green; the manager merges with a regular merge (section 0.4).
 
+**B6.1 Store growth bounds and Epic B seam fixes** · host `claude` · tier worker-hard · depends none · [card](cards/B6.1.md)
+Goal: no public request can make the store grow without bound (expired codes and sessions swept on write, at most 10,000 tokens per client, in both stores), so a delta seam review reads B6's goals G3 and G7 `met` before #130 merges.
+Written by the lead on 2026-11-30 from B6's verdict, ready-with-fixes (ruling lead-b6-1); based on the epic branch, with README line 911 and `wrangler.toml` line 8 fixed in the same PR.
+Gate: `SERVER_GATES`; the new contract cases fail on `bb47be4` and pass in Bun and workerd; no schema change; the delta seam review reads G3 and G7 `met`.
+Owns: `src/store/durable-object.ts`, `src/store/memory.ts`, the doc comments of three methods in `src/store/types.ts`, `tests/helpers/store-contract.ts`, one sentence of ADR 0012, `SECURITY.md` line 39, README line 911 and one unobserved bullet, and `wrangler.toml` lines 8 and 15.
+
 **B7 Release cut `1.1.0`** · host `claude` · tier worker-light · depends B6 · [card](cards/B7.md)
 Goal and gate as A3.1, for `1.1.0`.
 
