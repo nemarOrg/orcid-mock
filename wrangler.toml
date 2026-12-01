@@ -6,8 +6,11 @@
 #                     `--var PUBLIC_BASE_URL:https://...` to `wrangler deploy`
 #   ADMIN_TOKEN       the admin API's bearer token, at least 32 visible ASCII characters, a secret:
 #                     `bun x wrangler@4 secret put ADMIN_TOKEN`
-# Without either, every request answers 500 and names the missing one. Every fixture user and
-# client secret is one admin call away, so keep the token secret and the fixture data fictional.
+# Without either setting, or with one the Worker refuses (a setting that is not text;
+# a PUBLIC_BASE_URL that is not an absolute http or https URL without credentials, a query, or a
+# fragment; or an ADMIN_TOKEN shorter than 32 characters or not all visible ASCII), every request
+# answers 500 and names the missing or refused one. Every fixture user and client secret is one
+# admin call away, so keep the token secret and the fixture data fictional.
 # `workers_dev = false` keeps the Worker off the public *.workers.dev address until you route it
 # deliberately.
 #
