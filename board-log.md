@@ -83,6 +83,7 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-30T19:14-08:00 | A5.2 ready-with-fixes: findings 1,3,4,7 and docs of 5 and 2's notes step go to new card A5.5; manager drafts release notes, owner applies them and deprecates 0.0.0-stage in A5.4; manager closes #75 #76 #78 #80; runbook section 9 gains the Cloudflare exception | lead | lead-a52-1, plan d1ba822 |
 | 2026-11-30T19:24-08:00 | PR #127 r1: finding 1 widen ADR 0021 to the owner's npm commands through the web login (first publish, deprecation, printed dist-tag add); 2 previous_tag_name only omitted for v1.0.0-rc.1, v1.0.0 uses v1.0.0-rc.2; 3 waived (1.0.0 fixes it); 4-6 worker fixes; card A5.5 patched | lead | lead-a55-1 |
 | 2026-11-30T19:33-08:00 | Agents today limit 30 -> 60 (standing daily limit); the manager edited the Budget row at the owner's instruction | owner | owner in session 2026-11-30: 'please increase the quota to 60 agents' |
+| 2026-11-30T20:01-08:00 | Runbook section 9 exception for A5.4 and later release cards that name it: the manager applies release notes with gh release edit, and types the npm web login, npm deprecate, and npm logout while the owner approves in the browser (no token handled; ~/.npmrc never read); environment approvals stay the owner's | owner | owner in session 2026-11-30: 'please apply all'; structured answer 'Notes and deprecations' |
 
 ## Log
 
