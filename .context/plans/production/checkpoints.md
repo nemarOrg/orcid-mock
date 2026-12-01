@@ -31,6 +31,9 @@ Notes the lead left for a named checkpoint; the lead reads each at that checkpoi
 - **CP-W, 2027-01-04.**
   Three memories recorded on Bun 1.4.2 come due on 2027-01-02 (`bun-byte-bodies-get-octet-stream`, `coverage-ignores-child-processes`, `playwright-runner-and-ts-packages`, A1.2's patch note): the lead assigns their recheck on the pinned Bun to the next card that touches their surface, or to a batched card.
   The fourth, `miniflare5-dispatchfetch-under-bun` (due 2026-12-02), is B4's; B4 waits on A5.1, so it starts after that date, and the lead decided at CP-W on 2026-11-30 that the recheck stays B4's, because no card touches Wrangler or Miniflare before it.
+- **CP5, a machine account before `1.2.0`** (the owner's answer QC2 of 2026-12-01, ruling lead-c5-2).
+  The manager works with an admin credential, which can bypass environment protections and rulesets; runbook section 9 forbids every such use, and the owner chose to replace it with a write-role machine account before `1.2.0`.
+  At CP5 the lead checks the replacement is done, or makes it a condition of the go: C9 does not start while the manager's credential holds the admin role.
 - **CP6, a fault mode for the mock** (the lead's ruling lead-a6-1 of 2026-12-01, on A6's nemar-cli PR #2585).
   nemar-cli keeps a fault-only stand-in for three cases, because orcid-mock cannot answer a 5xx, hang, or count the requests it receives; at CP6 the lead weighs a `propose` row for an admin-API fault mode (a status or a delay per path, for a set number of requests) and a per-path request counter, as an orcid-mock choice outside ORCID's surface, which would let nemar-cli drop that stand-in.
 - **CP6, for the closeout proposals.**
