@@ -7,6 +7,7 @@ import { STARTER_USERS_FILE } from "../../src/fixtures/starter";
 import {
   type AuthCode,
   ClockRangeError,
+  MAX_DATE_MS,
   type Session,
   type SigningKey,
   type Snapshot,
@@ -22,6 +23,13 @@ function starterSnapshot(): Snapshot {
   return result.snapshot;
 }
 
+/**
+ * The default expiry of a code or session: the end of the Date range, which advanceClock does not
+ * let server time pass. putCode and putSession delete what expired at server time, so a case that
+ * means a code or session to expire says when.
+ */
+const NEVER_EXPIRES_MS = MAX_DATE_MS;
+
 function code(value: string, over: Partial<AuthCode> = {}): AuthCode {
   return {
     code: value,
@@ -32,7 +40,7 @@ function code(value: string, over: Partial<AuthCode> = {}): AuthCode {
     nonce: "n-0S6_WzA2Mj",
     auth_time_ms: 1_000,
     amr: null,
-    expires_at_ms: 601_000,
+    expires_at_ms: NEVER_EXPIRES_MS,
     ...over,
   };
 }
@@ -55,7 +63,7 @@ function token(access: string, refresh: string, over: Partial<TokenRecord> = {})
 }
 
 function session(id: string): Session {
-  return { id, orcid: "0000-0002-1825-0097", auth_time_ms: 1_000, expires_at_ms: 3_601_000 };
+  return { id, orcid: "0000-0002-1825-0097", auth_time_ms: 1_000, expires_at_ms: NEVER_EXPIRES_MS };
 }
 
 function key(kid: string): SigningKey {
