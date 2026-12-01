@@ -56,12 +56,12 @@
     "ci"
   ],
   "dependencies": {
-    "hono": "4.13.19",
+    "hono": "4.13.21",
     "jose": "6.2.18",
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.8",
+    "@biomejs/biome": "2.6.9",
     "@types/bun": "1.4.5",
     "miniflare": "4.20260730.0",
     "typescript": "7.0.2",
