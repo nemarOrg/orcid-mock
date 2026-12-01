@@ -16,7 +16,13 @@ import { type Json, Miniflare } from "miniflare";
 
 export const ROOT = join(import.meta.dir, "..", "..");
 
-/** The parts of wrangler.toml that the tests read, so they run the Worker as a deploy would. */
+/** A `[[ratelimits]]` entry: a rate-limit binding (wrangler.hosted.toml). */
+export interface WranglerRateLimit {
+  name: string;
+  namespace_id: string;
+  simple: { limit: number; period: number };
+}
+
 /** The keys of one environment of a Wrangler configuration that the tests read. */
 export interface WranglerEnvironment {
   name?: string;
@@ -24,6 +30,7 @@ export interface WranglerEnvironment {
   vars?: Record<string, Json>;
   observability?: { enabled?: boolean; logs?: { invocation_logs?: boolean } };
   durable_objects?: { bindings?: Array<{ name?: string; class_name?: string }> };
+  ratelimits?: WranglerRateLimit[];
   migrations?: Array<{ tag?: string; new_sqlite_classes?: string[] }>;
 }
 
@@ -170,6 +177,11 @@ export interface StartOptions {
   workerName?: string;
   /** A port to listen on, for a client outside this process; any free one when absent. */
   port?: number;
+  /**
+   * Rate-limit bindings, by binding name, as a `[[ratelimits]]` entry declares them; Miniflare runs
+   * workerd's own local implementation of the binding.
+   */
+  ratelimits?: Record<string, { namespace_id: string; simple: { limit: number; period: number } }>;
   /** A directory for the objects' SQLite storage, kept across instances; in memory without one. */
   persistDir?: string;
   /** Keeps the Worker's error lines out of the test output, for a test that expects them. */
@@ -197,6 +209,7 @@ export async function startWorker(opts: StartOptions): Promise<RunningWorker> {
     compatibilityDate: opts.compatibilityDate,
     bindings: opts.bindings,
     ...(Object.keys(durableObjects).length === 0 ? {} : { durableObjects }),
+    ...(opts.ratelimits === undefined ? {} : { ratelimits: opts.ratelimits }),
     ...(opts.persistDir === undefined ? {} : { durableObjectsPersist: opts.persistDir }),
     ...(opts.port === undefined ? {} : { host: "127.0.0.1", port: opts.port }),
     logRequests: false,
@@ -235,4 +248,23 @@ export async function startWorker(opts: StartOptions): Promise<RunningWorker> {
     },
     stop: () => mf.dispose(),
   };
+}
+
+/**
+ * The rate-limit bindings of a Wrangler configuration's environment, in the shape `startWorker`
+ * takes, with `limits` replacing the limit of any binding by name.
+ */
+export function rateLimitsOf(
+  environment: WranglerEnvironment,
+  limits: Record<string, number> = {},
+): NonNullable<StartOptions["ratelimits"]> {
+  return Object.fromEntries(
+    (environment.ratelimits ?? []).map((entry) => [
+      entry.name,
+      {
+        namespace_id: entry.namespace_id,
+        simple: { ...entry.simple, limit: limits[entry.name] ?? entry.simple.limit },
+      },
+    ]),
+  );
 }
