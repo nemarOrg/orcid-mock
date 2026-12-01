@@ -72,7 +72,7 @@ Tags, publishing, deploys, account and secret settings, and the release freeze s
 | A Dependabot PR | nobody: a card takes its change in one reviewed PR, and the manager closes it as superseded (runbook section 3) | none |
 | A PR in another repository (A6, in nemar-cli, which deploys from `main`) | the owner | that repository's rule |
 
-The manager never pushes a tag, never approves a GitHub environment deployment, and never merges anything that publishes or deploys.
+The manager pushes a tag, applies release notes, runs npm's web login for the owner's upkeep, and deploys to Cloudflare only under the exceptions of runbook section 9 (the owner's decisions of 2026-11-30); it never approves a GitHub environment deployment, and never merges anything that publishes or deploys.
 Release freeze: while a release's owner step (A3.2, A4.3, A5.4, B8, C9) is in state `owner`, the manager merges nothing into `main`, so the tagged commit is the one the release cut was checked on.
 Nothing from Epic B or Epic C reaches `main` before the `v1.0.0` tag: B6 depends on A5.4.
 A merge the host refuses goes to the owner as a question; it is never retried or routed around.
@@ -105,7 +105,7 @@ Frontier triggers (the advisor role only, one read-only consult each, spent from
 
 With none of these, the lead tier is the advisor, and a question the lead tier cannot settle goes to the owner.
 
-Budgets, approved by the owner with this plan on 2026-11-28 (question Q0; the board's Budget table holds them; `spend` refuses to pass them):
+Budgets, approved by the owner with this plan on 2026-11-28 (question Q0; the board's Budget table holds them; `spend` refuses to pass them); the owner has since raised Agents today, to 60 on 2026-11-30 (board log, Decisions), and the board holds the current limit:
 
 | Item | Limit | Basis |
 |---|---|---|
@@ -290,6 +290,12 @@ D17's objection to unscoped names is answered only in part, and ADR 0018 says so
 On 2026-11-30 the owner also decided that the manager may type A3.2's web route (`npm login --auth-type=web`, the two publishes, `npm logout`) while the owner signs in and approves 2FA in the owner's own browser, which runbook section 9 records as a narrow exception; this explicit instruction in the session overrides, for that step only, the manager-loop skill's default of handing every publish to the owner as exact commands (section 0.3, item 1).
 Rejected: keeping `@nemar-org` (the owner's choice), and an npm organization `nemarorg` (rejected in D17).
 The lead added this decision on 2026-11-30; it adds one step before rc.1's tag and moves no target date (risk R10).
+
+**D19. A release publishes when its tag is pushed, with no environment approval (proposal P-auto, accepted by the owner on 2026-11-30).**
+The owner told the manager "we need to make it automatic", and the manager removed the `release` environment's required reviewer that evening; the environment keeps its deployment policy (tags `v*.*.*` only) and holds no secret, and the `pypi` environment had no reviewer.
+So the tag is the release's only gate: the tag ruleset on `v*`, and runbook section 9's tag exception, which needs the owner's ask in the session.
+ADR 0005 records the reviewer and ADR 0010 counts on it, so step A5.6 writes ADR 0022, which amends both, and corrects `RELEASING.md`; cards B8 and later no longer have an approval step.
+The same day the owner also let the manager apply release notes and type npm's web login, `npm deprecate`, and `npm logout` for release cards (runbook section 9), and raised Agents today to 60 (section 0.6).
 
 ## 4. Steps
 
