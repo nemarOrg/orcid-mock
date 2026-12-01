@@ -332,3 +332,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-01T07:39-08:00 | C2 dispatched; patch note for C4: whether a per-Worker Editor token can bind another Worker's Durable Object class (script_name) and reach nemar-api's objects is unverified (C1 worker and advisor) |
 | 2026-12-01T08:26-08:00 | C2 r1 panel: security none critical/important (test-only guard suggestion touches authorization, not High, so no advisor); errors 2 important; code none important; combined with lead-c2-1 into one fix list |
 | 2026-12-01T08:38-08:00 | C2 fix round; A6 with owner |
+| 2026-12-01T09:07-08:00 | C2 merged into the Epic C branch 0c7dc5a (#151) after r2 (merge) and the manager's check of the last four low fixes at 738d205 (CI green, CLEAN) |
