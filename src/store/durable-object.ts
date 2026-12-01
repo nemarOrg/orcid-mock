@@ -764,7 +764,8 @@ export class DurableObjectStore implements Store {
    * token, until the client keeps MAX_TOKENS_PER_CLIENT, `written` among them, as MemoryStore does;
    * a deleted row takes its refresh-token index entry with it. The client and the time are read
    * inside the stored JSON, so the bound needs no column or index (ADR 0012), and the scan runs
-   * only once the table holds more tokens than one client may keep.
+   * only once the table holds more tokens than one client may keep. A row that is not JSON is
+   * passed over, so it cannot make every later token write fail; a read of it still reports it.
    * Runs inside the caller's transaction.
    */
   #capTokens(written: TokenRecord): void {
@@ -772,7 +773,8 @@ export class DurableObjectStore implements Store {
     if ((total?.count ?? 0) <= MAX_TOKENS_PER_CLIENT) return;
     this.#all(
       "DELETE FROM tokens WHERE access_token IN (SELECT access_token FROM tokens " +
-        "WHERE json_extract(record, '$.client_id') = ? AND access_token <> ? " +
+        "WHERE json_valid(record) AND json_extract(record, '$.client_id') = ? " +
+        "AND access_token <> ? " +
         "ORDER BY json_extract(record, '$.issued_at_ms') DESC, access_token DESC " +
         "LIMIT -1 OFFSET ?)",
       written.client_id,
@@ -784,14 +786,15 @@ export class DurableObjectStore implements Store {
   /**
    * Deletes up to SWEEP_LIMIT rows whose record expired before server time, the time every expiry
    * check uses; the caller still checks the expiry of what it reads. The expiry is read inside the
-   * stored JSON, so the bound needs no column or index (ADR 0012).
+   * stored JSON, so the bound needs no column or index (ADR 0012); a row that is not JSON is passed
+   * over, so it cannot make every later write fail, and a read of it still reports it.
    * Runs inside the caller's transaction.
    */
   #sweepExpired(table: keyof typeof SWEPT): void {
     const key = SWEPT[table];
     this.#all(
       `DELETE FROM ${table} WHERE ${key} IN (SELECT ${key} FROM ${table} ` +
-        "WHERE json_extract(record, '$.expires_at_ms') < ? LIMIT ?)",
+        "WHERE json_valid(record) AND json_extract(record, '$.expires_at_ms') < ? LIMIT ?)",
       Date.now() + this.#clockOffset(),
       SWEEP_LIMIT,
     );

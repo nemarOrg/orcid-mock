@@ -484,6 +484,51 @@ describe("DurableObjectStore storage in workerd", () => {
     expect(await store.getUser(huge.orcid)).toBeNull();
   });
 
+  test("a row that is not JSON blocks no later write: the sweeps and the token bound pass over it", async () => {
+    const object = new StoreObject(shared);
+    const store = object.store();
+    await store.listUsers();
+    const orcid = "0000-0002-1825-0097";
+    await object.sql(
+      "INSERT INTO codes (code, orcid, record) VALUES ('bad', ?, 'not json')",
+      orcid,
+    );
+    await object.sql(
+      "INSERT INTO sessions (id, orcid, record) VALUES ('bad', ?, 'not json')",
+      orcid,
+    );
+    // More tokens than a client may keep, so the next token write scans them all.
+    await object.sql(
+      "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 10000) " +
+        "INSERT INTO tokens (access_token, refresh_token, orcid, record) " +
+        "SELECT 'bad-' || i, NULL, NULL, 'not json' FROM n",
+    );
+
+    const code = {
+      code: "good00",
+      client_id: "APP-ORCIDMOCK000001",
+      orcid,
+      scopes: ["/authenticate" as const],
+      redirect_uri: "http://localhost:3000/callback",
+      nonce: null,
+      auth_time_ms: 1_000,
+      amr: null,
+      expires_at_ms: Date.now() + 600_000,
+    };
+    await store.putCode(code);
+    const session = { id: "good", orcid, auth_time_ms: 1_000, expires_at_ms: Date.now() + 600_000 };
+    await store.putSession(session);
+    await store.putTokens(token("a1", "r1"));
+
+    expect(await store.consumeCode("good00")).toEqual(code);
+    expect(await store.getSession("good")).toEqual(session);
+    expect(await store.getRefreshToken("r1")).toEqual(token("a1", "r1"));
+    // The rows that are not JSON stay, for a reset to clear.
+    expect(await object.sql("SELECT code FROM codes WHERE record = 'not json'")).toHaveLength(1);
+    expect(await object.sql("SELECT id FROM sessions WHERE record = 'not json'")).toHaveLength(1);
+    expect(await object.sql("SELECT 1 FROM tokens WHERE record = 'not json'")).toHaveLength(10_000);
+  });
+
   test("rotateRefresh rolls back the revocation when the new token cannot be stored", async () => {
     const object = new StoreObject(shared);
     const store = object.store();
