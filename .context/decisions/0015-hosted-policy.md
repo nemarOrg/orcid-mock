@@ -80,7 +80,11 @@ The hosted Worker's own `ADMIN_TOKEN` is the operator token, which opens no tena
 `GET /tenants/metrics` counts live tenants, today's creations, and refusals by reason.
 Two Worker variables are the kill switches, `true` when unset: with `CREATION_ENABLED=false` every creation answers `503`, and with `SERVING_ENABLED=false` every tenant request does.
 C5's deploy workflow changes either with `--durable-objects-code-update-mode immediate`, so it takes effect at once (the lead's ruling lead-b4-3).
-Rotating `TENANT_ID_KEY` ends every live tenant at once (ADR 0013), so it is the last resort, for a key that may have leaked.
+
+**The tenant id key**, whose keeping and rotation ADR 0013 left to this ADR.
+`TENANT_ID_KEY` is 32 random bytes written as 64 hexadecimal characters, a Worker secret of each hosted Worker, never in the repository.
+Rotating it makes every tenant id fail verification at once (ADR 0013), which is also the way to cut off every tenant; the owner rotates it with C6's secret step.
+Until both `TENANT_ID_KEY` and the operator `ADMIN_TOKEN` are set and valid, the hosted Worker answers every request `500 {"error":"misconfigured"}`, naming the missing secret, and addresses no object, as ADR 0014 requires of every Worker entry.
 
 **Logging.**
 One structured line per creation, renewal, deletion, expiry, and refusal, with the event, the tenant id's digest, the creator's digest, and the reason; never a request body, a token, fixture data, or an address, network or email.
