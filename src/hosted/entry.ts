@@ -18,6 +18,17 @@ export function directoryOf(env: HostedEnv): DirectoryStub {
   return namespace.get(namespace.idFromName(DIRECTORY_NAME));
 }
 
+/** Deletes a tenant object's storage by its object id, for the directory's sweep. */
+export function tenantDestroyerOf(env: HostedEnv): (objectId: string) => Promise<boolean> {
+  return (objectId) => {
+    const namespace = env.HOSTED_TENANT;
+    if (namespace === undefined) {
+      return Promise.reject(new Error("The HOSTED_TENANT Durable Object binding is not set."));
+    }
+    return namespace.get(namespace.idFromString(objectId)).destroy();
+  };
+}
+
 /** The isolate's state and the router's dependencies. */
 export interface Isolate {
   log: Logger;

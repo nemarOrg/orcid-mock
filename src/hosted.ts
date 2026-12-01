@@ -18,7 +18,7 @@
 // evaluated, so nothing random or asynchronous runs at module scope.
 import { DurableObject } from "cloudflare:workers";
 import { Directory } from "./hosted/directory";
-import { createIsolate, directoryOf } from "./hosted/entry";
+import { createIsolate, directoryOf, tenantDestroyerOf } from "./hosted/entry";
 import { type ExecutionContextLike, handleHostedRequest } from "./hosted/router";
 import type { HostedEnv } from "./hosted/settings";
 import { HostedTenant } from "./hosted/tenant";
@@ -79,7 +79,7 @@ export class OrcidMockDirectory extends DurableObject<HostedEnv> {
 
   constructor(ctx: HostedState, env: HostedEnv) {
     super(ctx, env);
-    this.#directory = new Directory(ctx.storage, { log });
+    this.#directory = new Directory(ctx.storage, { log, destroyTenant: tenantDestroyerOf(env) });
   }
 
   /** The directory takes no request; only its methods are called. */
@@ -123,7 +123,7 @@ export class OrcidMockDirectory extends DurableObject<HostedEnv> {
     return this.#directory.metrics();
   }
 
-  sweep(): number {
+  sweep(): Promise<number> {
     return this.#directory.sweep();
   }
 

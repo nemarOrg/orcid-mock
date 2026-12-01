@@ -4,8 +4,9 @@
 // pseudonym, and the creation and expiry times, never the tenant id itself (the lead's ruling
 // lead-c1-1). A row is registered before its tenant is provisioned and confirmed after, and only a
 // confirmed row counts as a creation or a live tenant. An hourly alarm sweeps rows that are long
-// past their expiry, whose tenant's own alarm could not remove them. Step C3 adds the creation caps
-// here.
+// past their expiry, whose tenant's own alarm could not remove them: it deletes the tenant's
+// storage first and the row only after, so no storage is left that nothing can reach. Step C3 adds
+// the creation caps here.
 //
 // Its storage outlives deploys, so, like the store of ADR 0012, it carries a schema version and
 // migrations that only move forward, applied in one `transactionSync` when the object starts.
@@ -47,7 +48,8 @@ export const DIRECTORY_NAME = "directory";
 
 /**
  * How long a row may outlive its expiry before the sweep removes it: a tenant's own alarm removes
- * its row at expiry and is retried on failure, so a row still there an hour later is stale.
+ * its row at expiry, retrying that only as far as it can, so a row still there an hour later is
+ * stale.
  */
 export const SWEEP_GRACE_MS = 60 * 60 * 1000;
 /** How often the directory's alarm sweeps, while it holds any row. */
@@ -80,8 +82,20 @@ export class Directory {
   readonly #sql: Sql;
   readonly #log: Logger;
   readonly #now: () => number;
+  readonly #destroyTenant: (objectId: string) => Promise<boolean>;
 
-  constructor(storage: HostedStorage, opts: { log?: Logger; now?: () => number } = {}) {
+  constructor(
+    storage: HostedStorage,
+    opts: {
+      log?: Logger;
+      now?: () => number;
+      /** Deletes the storage of the tenant object with this id, for the sweep. */
+      destroyTenant?: (objectId: string) => Promise<boolean>;
+    } = {},
+  ) {
+    this.#destroyTenant =
+      opts.destroyTenant ??
+      (() => Promise.reject(new Error("The directory has no tenant namespace to sweep.")));
     this.#storage = storage;
     this.#sql = storage.sql;
     this.#log = opts.log ?? createLogger("info");
@@ -161,22 +175,38 @@ export class Directory {
 
   /**
    * Removes the rows that passed their expiry more than an hour ago, each with one log line; how
-   * many it removed.
+   * many it removed. Each row's tenant storage is deleted first, because a tenant whose own alarm
+   * stopped retrying may still hold it, and only the row lets the operator or this sweep reach it;
+   * a row whose storage cannot be deleted stays, logged, for the next sweep.
    */
-  sweep(): number {
-    const removed = this.#all<TenantRow>(
-      "DELETE FROM tenants WHERE expires_ms < ? RETURNING digest, creator",
+  async sweep(): Promise<number> {
+    const stale = this.#all<TenantRow>(
+      "SELECT digest, object_id, creator FROM tenants WHERE expires_ms < ?",
       this.#now() - SWEEP_GRACE_MS,
     );
-    for (const row of removed) {
+    let removed = 0;
+    for (const row of stale) {
+      try {
+        await this.#destroyTenant(row.object_id);
+      } catch (error) {
+        this.#log.error("registry_sweep_failed", {
+          tenant: row.digest,
+          creator: row.creator,
+          error_class: error instanceof Error ? error.name : typeof error,
+          message: error instanceof Error ? error.message : String(error),
+        });
+        continue;
+      }
+      this.#all("DELETE FROM tenants WHERE digest = ?", row.digest);
       this.#log.warn("registry_swept", { tenant: row.digest, creator: row.creator });
+      removed++;
     }
-    return removed.length;
+    return removed;
   }
 
   /** The directory's alarm: a sweep, and another in an hour while any row is left. */
   async alarm(): Promise<void> {
-    this.sweep();
+    await this.sweep();
     const [left] = this.#all<{ count: number }>("SELECT COUNT(*) AS count FROM tenants");
     if ((left?.count ?? 0) > 0) await this.#storage.setAlarm(this.#now() + SWEEP_INTERVAL_MS);
   }

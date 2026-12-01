@@ -74,7 +74,10 @@ afterAll(async () => {
   try {
     // The logs never hold a secret: no tenant id, no tenant's admin token, and neither of the
     // Worker's own secrets (ADR 0015), whatever the tests above made the Worker do.
-    expect(issued.length).toBeGreaterThan(20);
+    // Every creation the Worker logged handed this file one id and one token, so the scan below
+    // covers each of them, in a full run or a filtered one.
+    const created = worker.logs.filter((line) => line.includes('"event":"tenant_created"'));
+    expect(issued).toHaveLength(2 * created.length);
     const logs = worker.logs.join("\n");
     for (const secret of [...issued, OPERATOR_TOKEN, TENANT_ID_KEY]) {
       expect(logs.includes(secret)).toBe(false);
@@ -145,6 +148,7 @@ interface Directory {
     expiresMs: number;
   }): Promise<void>;
   confirmed(digest: string): Promise<boolean>;
+  renewed(digest: string, expiresMs: number): Promise<boolean>;
   remove(digest: string): Promise<unknown>;
   sweep(): Promise<number>;
 }
@@ -794,25 +798,42 @@ describe("operations", () => {
   test("rows past their expiry are marked, and the sweep removes them after an hour", async () => {
     const hour = 60 * 60 * 1000;
     const now = Date.now();
+    // A real tenant whose row says it expired over an hour ago, as when its own alarm stopped
+    // retrying: the sweep deletes its storage, then its row.
+    const orphan = await createTenant();
+    const orphanDigest = await tenantDigest(orphan.id);
+    expect(await (await directory()).renewed(orphanDigest, now - hour - 60_000)).toBe(true);
+    // A row whose tenant cannot be reached (its object id is no id at all): the sweep keeps it.
+    const unreachable = fakeRow("c", now - DAY_MS - hour, now - hour - 60_000);
+    // A row that expired a minute ago: too recent to sweep.
     const recent = fakeRow("b", now - DAY_MS, now - 60_000);
-    const stale = fakeRow("c", now - DAY_MS - hour, now - hour - 60_000);
-    for (const row of [recent, stale]) {
+    for (const row of [recent, unreachable]) {
       await (await directory()).register(row);
       expect(await (await directory()).confirmed(row.digest)).toBe(true);
     }
     const states = new Map((await listTenants()).map((row) => [row.digest, row.state]));
-    expect(states.get(recent.digest)).toBe("expired");
-    expect(states.get(stale.digest)).toBe("expired");
+    for (const digest of [orphanDigest, unreachable.digest, recent.digest]) {
+      expect(states.get(digest)).toBe("expired");
+    }
+
     expect(await (await directory()).sweep()).toBe(1);
     const left = (await listTenants()).map((row) => row.digest);
+    expect(left).not.toContain(orphanDigest);
+    expect(left).toContain(unreachable.digest);
     expect(left).toContain(recent.digest);
-    expect(left).not.toContain(stale.digest);
+    expect(tablesOf(await tenantFile(orphan.id))).toEqual([]);
     expect(
       worker.logs.some(
-        (line) => line.includes('"event":"registry_swept"') && line.includes(stale.digest),
+        (line) => line.includes('"event":"registry_swept"') && line.includes(orphanDigest),
       ),
     ).toBe(true);
-    await (await directory()).remove(recent.digest);
+    expect(
+      worker.logs.some(
+        (line) =>
+          line.includes('"event":"registry_sweep_failed"') && line.includes(unreachable.digest),
+      ),
+    ).toBe(true);
+    for (const row of [recent, unreachable]) await (await directory()).remove(row.digest);
   });
 
   test("GET /tenants/metrics counts live tenants, creations today, and refusals", async () => {
