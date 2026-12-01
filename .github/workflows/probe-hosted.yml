@@ -86,9 +86,9 @@ jobs:
           [ "${status}" = 201 ] || { shown; fail "POST /tenants answered ${status}, not 201."; }
           # The admin token is returned once and opens the tenant's admin API, and the tenant id is a
           # bearer secret (ADR 0015): both are masked before any step can print them.
-          token="$(jq -er .admin_token "${reply}")"
+          token="$(jq -er .admin_token "${reply}")" || fail "The 201 reply has no admin_token."
           echo "::add-mask::${token}"
-          base_url="$(jq -er .base_url "${reply}")"
+          base_url="$(jq -er .base_url "${reply}")" || fail "The 201 reply has no base_url."
           tenant_id="${base_url#"https://${HOSTED_HOSTNAME}/t/"}"
           [[ "${tenant_id}" =~ ^[0-9a-f]{64}$ ]] ||
             fail "The new tenant's base_url is not a tenant of https://${HOSTED_HOSTNAME}."
@@ -188,9 +188,9 @@ jobs:
           [ "${status}" = 201 ] || { shown; fail "POST /tenants answered ${status}, not 201."; }
           # The admin token is returned once and opens the tenant's admin API, and the tenant id is a
           # bearer secret (ADR 0015): both are masked before any step can print them.
-          token="$(jq -er .admin_token "${reply}")"
+          token="$(jq -er .admin_token "${reply}")" || fail "The 201 reply has no admin_token."
           echo "::add-mask::${token}"
-          base_url="$(jq -er .base_url "${reply}")"
+          base_url="$(jq -er .base_url "${reply}")" || fail "The 201 reply has no base_url."
           tenant_id="${base_url#"https://${HOSTED_HOSTNAME}/t/"}"
           [[ "${tenant_id}" =~ ^[0-9a-f]{64}$ ]] ||
             fail "The new tenant's base_url is not a tenant of https://${HOSTED_HOSTNAME}."
