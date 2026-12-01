@@ -33,7 +33,7 @@ Add new entries here as you create ADRs:
 - [ADR 0001](0001-build-in-bun-on-a-portable-fetch-layer.md): build the mock in Bun on a portable fetch layer, in memory
 - [ADR 0002](0002-portable-layer.md): the portable layer's Web-APIs-only rule, its enforcement gates, and all state in the Store (amended by ADR 0023)
 - [ADR 0003](0003-fixture-schema-and-id-minting.md): Zod as the fixture schema source, the generated JSON Schema, and the `0009-9` mint block (amended by ADR 0016)
-- [ADR 0004](0004-oauth-surface-and-orcid-mock-choices.md): the OAuth surface, fragment error redirects, passwordless sign-in, redirect matching, lifetimes, and revoke edge cases (amended by ADR 0012)
+- [ADR 0004](0004-oauth-surface-and-orcid-mock-choices.md): the OAuth surface, fragment error redirects, passwordless sign-in, redirect matching, lifetimes, and revoke edge cases (amended by ADR 0012 and ADR 0025)
 - [ADR 0005](0005-distribution-and-release.md): four channels at one version, distroless image, cross-compiled binaries, release order, forward-only floating tags, and `bun publish` without provenance (amended by ADR 0008, ADR 0010, ADR 0011, ADR 0017, ADR 0018, and ADR 0022)
 - [ADR 0006](0006-openid-connect-choices.md): the OpenID Connect choices: the 24-hour ID token, ORCID's cross-domain filter, the userinfo scope and token sources, the advertised implicit flow, and the signing key
 - [ADR 0007](0007-record-api-fidelity-and-deviations.md): the record API's JSON-only 406 for Extensible Markup Language (XML), URIs from `PUBLIC_BASE_URL`, the limited view, ordering from source, and minimal normalization (amended by ADR 0009)
@@ -53,5 +53,6 @@ Add new entries here as you create ADRs:
 - [ADR 0021](0021-npm-hand-publish.md): the owner's npm commands through the web login, with no token: a new package's first publish (in place of `bun publish`), a deprecation such as `0.0.0-stage`, and a dist-tag move the `npm` job prints (amends ADR 0010)
 - [ADR 0022](0022-release-without-approval.md): a pushed `v*.*.*` tag publishes a release with no approval, gated by the tag ruleset and the `release` environment's tag-only policy (amends ADR 0005 and ADR 0010)
 - [ADR 0023](0023-hosted-entry-runtime-import.md): `src/hosted.ts` alone imports `cloudflare:workers`, so its two Durable Object classes can take remote procedure calls; it only delegates, and everything under `src/hosted/` stays Web APIs only and under the tripwire (amends ADR 0002)
+- [ADR 0025](0025-hosted-redirect-interstitial.md): in the hosted mode alone, behind `createMockApp`'s `redirectInterstitial`, a page with no script and one link in place of any redirect of `/oauth/authorize` to a host that is not loopback, `.localhost`, or `.test`, where ORCID redirects at once (amends ADR 0004)
 
 - ADR 0000 - template (do not edit)
