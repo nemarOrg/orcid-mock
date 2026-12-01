@@ -499,7 +499,8 @@ jobs:
           subject-name: ${{ env.IMAGE }}
           subject-digest: ${{ steps.digest.outputs.digest }}
           push-to-registry: true
-          # No artifact-metadata storage record: it needs artifact-metadata: write, and nothing here uses it.
+          # create-storage-record: false, because the record needs artifact-metadata: write
+          # and nothing here uses the linked-artifacts page; the attestation does not need it.
           create-storage-record: false
 
   # npm, through trusted publishing (ADR 0010): no stored token, the job's OpenID Connect (OIDC)

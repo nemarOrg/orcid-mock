@@ -173,7 +173,7 @@ Do them in this order.
    A new trusted publisher expires unless its first publish succeeds within two days, so add both on the day of the tag that should use them, not before.
    npm does not check a configuration when it is saved, so a typo surfaces only when the `npm` job runs, after the image is public.
    npm cannot change a saved configuration's required fields ([npm's documentation](https://docs.npmjs.com/trusted-publishers)), so delete the wrong trusted publisher and add it again with the values corrected, which starts a new two-day window, then re-run the failed jobs.
-   On rc.2's day, attempt 1 of that run failed in the `npm` job with `ENEEDAUTH` at the first publish because one entry was wrong; after the correction, attempt 2 published both packages.
+   On rc.2's day, attempt 1 of Release run 46478885054 failed in the `npm` job with `ENEEDAUTH` at the first publish because one entry was wrong; after the correction, attempt 2 published both packages.
    When a Release run has published both packages through their trusted publishers, set each package's Settings, "Publishing access", to "Require two-factor authentication and disallow tokens", and delete any npm token left from a hand publish.
 5. **GitHub environment `release`** (Settings, Environments, New environment), created before any run.
    Under "Deployment branches and tags", choose "Selected branches and tags" and add a tag rule `v*.*.*`.
