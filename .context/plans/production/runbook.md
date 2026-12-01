@@ -305,6 +305,7 @@ The skill's "Never" list, and for this project:
 - Dispatch the frontier tier except on a trigger in plan section 0.6.
 - Stop a server by name or pattern (`pkill -f`, `killall`): parallel worktrees run their own servers (`.memory/pkill-by-pattern-kills-other-worktrees.md`); stop only a process id you started.
 - Read, print, or paste a secret, token, or `.env` value.
+- Write an email address, an account id, or any other personal detail into the pack, the board, or the board log: `docs/production-plan` and `production-board` are public branches (the lead's ruling lead-b6-1, after an account email reached the board log on 2026-11-30); write "the account the owner chose (board log)" or a role instead.
 - Edit the plan, a card, a gate, Parity, Slots, or a Budget limit; the lead edits pack files in its own worktree, the owner edits Parity, Slots, and limits.
 
 ## 10. Stop and hand off
