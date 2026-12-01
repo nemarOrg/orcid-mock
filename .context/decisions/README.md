@@ -45,6 +45,6 @@ Add new entries here as you create ADRs:
 - [ADR 0018](0018-unscoped-npm-names.md): the unscoped npm names `orcid-mock` and `orcid-mock-testing`, as nemar-cli is published, in place of the scope of ADR 0017, with the GitHub organization, the image, the Action, and the Python package unchanged (supersedes ADR 0017) (amends ADR 0005, ADR 0008, and ADR 0010)
 - [ADR 0019](0019-token-reply-key-order.md): token replies in the key order of ORCID's authorization server, observed since April 2026, with no `refresh_token` for client credentials and the unobserved places inferred from the same order (amended by ADR 0020)
 - [ADR 0020](0020-client-credentials-orcid.md): the client-credentials reply's `orcid` is the empty string, as ORCID's sandbox answered on 2026-11-30, while the token record's stays null (amends ADR 0019)
-- [ADR 0021](0021-npm-hand-publish.md): the one-time hand publish of a package's first version through the npm command line, by the owner, with npm's web login and no token, in place of `bun publish` (amends ADR 0010)
+- [ADR 0021](0021-npm-hand-publish.md): the owner's npm commands through the web login, with no token: a new package's first publish (in place of `bun publish`), a deprecation such as `0.0.0-stage`, and a dist-tag move the `npm` job prints (amends ADR 0010)
 
 - ADR 0000 - template (do not edit)
