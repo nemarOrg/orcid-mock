@@ -60,6 +60,7 @@ The hosted service gives each CI job a tenant of its own: a mock with its own us
 - The operator token, the hosted Worker's own `ADMIN_TOKEN`, opens no tenant; it lists the registry (digests, pseudonyms, and times, never a tenant id), deletes a tenant by the digest that the registry and the logs show, and reads the metrics.
   The two kill switches and the deploys go through the repository's deploy workflow, behind a required reviewer on each hosted environment, whose administrators' bypass stays off; the workflow's gate, a job with no environment and no secret, reads both settings before any deploy and refuses one that lacks them.
   Production deploys only the highest stable release tag, `vX.Y.Z` on `main`'s first-parent history and equal to the package version; a rollback is a new patch release.
+  That gate runs inside the workflow it guards, so it is defense in depth: the real barriers are the release-tags ruleset, under which only the repository's admin role can create, update, or delete a `v*.*.*` tag, and each hosted environment's required reviewers.
 - A made-up or altered tenant id answers `404` and reaches no Durable Object; an expired id reaches its own object, which answers `404` and writes nothing ([ADR 0013](.context/decisions/0013-tenancy-and-issuer-urls.md)), and so does a valid id that was never provisioned.
 
 ### The shared Cloudflare account
