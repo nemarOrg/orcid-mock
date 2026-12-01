@@ -8,7 +8,7 @@ import { DIRECTORY_NAME } from "./directory";
 import { deriveTenantKeys, type TenantKeys } from "./ids";
 import { BudgetRefusals } from "./quotas";
 import { RefusalTally } from "./refusals";
-import type { RouterDeps } from "./router";
+import { type RouterDeps, TenantOwners } from "./router";
 import type { HostedEnv } from "./settings";
 import type { DirectoryStub } from "./types";
 
@@ -75,6 +75,7 @@ export function createIsolate(): Isolate {
     log,
     refusals: new RefusalTally(),
     budgetRefusals: new BudgetRefusals(),
+    tenantOwners: new TenantOwners(),
     misconfigured(message) {
       logOnce(`misconfigured:${message}`, () => log.error("misconfigured", { message }));
       return Response.json({ error: "misconfigured", message }, { status: 500 });

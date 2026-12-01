@@ -2,6 +2,7 @@
 // between its Worker and its two Durable Object classes, declared instead of depending on
 // @cloudflare/workers-types, whose globals clash with the portable type check (ADR 0012).
 import type { DurableObjectSqlStorage } from "../store/durable-object";
+import type { CreationCapScope } from "./quotas";
 
 /** A Durable Object id: `toString()` is its 64-hexadecimal form, which `idFromString` reads. */
 export interface DurableObjectIdLike {
@@ -69,16 +70,26 @@ export interface HostedTenantStub {
   budget(): Promise<BudgetUsage | null>;
 }
 
-/** What a creation tells the directory's caps: the caps themselves, so a test may lower them. */
+/**
+ * What a creation tells the directory's caps: the caps themselves, so a test may lower them. Each
+ * counts confirmed creations and pending ones (ADRs 0015 and 0024).
+ */
 export interface CreationCaps {
-  /** Confirmed and pending creations per UTC day: 300 (ADR 0015). */
+  /** Creations outside the probe's pool per UTC day: 292. */
   daily: number;
-  /** Live and pending tenants: 100 (ADR 0015). */
+  /** Live tenants outside the pool: 98. */
   live: number;
+  /** One owner's creations outside the pool per UTC day: 60. */
+  ownerDaily: number;
+  /** One owner's live tenants outside the pool: 20. */
+  ownerLive: number;
+  /** The probe's pool: 8 creations a UTC day, and 2 live tenants. */
+  poolDaily: number;
+  poolLive: number;
 }
 
 /** A registration: taken, or refused by a cap with the time at which a place frees. */
-export type Registration = { ok: true } | { ok: false; scope: "daily" | "live"; retryAtMs: number };
+export type Registration = { ok: true } | { ok: false; scope: CreationCapScope; retryAtMs: number };
 
 /** The RPC surface of `OrcidMockLimiter`, one object per creator pseudonym. */
 export interface LimiterStub {
@@ -94,21 +105,36 @@ export interface LimiterStub {
   release(atMs: number): Promise<void>;
 }
 
-/** One row of the registry: never the tenant id, only its digest (ADR 0015). */
+/** One row of the registry as a creation writes it: never the tenant id, only its digest. */
 export interface RegistryRow {
   digest: string;
   /** `DurableObjectId.toString()` of the tenant's object, for `idFromString` (lead-c1-1). */
   objectId: string;
-  /** The creator pseudonym. */
+  /** The creator pseudonym, of the repository. */
   creator: string;
+  /** The owner pseudonym, of the repository's owner (ADR 0024). */
+  owner: string;
+  /** Whether the creation counts against the probe's reserved pool, not its owner's caps. */
+  pool: boolean;
   createdMs: number;
   expiresMs: number;
 }
 
 /** What `GET /tenants` lists of a row: the object id stays inside. */
-export interface ListedTenant extends Omit<RegistryRow, "objectId"> {
+export interface ListedTenant extends Omit<RegistryRow, "objectId" | "owner"> {
+  /** Null for a row written before directory migration 2, which counts against no owner. */
+  owner: string | null;
   /** `pending` until the tenant is provisioned, `live` until its expiry, `expired` after. */
   state: "pending" | "live" | "expired";
+}
+
+/** What the directory tells the Worker of one row, for a deletion or a renewal. */
+export interface FoundTenant {
+  digest: string;
+  objectId: string;
+  creator: string;
+  /** Null for a row written before directory migration 2. */
+  owner: string | null;
 }
 
 export interface DirectoryMetrics {
@@ -118,6 +144,9 @@ export interface DirectoryMetrics {
   creationsToday: number;
   /** Refusals in the current UTC day, by reason. */
   refusalsToday: Record<string, number>;
+  /** The probe's pool: its confirmed live tenants, and its confirmed creations today. */
+  poolLiveTenants: number;
+  poolCreationsToday: number;
 }
 
 /** The RPC surface of `OrcidMockDirectory`. */
@@ -133,9 +162,11 @@ export interface DirectoryStub {
    */
   confirmed(digest: string, refusals?: Record<string, number>): Promise<boolean>;
   list(): Promise<ListedTenant[]>;
-  lookup(digest: string): Promise<{ objectId: string; creator: string } | null>;
-  /** Removes a row; the creator it held, or null when there was none. */
-  remove(digest: string): Promise<{ creator: string } | null>;
+  lookup(digest: string): Promise<FoundTenant | null>;
+  /** Every row of one owner or one creator, by pseudonym, for the operator's bulk deletion. */
+  matching(by: "owner" | "creator", pseudonym: string): Promise<FoundTenant[]>;
+  /** Removes a row; the pseudonyms it held, or null when there was none. */
+  remove(digest: string): Promise<{ creator: string; owner: string | null } | null>;
   /** A tenant's renewal; false when the registry has no such tenant. */
   renewed(digest: string, expiresMs: number): Promise<boolean>;
   /** A tenant's expiry, from its alarm: the row goes. */

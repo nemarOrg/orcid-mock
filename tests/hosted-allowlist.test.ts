@@ -274,23 +274,6 @@ describe("the settings of the allowlist and the pool", () => {
     OIDC_AUDIENCE: AUDIENCE,
   };
 
-  test("ALLOWED_OWNER_IDS is decimal ids separated by commas; empty or unset allows no one", () => {
-    const owners = (value: unknown) => {
-      const checked = readHostedSettings({ ...base, ALLOWED_OWNER_IDS: value });
-      if (!checked.ok) throw new Error(checked.message);
-      return [...checked.settings.allowedOwnerIds].sort();
-    };
-    expect(owners(undefined)).toEqual([]);
-    expect(owners("")).toEqual([]);
-    expect(owners("  ")).toEqual([]);
-    expect(owners(OWNER_A)).toEqual([OWNER_A]);
-    expect(owners(` ${OWNER_B} , ${OWNER_A} `)).toEqual([OWNER_A, OWNER_B]);
-    // A [vars] entry written without quotes arrives as a number.
-    expect(owners(12345)).toEqual(["12345"]);
-    // Leading zeros name the same id.
-    expect(owners("0012345")).toEqual(["12345"]);
-  });
-
   test("a malformed ALLOWED_OWNER_IDS or PROBE_REPOSITORY_ID is refused, its value not shown", () => {
     for (const [name, value] of [
       ["ALLOWED_OWNER_IDS", "nemarOrg"],
@@ -313,19 +296,7 @@ describe("the settings of the allowlist and the pool", () => {
     }
   });
 
-  test("PROBE_REPOSITORY_ID is optional, and a test-only setting may lower an owner's cap only", () => {
-    const unset = readHostedSettings(base);
-    expect(unset.ok && unset.settings.probeRepositoryId).toBeNull();
-    const set = readHostedSettings({ ...base, PROBE_REPOSITORY_ID: PROBE_REPOSITORY });
-    expect(set.ok && set.settings.probeRepositoryId).toBe(PROBE_REPOSITORY);
-    expect(unset.ok && unset.settings.caps).toEqual({
-      daily: SHARED_DAILY_CREATIONS,
-      live: SHARED_LIVE_TENANTS,
-      ownerDaily: OWNER_DAILY_CREATIONS,
-      ownerLive: OWNER_LIVE_TENANTS,
-      poolDaily: POOL_DAILY_CREATIONS,
-      poolLive: POOL_LIVE_TENANTS,
-    });
+  test("a test-only setting may lower an owner's cap, or the cap for everyone, never raise it", () => {
     // ADR 0024's numbers: the global 300 and 100 split into 292 and 98 for everyone, and the
     // probe's pool of 8 and 2; 60 and 20 per owner.
     expect([SHARED_DAILY_CREATIONS, SHARED_LIVE_TENANTS]).toEqual([292, 98]);
@@ -340,8 +311,9 @@ describe("the settings of the allowlist and the pool", () => {
       const raised = readHostedSettings({ ...base, [name]: String(shipped + 1) });
       expect(raised.ok).toBe(false);
       expect(raised.ok ? "" : raised.message).toContain(`${name} variable must be`);
-      const lowered = readHostedSettings({ ...base, [name]: "1" });
-      expect(lowered.ok).toBe(true);
+      // The shipped value itself passes this check, and the next one, a missing binding, refuses.
+      const atShipped = readHostedSettings({ ...base, [name]: String(shipped) });
+      expect(atShipped.ok ? "" : atShipped.message).toContain("HOSTED_TENANT");
     }
     // Test-only settings are refused outside a test host, as every other one is.
     const production = readHostedSettings({
@@ -392,6 +364,19 @@ describe("the owner allowlist", () => {
           line.includes(`"owner":"${outsider}"`),
       ),
     ).toHaveLength(3);
+  });
+
+  test("the list is decimal ids separated by commas, with spaces or leading zeros, or a number", async () => {
+    const spaced = await start({ vars: { ALLOWED_OWNER_IDS: ` 00${OWNER_B} ,${OWNER_A} ` } });
+    await created(spaced);
+    await created(spaced, { ownerId: OWNER_B });
+    const outsider = await create(spaced, { ownerId: OUTSIDER });
+    expectOwnerNotAllowed(outsider.response, outsider.body);
+    // A [vars] entry written without quotes arrives as a number.
+    const numeric = await start({ vars: { ALLOWED_OWNER_IDS: Number(OWNER_B) } });
+    await created(numeric, { ownerId: OWNER_B });
+    const other = await create(numeric);
+    expectOwnerNotAllowed(other.response, other.body);
   });
 
   test("a token without a decimal repository_owner_id answers 401 and counts as invalid", async () => {

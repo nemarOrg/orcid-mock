@@ -9,6 +9,7 @@ import { mkdtemp, readdir, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Json } from "miniflare";
+import { DIRECTORY_SCHEMA_VERSION } from "../src/hosted/directory";
 import { tenantDigest } from "../src/hosted/ids";
 import { startTestIssuer, TEST_OWNER_ID, type TestIssuer } from "./helpers/oidc-issuer";
 import {
@@ -429,7 +430,7 @@ describe("the tenant and the registry disagreeing", () => {
 
     editDatabase(
       files.directory,
-      "UPDATE directory_meta SET value = '1' WHERE key = 'schema_version'",
+      `UPDATE directory_meta SET value = '${DIRECTORY_SCHEMA_VERSION}' WHERE key = 'schema_version'`,
     );
     const third = await start(persistDir, lifetime);
     try {
