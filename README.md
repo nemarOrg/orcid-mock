@@ -894,7 +894,7 @@ The second minimum viable product (MVP2) is planned to add member-API writes for
 ## Versioning
 
 orcid-mock follows semantic versioning from `1.0.0`.
-`1.0.0` freezes this public surface, and `1.1.0` adds its last item:
+`1.0.0` froze this public surface, and `1.1.0` added its last item:
 
 - the command-line commands, flags, and environment variables ([Run it from a checkout](#run-it-from-a-checkout));
 - the admin API ([The admin API](#the-admin-api));
@@ -913,8 +913,8 @@ Anything that breaks the named surface is a major version.
 ### Upgrading to 1.1.0
 
 1.1.0 adds the self-hosted Worker (path 3) and an optional admin token; paths 1 and 2 behave as before unless you set the token, with two exceptions, both below:
-the 2,000-character cap on `nonce` and `redirect_uri`, which is a fidelity correction ([Versioning](#versioning)); and
-the bounds on stored codes, sessions, and tokens, which are orcid-mock choices.
+the 2,000-character cap on `nonce` and `redirect_uri`, which is a fidelity correction ([Versioning](#versioning));
+and the bounds on stored codes, sessions, and tokens, which are orcid-mock choices.
 
 - The admin token is optional for local and CI use: without `ADMIN_TOKEN` or `--admin-token-file`, the admin API needs none, as in 1.0.0.
   The Worker requires it.
