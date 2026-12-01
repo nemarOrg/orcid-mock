@@ -1,0 +1,85 @@
+# orcid-mock's hosted service (path 4, from 1.2.0): many tenants on one deployment, each in its own
+# SQLite-backed Durable Object, created by continuous integration (CI) jobs with a GitHub Actions
+# OpenID Connect (OIDC) token (README, "Hosted service"; Architecture Decision Records (ADRs) 0013
+# to 0015). This file is for the project's own two Workers; to run your own orcid-mock on
+# Cloudflare, use wrangler.toml (path 3).
+#
+#   orcid-mock-hosted           production (the top level)
+#   orcid-mock-hosted-staging   staging (`--env staging`)
+#
+# Each Worker needs, before it serves anything:
+#   TENANT_ID_KEY     32 random bytes as 64 hexadecimal characters, a secret
+#   ADMIN_TOKEN       the operator token, at least 32 visible American Standard Code for
+#                     Information Interchange (ASCII) characters, a secret
+#   PUBLIC_BASE_URL   the https Uniform Resource Locator (URL) of its hostname, a variable that the
+#                     deploy passes (`--var PUBLIC_BASE_URL:https://...`); no hostname is written
+#                     here, and no route: the deploy workflow passes both (step C5)
+# Until both secrets are set and valid, every request answers 500 and names each missing or
+# refused secret, never its value.
+# CREATION_ENABLED and SERVING_ENABLED are kill switches, true when unset. The TEST_ONLY_ settings
+# of src/hosted/settings.ts are for the tests and are never set here or at deploy.
+#
+#   bun x wrangler deploy --dry-run --config wrangler.hosted.toml --outdir dist/hosted
+#   bun x wrangler deploy --dry-run --config wrangler.hosted.toml --env staging --outdir dist/hosted
+#
+# The repository pins Wrangler 4.116.0, so keep to keys that it accepts (ADR 0011).
+name = "orcid-mock-hosted"
+main = "src/hosted.ts"
+# Must not be later than the date of the workerd that runs it; the same as wrangler.toml's, which
+# is after 2026-02-24, from which `deleteAll` also deletes the alarm (ADR 0013).
+compatibility_date = "2026-07-01"
+# nodejs_compat is off on purpose: the portable layer uses Web APIs only (ADR 0002).
+
+# Never on the shared account's workers.dev address; only on the route the deploy passes (ADR 0015).
+workers_dev = false
+
+[vars]
+# The audience a creation token must name, so a token for one environment never creates on another.
+OIDC_AUDIENCE = "orcid-mock-hosted"
+
+# Workers Logs keeps the Worker's own structured lines; an invocation log would record each request's
+# URL, which holds the tenant id and fixture iDs, so those are off (ADR 0015).
+[observability]
+enabled = true
+
+[observability.logs]
+invocation_logs = false
+
+# The bindings and the class names are frozen from 1.2.0 on: storage belongs to the class name, so a
+# rename needs a `renamed_classes` migration (ADR 0012), and a released migration is never edited.
+[[durable_objects.bindings]]
+name = "HOSTED_TENANT"
+class_name = "OrcidMockHostedTenant"
+
+[[durable_objects.bindings]]
+name = "DIRECTORY"
+class_name = "OrcidMockDirectory"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["OrcidMockHostedTenant", "OrcidMockDirectory"]
+
+[env.staging]
+name = "orcid-mock-hosted-staging"
+workers_dev = false
+
+[env.staging.vars]
+OIDC_AUDIENCE = "orcid-mock-hosted-staging"
+
+[env.staging.observability]
+enabled = true
+
+[env.staging.observability.logs]
+invocation_logs = false
+
+[[env.staging.durable_objects.bindings]]
+name = "HOSTED_TENANT"
+class_name = "OrcidMockHostedTenant"
+
+[[env.staging.durable_objects.bindings]]
+name = "DIRECTORY"
+class_name = "OrcidMockDirectory"
+
+[[env.staging.migrations]]
+tag = "v1"
+new_sqlite_classes = ["OrcidMockHostedTenant", "OrcidMockDirectory"]

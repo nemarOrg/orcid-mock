@@ -24,6 +24,24 @@ export interface AppDeps {
 
 export type AppEnv = { Variables: { deps: AppDeps } };
 
+/**
+ * A write that would pass a fixture limit set with `createMockApp`'s `fixtureLimits`, such as the
+ * hosted mode's 200 users and 5 clients (ADR 0015). The admin API answers it
+ * `400 {"error":"limit_exceeded","limit":"users","max":200}`, and nothing is written.
+ * orcid-mock's own rule, not ORCID's.
+ */
+export class FixtureLimitError extends Error {
+  override name = "FixtureLimitError";
+  readonly limit: "users" | "clients";
+  readonly max: number;
+
+  constructor(limit: "users" | "clients", max: number) {
+    super(`This mock keeps at most ${max} ${limit}`);
+    this.limit = limit;
+    this.max = max;
+  }
+}
+
 /** What every entry that serves the app calls, and what each wrapper around it returns. */
 export type FetchHandler = Hono<AppEnv>["fetch"];
 
@@ -69,8 +87,20 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   });
 
   app.onError((err, c) => {
+    // A limit the caller set is a refusal, not a failure; only the admin API writes users and
+    // clients, so only it can meet one.
+    if (err instanceof FixtureLimitError) {
+      deps.log.warn("limit_exceeded", { limit: err.limit, max: err.max });
+      return c.json({ error: "limit_exceeded", limit: err.limit, max: err.max }, 400);
+    }
     // The stack goes to the log; the body stays generic.
-    deps.log.error("unhandled_error", { method: c.req.method, path: c.req.path, error: err });
+    deps.log.error("unhandled_error", {
+      method: c.req.method,
+      path: c.req.path,
+      // The route pattern, such as /v3.0/:id/person, for a logger that leaves out the path.
+      route: c.req.routePath,
+      error: err,
+    });
     switch (errorFamily(c.req.path)) {
       case "record":
         // 9008 is ORCID's catch-all and its user message is `apiError.9008.userMessage` in

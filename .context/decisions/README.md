@@ -31,7 +31,7 @@ Do not write one for routine choices that are obvious from reading the code.
 Add new entries here as you create ADRs:
 
 - [ADR 0001](0001-build-in-bun-on-a-portable-fetch-layer.md): build the mock in Bun on a portable fetch layer, in memory
-- [ADR 0002](0002-portable-layer.md): the portable layer's Web-APIs-only rule, its enforcement gates, and all state in the Store
+- [ADR 0002](0002-portable-layer.md): the portable layer's Web-APIs-only rule, its enforcement gates, and all state in the Store (amended by ADR 0023)
 - [ADR 0003](0003-fixture-schema-and-id-minting.md): Zod as the fixture schema source, the generated JSON Schema, and the `0009-9` mint block (amended by ADR 0016)
 - [ADR 0004](0004-oauth-surface-and-orcid-mock-choices.md): the OAuth surface, fragment error redirects, passwordless sign-in, redirect matching, lifetimes, and revoke edge cases (amended by ADR 0012)
 - [ADR 0005](0005-distribution-and-release.md): four channels at one version, distroless image, cross-compiled binaries, release order, forward-only floating tags, and `bun publish` without provenance (amended by ADR 0008, ADR 0010, ADR 0011, ADR 0017, ADR 0018, and ADR 0022)
@@ -52,5 +52,6 @@ Add new entries here as you create ADRs:
 - [ADR 0020](0020-client-credentials-orcid.md): the client-credentials reply's `orcid` is the empty string, as ORCID's sandbox answered on 2026-11-30, while the token record's stays null (amends ADR 0019)
 - [ADR 0021](0021-npm-hand-publish.md): the owner's npm commands through the web login, with no token: a new package's first publish (in place of `bun publish`), a deprecation such as `0.0.0-stage`, and a dist-tag move the `npm` job prints (amends ADR 0010)
 - [ADR 0022](0022-release-without-approval.md): a pushed `v*.*.*` tag publishes a release with no approval, gated by the tag ruleset and the `release` environment's tag-only policy (amends ADR 0005 and ADR 0010)
+- [ADR 0023](0023-hosted-entry-runtime-import.md): `src/hosted.ts` alone imports `cloudflare:workers`, so its two Durable Object classes can take remote procedure calls; it only delegates, and everything under `src/hosted/` stays Web APIs only and under the tripwire (amends ADR 0002)
 
 - ADR 0000 - template (do not edit)

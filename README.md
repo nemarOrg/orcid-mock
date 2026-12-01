@@ -12,7 +12,7 @@ See [`.context/plan.md`](.context/plan.md) for the roadmap and [`.context/resear
 - [Which way to run it](#which-way-to-run-it): the four distribution paths
 - [Quick start](#quick-start)
 - [What it does](#what-it-does) and [Why](#why)
-- [Install and run](#install-and-run): `bunx`, a container, a binary, a GitHub Action, a `services:` container, and a self-hosted Worker on Cloudflare
+- [Install and run](#install-and-run): `bunx`, a container, a binary, a GitHub Action, a `services:` container, a self-hosted Worker on Cloudflare, and the hosted service (coming in 1.2.0)
 - [Run it from a checkout](#run-it-from-a-checkout): the settings, the users file, and the admin API
 - [Test helpers](#test-helpers) for Node and Python
 - [OAuth](#oauth), [OpenID Connect](#openid-connect), and the [Record API](#record-api)
@@ -28,7 +28,7 @@ One codebase, four ways to run it, in order of how much you control:
 | 1. A local process | a developer or a test suite on one machine | [`bunx orcid-mock`](#with-bunx), [a container](#as-a-container), or [a binary](#as-a-binary) | available from 1.0.0 |
 | 2. A CI service container | a GitHub Actions job that needs a fresh instance | [the GitHub Action](#as-a-github-action) or [a `services:` container](#as-a-services-container) | available from 1.0.0 |
 | 3. A self-hosted Worker | a team that wants a private instance on its own Cloudflare account | [`bun x wrangler@4 deploy`](#self-hosted-on-cloudflare) from a checkout | available from 1.1.0 |
-| 4. Hosted by the Neuroelectromagnetic Data Archive and Tools Resource (NEMAR) | anyone who only wants to point a staging system somewhere, with nothing to install | none yet | planned for 1.2.0 |
+| 4. Hosted by the Neuroelectromagnetic Data Archive and Tools Resource (NEMAR) | anyone who only wants to point a staging system somewhere, with nothing to install | [one `POST /tenants`](#hosted-service) from the CI job | planned for 1.2.0 |
 
 Every path is controlled the same way: the users file, `PUBLIC_BASE_URL`, and the admin API; the hosted path adds a tenant token and a time-to-live.
 Path 3 keeps its state in a Durable Object on your Cloudflare account, so it outlives requests and deploys; see [Self-hosted on Cloudflare](#self-hosted-on-cloudflare).
@@ -256,6 +256,34 @@ curl -s "$URL/.well-known/openid-configuration" | jq -r .issuer    # prints $URL
   `bun x wrangler deploy --dry-run --outdir dist/worker` bundles the Worker with that pin, and [`tests/worker.test.ts`](tests/worker.test.ts) and [`tests/worker-persistence.test.ts`](tests/worker-persistence.test.ts) run the bundle in workerd, the runtime Cloudflare uses.
 
 [`SECURITY.md`](SECURITY.md) has what to keep in mind for a mock on the internet.
+
+### Hosted service
+
+Coming in 1.2.0, and not deployed yet: path 4 gives each GitHub Actions job a tenant of its own, a mock with its own users, clients, tokens, signing key, and issuer, on a hostname that NEMAR runs, with no secret to keep and nothing to install.
+The policy, its limits, and its operations are in Architecture Decision Records [0013](.context/decisions/0013-tenancy-and-issuer-urls.md) and [0015](.context/decisions/0015-hosted-policy.md); the hostname comes with the release, written `$HOSTED` below.
+A job creates its tenant with a GitHub Actions OpenID Connect (OIDC) token whose audience is `orcid-mock-hosted`, which the job may request once it has `permissions: id-token: write`:
+
+```bash
+oidc="$(curl -sS -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+  "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=orcid-mock-hosted" | jq -er .value)"
+tenant="$(curl -sS --fail -X POST -H "Authorization: Bearer $oidc" "$HOSTED/tenants")"
+# {"base_url":"https://.../t/<id>","admin_token":"...","expires_at":"..."}
+URL="$(jq -er .base_url <<< "$tenant")" ADMIN_TOKEN="$(jq -er .admin_token <<< "$tenant")"
+echo "::add-mask::$ADMIN_TOKEN"
+```
+
+- **The base URL is the tenant.**
+  Point the application at it as at any mock (for NEMAR: `ORCID_API_BASE` and `ORCID_PUB_API_BASE`); its issuer is that URL, with its path, and the conformance suite runs against it [as against a local mock](#against-the-mock), with `ORCID_MOCK_ADMIN_TOKEN` set to the tenant's admin token.
+  Anyone who has the URL can sign in to it and read what its fixture makes public, so keep its data fictional.
+- **The admin token** is in that answer and nowhere else; the service keeps only its digest.
+  Every admin call needs it, as `Authorization: Bearer $ADMIN_TOKEN`, and it opens no other tenant.
+  A tenant starts with the bundled starter users; load your own with `PUT $URL/__admin/baseline`, as on a [self-hosted Worker](#self-hosted-on-cloudflare).
+- **A tenant lives 24 hours.**
+  `POST $URL/__admin/renew` with its admin token moves its expiry to 24 hours from then, never past 7 days from its creation, and answers the new `expires_at` and `max_lifetime_reached`, which is `true` once no renewal can move it further.
+  Past its expiry its URL answers `404`, whatever its storage still holds; an alarm deletes the tenant and everything in it, retrying the deletion when it fails, and the registry forgets the tenant then, or within two hours.
+- **Limits.**
+  A request body holds at most 256 kibibytes (`413`), and a tenant at most 200 users and 5 clients (`400 {"error":"limit_exceeded"}`); creations and requests have quotas too, all in [the hosted policy](.context/decisions/0015-hosted-policy.md).
+  A token that is missing, expired, or meant for another audience answers `401`.
 
 ## Run it from a checkout
 

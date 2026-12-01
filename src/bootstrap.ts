@@ -3,7 +3,7 @@
 // way.
 import type { Hono } from "hono";
 import { ADMIN_TOKEN_DIGEST_BYTES, withAdminGate } from "./admin-gate";
-import { type AppEnv, createApp, type FetchHandler } from "./app";
+import { type AppEnv, createApp, type FetchHandler, FixtureLimitError } from "./app";
 import { DEFAULT_MAX_REQUEST_BODY_BYTES, withBodyCap } from "./body-cap";
 import type { CoreConfig } from "./config";
 import { FixtureError, parseUsersFile } from "./fixtures/load";
@@ -13,6 +13,7 @@ import type { Store } from "./store/types";
 
 export { digestAdminToken } from "./admin-gate";
 export type { FetchHandler } from "./app";
+export { FixtureLimitError } from "./app";
 export { DEFAULT_MAX_REQUEST_BODY_BYTES } from "./body-cap";
 
 /** What every way of building the app takes. */
@@ -32,6 +33,19 @@ interface MockBaseOptions {
   adminTokenDigest?: Uint8Array | null;
   /** The largest request body `fetch` hands to the app, in bytes; default 8 MiB (ADR 0014). */
   maxRequestBodyBytes?: number;
+  /**
+   * The most users and clients the store may hold, each unlimited when absent: the hosted mode's
+   * 200 and 5 (ADR 0015). A write that would pass one, a new user or client or a baseline that holds
+   * too many, is `400 {"error":"limit_exceeded"}` and changes nothing; replacing one is never
+   * refused. The limits sit on the returned store, so a caller's own writes meet them too.
+   */
+  fixtureLimits?: FixtureLimits;
+}
+
+/** The most users and clients a store may hold; see `MockBaseOptions.fixtureLimits`. */
+export interface FixtureLimits {
+  users?: number;
+  clients?: number;
 }
 
 /** Builds the app on a fresh MemoryStore whose baseline is `users`. */
@@ -80,7 +94,17 @@ export async function createMockApp(opts: MockOptions | MockStoreOptions): Promi
   if (!Number.isSafeInteger(maxBytes) || maxBytes < 0) {
     throw new RangeError("maxRequestBodyBytes must be a non-negative integer");
   }
-  const store = opts.store ?? (await storeFromUsers(opts));
+  const limits = opts.fixtureLimits ?? {};
+  for (const [name, max] of Object.entries(limits)) {
+    if (max !== undefined && (!Number.isSafeInteger(max) || max < 0)) {
+      throw new RangeError(`fixtureLimits.${name} must be a non-negative integer`);
+    }
+  }
+  const unlimited = opts.store ?? (await storeFromUsers(opts));
+  const store =
+    limits.users === undefined && limits.clients === undefined
+      ? unlimited
+      : withFixtureLimits(unlimited, limits);
   const log = opts.log ?? createLogger(opts.config.logLevel);
   // A copy, so that a caller who reuses its array cannot change the token afterwards.
   const tokenDigest = digest === null ? null : new Uint8Array(digest);
@@ -103,4 +127,71 @@ async function storeFromUsers(opts: MockOptions): Promise<Store> {
   const store = new MemoryStore();
   await store.setBaseline(loaded.snapshot);
   return store;
+}
+
+/**
+ * `inner` with the limits of `fixtureLimits`: a user or client that does not exist yet is refused
+ * once the store holds the most it may, and so is a baseline with more than that. The count and
+ * the write are separate calls, so two writes that interleave could pass a limit by one; in a
+ * Durable Object every store call resolves without yielding to another request, so they do not.
+ */
+function withFixtureLimits(inner: Store, limits: FixtureLimits): Store {
+  const refuseNewUser = async (orcid: string): Promise<void> => {
+    if (limits.users === undefined || (await inner.getUser(orcid)) !== null) return;
+    if ((await inner.listUsers()).length >= limits.users) {
+      throw new FixtureLimitError("users", limits.users);
+    }
+  };
+  const refuseNewClient = async (clientId: string): Promise<void> => {
+    if (limits.clients === undefined || (await inner.getClient(clientId)) !== null) return;
+    if ((await inner.listClients()).length >= limits.clients) {
+      throw new FixtureLimitError("clients", limits.clients);
+    }
+  };
+  return {
+    getUser: (orcid) => inner.getUser(orcid),
+    listUsers: () => inner.listUsers(),
+    insertUser: async (user) => {
+      await refuseNewUser(user.orcid);
+      return inner.insertUser(user);
+    },
+    upsertUser: async (user) => {
+      await refuseNewUser(user.orcid);
+      return inner.upsertUser(user);
+    },
+    deleteUser: (orcid) => inner.deleteUser(orcid),
+    getClient: (clientId) => inner.getClient(clientId),
+    listClients: () => inner.listClients(),
+    upsertClient: async (client) => {
+      await refuseNewClient(client.client_id);
+      return inner.upsertClient(client);
+    },
+    putCode: (code) => inner.putCode(code),
+    consumeCode: (code) => inner.consumeCode(code),
+    putTokens: (token) => inner.putTokens(token),
+    getAccessToken: (accessToken) => inner.getAccessToken(accessToken),
+    getRefreshToken: (refreshToken) => inner.getRefreshToken(refreshToken),
+    rotateRefresh: (oldRefreshToken, next, revokeOld) =>
+      inner.rotateRefresh(oldRefreshToken, next, revokeOld),
+    revoke: (token) => inner.revoke(token),
+    putSession: (session) => inner.putSession(session),
+    getSession: (id) => inner.getSession(id),
+    deleteSession: (id) => inner.deleteSession(id),
+    nextPutCode: () => inner.nextPutCode(),
+    nextMintSeq: () => inner.nextMintSeq(),
+    clockOffsetMs: () => inner.clockOffsetMs(),
+    advanceClock: (seconds) => inner.advanceClock(seconds),
+    getSigningKey: () => inner.getSigningKey(),
+    putSigningKeyIfAbsent: (key) => inner.putSigningKeyIfAbsent(key),
+    setBaseline: async (snapshot) => {
+      if (limits.users !== undefined && snapshot.users.length > limits.users) {
+        throw new FixtureLimitError("users", limits.users);
+      }
+      if (limits.clients !== undefined && snapshot.clients.length > limits.clients) {
+        throw new FixtureLimitError("clients", limits.clients);
+      }
+      return inner.setBaseline(snapshot);
+    },
+    reset: () => inner.reset(),
+  };
 }

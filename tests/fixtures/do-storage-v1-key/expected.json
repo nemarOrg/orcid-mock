@@ -1,0 +1,21 @@
+{
+  "written_on": "2026-12-01",
+  "written_by": {
+    "tag": "v1.1.0",
+    "commit": "b3d397ac30d163885b9c043cdff1933e1771e21c"
+  },
+  "store_schema_version": 1,
+  "worker_name": "orcid-mock",
+  "class_name": "OrcidMockTenant",
+  "object_name": "default",
+  "public_base_url": "https://orcid-mock.example.test",
+  "signed_in": {
+    "orcid": "0009-9814-3544-3504",
+    "client_id": "APP-ORCIDMOCK000001",
+    "scope": "openid"
+  },
+  "signing_key": {
+    "kid": "orcid-mock-rzclwrnxqppmzomalp6w7wawo8u5f5n7",
+    "material": "RFC 7515, Appendix A.2"
+  }
+}

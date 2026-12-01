@@ -121,10 +121,16 @@ export function loadTarget(env: Env = process.env): Target {
   if (!ORCID_ID_SHAPE.test(publicId)) {
     throw new Error("ORCID_PUBLIC_ID must be an ORCID iD such as 0000-0002-1825-0097.");
   }
+  const pubApiBase = httpBase("ORCID_PUB_API_BASE", read("ORCID_PUB_API_BASE"));
+  if (name === "sandbox" && basePathOf(pubApiBase) !== "") {
+    throw new Error(
+      "ORCID_PUB_API_BASE must have no path for the sandbox, whose API is at the root.",
+    );
+  }
   return {
     name,
     apiBase: httpBase("ORCID_API_BASE", read("ORCID_API_BASE")),
-    pubApiBase: httpBase("ORCID_PUB_API_BASE", read("ORCID_PUB_API_BASE")),
+    pubApiBase,
     clientId: read("ORCID_CLIENT_ID") || PLACEHOLDER_CLIENT_ID,
     clientSecret: read("ORCID_CLIENT_SECRET"),
     publicId,
@@ -133,4 +139,25 @@ export function loadTarget(env: Env = process.env): Target {
     requestDelayMs: delayMs(env.CONFORMANCE_DELAY_MS, name === "sandbox" ? SANDBOX_DELAY_MS : 0),
     adminToken: read("ORCID_MOCK_ADMIN_TOKEN") || undefined,
   };
+}
+
+/** The path of a base URL without its trailing slashes: empty for a base at the root of its host. */
+function basePathOf(base: string): string {
+  return new URL(base).pathname.replace(/\/+$/, "");
+}
+
+/**
+ * The path that a record's `orcid-identifier.uri` must have: ORCID writes `https://orcid.org/<iD>`,
+ * and orcid-mock writes `PUBLIC_BASE_URL/<iD>`, so the iD follows the record API base's own path,
+ * which is empty for the sandbox and for a mock at the root, and `/t/{id}` for a hosted tenant
+ * (Architecture Decision Record 0013). For the sandbox it is `/<iD>` exactly, and a sandbox base
+ * with a path is refused, as `loadTarget` refuses it.
+ */
+export function identifierPath(target: Pick<Target, "name" | "pubApiBase" | "publicId">): string {
+  const basePath = basePathOf(target.pubApiBase);
+  if (target.name === "sandbox") {
+    if (basePath !== "") throw new Error("ORCID_PUB_API_BASE must have no path for the sandbox.");
+    return `/${target.publicId}`;
+  }
+  return `${basePath}/${target.publicId}`;
 }

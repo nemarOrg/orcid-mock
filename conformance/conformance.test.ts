@@ -65,7 +65,7 @@ import {
   recordShapes,
   type Shape,
 } from "./shapes";
-import { loadTarget } from "./target";
+import { identifierPath, loadTarget } from "./target";
 
 // A sandbox answers in well under a second, but a request that hangs should fail the case with
 // the request's own error and not Bun's default five seconds.
@@ -158,12 +158,13 @@ const READS: ReadonlyArray<{
     shape: shapes.record,
     also: (json) => {
       // ORCID writes https://orcid.org/<iD> and orcid-mock writes PUBLIC_BASE_URL/<iD>, so the
-      // identifier is held to agreeing with itself.
+      // identifier is held to agreeing with itself, the iD after the record API base's own path
+      // (`identifierPath`: exactly /<iD> on the sandbox).
       const identifier = json["orcid-identifier"] as { uri: string; path: string; host: string };
       const uri = new URL(identifier.uri);
       expect(identifier.path).toBe(target.publicId);
       expect(uri.host).toBe(identifier.host);
-      expect(uri.pathname).toBe(`/${target.publicId}`);
+      expect(uri.pathname).toBe(identifierPath(target));
     },
   },
   { section: "works", shape: shapes.works },

@@ -1,0 +1,443 @@
+// One hosted tenant: the app of this mock of the Open Researcher and Contributor ID (ORCID) service
+// on the Durable Object store of its own object, with the base URL, the admin-token digest, and the
+// expiry that its creation stored (Architecture Decision Records (ADRs) 0013 to 0015).
+//
+// A tenant exists only once the hosted entry has provisioned it through the `provision` remote
+// procedure call (RPC), which a forwarded request can never reach (the lead's ruling lead-c1-3).
+// Until then, and once its expiry has passed, every forwarded request answers 404 and writes
+// nothing: the object asks whether its tables exist before it opens its store, because opening a
+// store creates its schema (ADR 0012). Its alarm, set at its expiry, deletes its storage with
+// `deleteAll` and then tells the directory, so a failure leaves the registry row in sight, which the
+// directory's sweep removes once it is an hour past its expiry;
+// `POST {base URL}/__admin/renew`, with the tenant's admin token, moves the expiry and the alarm.
+// While the storage is being deleted, every request answers 404 and no renewal is taken.
+import { withAdminGate } from "../admin-gate";
+import type { FetchHandler } from "../app";
+import { createMockApp } from "../bootstrap";
+import type { CoreConfig } from "../config";
+import { FixtureError, parseUsersFile } from "../fixtures/load";
+import { STARTER_USERS_FILE } from "../fixtures/starter";
+import { createLogger, type LogFields, type Logger } from "../log";
+import { DurableObjectStore, type SqlStorageValue } from "../store/durable-object";
+import type { Snapshot } from "../store/types";
+import { isoTime } from "./directory";
+import { fromHex, isTenantDigest } from "./ids";
+import type { DirectoryStub, HostedStorage, ProvisionRequest } from "./types";
+
+/** A hosted tenant's request-body cap, 256 KiB, under path 3's 2 MiB (ADR 0015). */
+export const HOSTED_MAX_REQUEST_BODY_BYTES = 256 * 1024;
+
+/** A hosted tenant's fixture limits, under ADR 0016's, as it allows (ADR 0015). */
+export const HOSTED_FIXTURE_LIMITS = { users: 200, clients: 5 } as const;
+
+/** The renewal route, under the tenant's base URL; orcid-mock's own, with no ORCID counterpart. */
+export const RENEW_PATH = "/__admin/renew";
+
+/** The table that holds what the creation stored; the store's own tables are ADR 0012's. */
+const TENANT_TABLE = "hosted_tenant";
+const TENANT_KEY = "tenant";
+
+/** What a tenant's creation stored, beside its store. */
+interface TenantRecord {
+  digest: string;
+  base_url: string;
+  /** SHA-256 of the admin token, in lowercase hexadecimal. */
+  admin_token_digest: string;
+  created_ms: number;
+  expires_ms: number;
+  ttl_ms: number;
+  max_expires_ms: number;
+}
+
+const isTime = (value: unknown): value is number =>
+  typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+
+/** A stored or provisioned record, checked; null when any field is missing or of the wrong kind. */
+function checkRecord(value: unknown): TenantRecord | null {
+  if (typeof value !== "object" || value === null) return null;
+  const r = value as Record<string, unknown>;
+  if (
+    typeof r.digest === "string" &&
+    isTenantDigest(r.digest) &&
+    typeof r.base_url === "string" &&
+    typeof r.admin_token_digest === "string" &&
+    isTenantDigest(r.admin_token_digest) &&
+    isTime(r.created_ms) &&
+    isTime(r.expires_ms) &&
+    isTime(r.ttl_ms) &&
+    isTime(r.max_expires_ms)
+  ) {
+    return {
+      digest: r.digest,
+      base_url: r.base_url,
+      admin_token_digest: r.admin_token_digest,
+      created_ms: r.created_ms,
+      expires_ms: r.expires_ms,
+      ttl_ms: r.ttl_ms,
+      max_expires_ms: r.max_expires_ms,
+    };
+  }
+  return null;
+}
+
+/** The answer for a tenant that does not exist, has expired, or was deleted: the router's own. */
+export function tenantNotFound(): Response {
+  return Response.json({ error: "not_found" }, { status: 404 });
+}
+
+/** A log field that holds an error: `error`, or a name that ends in `_error`. */
+const ERROR_KEY = /(^|_)error$/;
+
+/**
+ * The logger of a tenant's app: every line carries the tenant's digest, and none carries a request
+ * path, a message, or an error's message or stack, any of which can hold a fixture iD, which
+ * ADR 0015 keeps out of the logs; an error is logged by its class alone, and the app's own lines
+ * name the route pattern instead of the path. Below `warn`, the app would log a line per request.
+ */
+function tenantAppLogger(digest: string): Logger {
+  const log = createLogger("warn");
+  const clean = (fields: LogFields | undefined): LogFields => {
+    const kept: LogFields = { tenant: digest };
+    for (const [key, value] of Object.entries(fields ?? {})) {
+      if (key === "path" || key === "message") continue;
+      if (value instanceof Error) kept[key] = { name: value.name };
+      // A string under an error key could be a message; only its kind is kept.
+      else if (ERROR_KEY.test(key) && typeof value === "string") kept[key] = typeof value;
+      else kept[key] = value;
+    }
+    return kept;
+  };
+  const at =
+    (level: keyof Logger) =>
+    (event: string, fields?: LogFields): void =>
+      log[level](event, clean(fields));
+  return { debug: at("debug"), info: at("info"), warn: at("warn"), error: at("error") };
+}
+
+/** An error as a log line's fields: its class and message, never a stack. */
+function describe(error: unknown): LogFields {
+  return {
+    error_class: error instanceof Error ? error.name : typeof error,
+    message: error instanceof Error ? error.message : String(error),
+  };
+}
+
+/** The bundled starter users as a baseline, validated as a users file is. */
+function starterSnapshot(nowMs: number): Snapshot {
+  const loaded = parseUsersFile(STARTER_USERS_FILE, nowMs);
+  if (!loaded.ok) throw new FixtureError(loaded.issues, "the bundled starter users");
+  return loaded.snapshot;
+}
+
+interface Served {
+  getPath(request: Request): string;
+  fetch: FetchHandler;
+  /** The renewal, behind the same admin gate as the app's admin API. */
+  renew: FetchHandler;
+}
+
+export interface HostedTenantOptions {
+  /** The directory, which the tenant tells of a renewal or its expiry. */
+  directory: () => DirectoryStub;
+  log?: Logger;
+}
+
+export class HostedTenant {
+  readonly #storage: HostedStorage;
+  readonly #directory: () => DirectoryStub;
+  readonly #log: Logger;
+  /** The stored record: undefined until read, null when the object holds no tenant. */
+  #record: TenantRecord | null | undefined;
+  /** The app, built on the first live request; a build that fails is not kept. */
+  #served: Promise<Served> | undefined;
+  /** Set while the storage is being deleted, at expiry or by the operator. */
+  #ending = false;
+  /**
+   * The digest of a tenant whose storage the alarm deleted but whose expiry the directory has not
+   * heard of yet, so that a retried alarm in this same instance can still tell it; best effort,
+   * since it is not stored, and the directory's sweep covers what it misses.
+   */
+  #unreported: string | null = null;
+  /** Renewals run one after another, so that each starts from the expiry the last one set. */
+  #renewals: Promise<unknown> = Promise.resolve();
+
+  constructor(storage: HostedStorage, opts: HostedTenantOptions) {
+    this.#storage = storage;
+    this.#directory = opts.directory;
+    this.#log = opts.log ?? createLogger("info");
+  }
+
+  /**
+   * A forwarded request, its path already stripped of the base path and `/t/{id}`. A failure
+   * answers a JSON 500 and logs one line with the tenant's digest.
+   */
+  async fetch(request: Request): Promise<Response> {
+    let route = "app";
+    try {
+      const record = this.#stored();
+      if (record === null || this.#ending || Date.now() >= record.expires_ms) {
+        return tenantNotFound();
+      }
+      this.#served ??= this.#build(record);
+      const building = this.#served;
+      let served: Served;
+      try {
+        served = await building;
+      } catch (error) {
+        // The next request tries again.
+        if (this.#served === building) this.#served = undefined;
+        route = "build";
+        throw error;
+      }
+      if (request.method === "POST" && served.getPath(request) === RENEW_PATH) {
+        route = "renew";
+        return await served.renew(request);
+      }
+      return await served.fetch(request);
+    } catch (error) {
+      this.#log.error("tenant_request_failed", {
+        tenant: this.#digest(),
+        route,
+        // An error from the app can carry fixture data in its message, so only its class is
+        // logged; a build's or a renewal's comes from this object and keeps its message.
+        ...(route === "app" ? { error_class: describe(error).error_class } : describe(error)),
+      });
+      return Response.json({ error: "internal_error" }, { status: 500 });
+    }
+  }
+
+  /** Called once, by the hosted entry only, through RPC: stores the tenant and its first state. */
+  async provision(request: ProvisionRequest): Promise<void> {
+    const record = checkRecord({
+      digest: request.digest,
+      base_url: request.baseUrl,
+      admin_token_digest: request.adminTokenDigest,
+      created_ms: request.createdMs,
+      expires_ms: request.expiresMs,
+      ttl_ms: request.ttlMs,
+      max_expires_ms: request.maxExpiresMs,
+    });
+    if (record === null) throw new TypeError("A tenant's provisioning request is incomplete.");
+    if (DurableObjectStore.exists(this.#storage) || this.#stored() !== null) {
+      throw new Error("This object already holds a tenant.");
+    }
+    try {
+      const store = new DurableObjectStore(this.#storage);
+      await store.setBaseline(starterSnapshot(record.created_ms));
+      this.#storage.transactionSync(() => {
+        this.#sql(`CREATE TABLE ${TENANT_TABLE} (key TEXT PRIMARY KEY, value TEXT NOT NULL)`);
+        this.#sql(
+          `INSERT INTO ${TENANT_TABLE} (key, value) VALUES (?, ?)`,
+          TENANT_KEY,
+          JSON.stringify(record),
+        );
+      });
+      await this.#storage.setAlarm(record.expires_ms);
+    } catch (error) {
+      // The id was never handed out, so the storage goes back to empty.
+      this.#record = undefined;
+      this.#served = undefined;
+      try {
+        await this.#storage.deleteAll();
+        this.#forget();
+      } catch (cleanup) {
+        this.#log.error("tenant_provision_cleanup_failed", {
+          tenant: record.digest,
+          ...describe(cleanup),
+        });
+      }
+      throw error;
+    }
+    this.#record = record;
+  }
+
+  /**
+   * The alarm, at the tenant's expiry: deletes the storage, the alarm included, and then tells the
+   * directory, so that a failure leaves the registry row for the operator to see. An alarm that
+   * finds the expiry moved (a renewal raced it) sets itself again. A failure is logged and
+   * thrown, so the runtime retries the alarm (ADR 0013). A failed deletion is retried with it,
+   * reading the storage again. Telling the directory is retried only as far as it can be:
+   * `deleteAll` has removed the alarm by then, and the digest it would report is kept in memory
+   * only, so a retry may never come or may find an object that forgot it; the directory's hourly
+   * sweep then removes the row once it is an hour past its expiry, within two hours of it.
+   */
+  async alarm(): Promise<void> {
+    if (this.#unreported !== null) {
+      await this.#reportExpiry(this.#unreported);
+      return;
+    }
+    const record = this.#stored();
+    if (record === null) return;
+    if (Date.now() < record.expires_ms) {
+      await this.#storage.setAlarm(record.expires_ms);
+      return;
+    }
+    await this.#deleteStorage(record.digest, "tenant_expiry_failed");
+    this.#unreported = record.digest;
+    await this.#reportExpiry(record.digest);
+  }
+
+  /**
+   * Called by the hosted entry only, through RPC: deletes the storage at once; whether it held a
+   * tenant. The caller removes the registry row afterwards, so a failure here leaves it in sight.
+   */
+  async destroy(): Promise<boolean> {
+    const held = this.#hasTables();
+    await this.#deleteStorage(this.#record?.digest ?? null, "tenant_delete_failed");
+    return held;
+  }
+
+  /** Deletes the storage; requests answer 404 meanwhile, and a failure keeps nothing cached. */
+  async #deleteStorage(digest: string | null, failure: string): Promise<void> {
+    this.#ending = true;
+    try {
+      await this.#storage.deleteAll();
+    } catch (error) {
+      this.#log.error(failure, { tenant: digest, step: "delete_storage", ...describe(error) });
+      this.#record = undefined;
+      this.#served = undefined;
+      throw error;
+    } finally {
+      this.#ending = false;
+    }
+    this.#forget();
+  }
+
+  async #reportExpiry(digest: string): Promise<void> {
+    try {
+      await this.#directory().expired(digest);
+    } catch (error) {
+      this.#log.error("tenant_expiry_failed", {
+        tenant: digest,
+        step: "registry",
+        ...describe(error),
+      });
+      throw error;
+    }
+    this.#unreported = null;
+  }
+
+  /** A renewal, after the ones before it. */
+  #renew(): Promise<Response> {
+    const renewal = this.#renewals.then(() => this.#renewOnce());
+    this.#renewals = renewal.catch(() => {});
+    return renewal;
+  }
+
+  async #renewOnce(): Promise<Response> {
+    const record = this.#stored();
+    const now = Date.now();
+    if (record === null || this.#ending || now >= record.expires_ms) return tenantNotFound();
+    // 24 hours from now, never past 7 days from creation, and never earlier than it was.
+    const expiresMs = Math.max(
+      record.expires_ms,
+      Math.min(now + record.ttl_ms, record.max_expires_ms),
+    );
+    // The directory first: if it cannot be told, nothing changes and the renewal can be retried.
+    const registered = await this.#directory().renewed(record.digest, expiresMs);
+    // A tenant that the registry does not hold, or that expired or was deleted meanwhile, is not
+    // renewed: nothing is written, and the line says the two disagreed.
+    if (!registered || this.#record !== record || this.#ending) {
+      this.#log.warn("registry_mismatch", {
+        tenant: record.digest,
+        step: "renew",
+        registered,
+      });
+      return tenantNotFound();
+    }
+    const renewed = { ...record, expires_ms: expiresMs };
+    this.#sql(
+      `UPDATE ${TENANT_TABLE} SET value = ? WHERE key = ?`,
+      JSON.stringify(renewed),
+      TENANT_KEY,
+    );
+    this.#record = renewed;
+    await this.#storage.setAlarm(expiresMs);
+    return Response.json(
+      {
+        expires_at: isoTime(expiresMs),
+        // The cap: no later renewal can move it.
+        max_lifetime_reached: expiresMs >= record.max_expires_ms,
+      },
+      { headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
+  async #build(record: TenantRecord): Promise<Served> {
+    const store = new DurableObjectStore(this.#storage);
+    const log = tenantAppLogger(record.digest);
+    const config: CoreConfig = { publicBaseUrl: record.base_url, logLevel: "warn" };
+    const tokenDigest = fromHex(record.admin_token_digest);
+    const mock = await createMockApp({
+      store,
+      config,
+      log,
+      adminTokenDigest: tokenDigest,
+      maxRequestBodyBytes: HOSTED_MAX_REQUEST_BODY_BYTES,
+      fixtureLimits: HOSTED_FIXTURE_LIMITS,
+    });
+    const getPath = (request: Request) => mock.app.getPath(request);
+    return {
+      getPath,
+      fetch: mock.fetch,
+      renew: withAdminGate(() => this.#renew(), { getPath, config, tokenDigest, log }),
+    };
+  }
+
+  /**
+   * The stored record, read once and then kept: every change to it happens in this object, which
+   * updates the copy. Reads only, so a never-provisioned or deleted object writes nothing.
+   */
+  #stored(): TenantRecord | null {
+    if (this.#record !== undefined) return this.#record;
+    const tables = this.#sql<{ name: string }>(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('meta', ?)",
+      TENANT_TABLE,
+    );
+    if (tables.length < 2) {
+      this.#record = null;
+      return null;
+    }
+    const [row] = this.#sql<{ value: string }>(
+      `SELECT value FROM ${TENANT_TABLE} WHERE key = ?`,
+      TENANT_KEY,
+    );
+    let parsed: unknown = null;
+    try {
+      parsed = row === undefined ? null : JSON.parse(row.value);
+    } catch {
+      parsed = null;
+    }
+    const record = checkRecord(parsed);
+    if (record === null) throw new Error("This tenant's stored record is unreadable.");
+    this.#record = record;
+    return record;
+  }
+
+  /** The tenant's digest when its record is known, for a log line; null otherwise. */
+  #digest(): string | null {
+    return this.#record?.digest ?? null;
+  }
+
+  /** Whether the storage holds a store or a record, read without parsing anything. */
+  #hasTables(): boolean {
+    return (
+      this.#sql<{ name: string }>(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('meta', ?)",
+        TENANT_TABLE,
+      ).length > 0
+    );
+  }
+
+  #forget(): void {
+    this.#record = null;
+    this.#served = undefined;
+  }
+
+  #sql<T extends Record<string, SqlStorageValue>>(
+    query: string,
+    ...bindings: SqlStorageValue[]
+  ): T[] {
+    return this.#storage.sql.exec<T>(query, ...bindings).toArray();
+  }
+}

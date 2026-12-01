@@ -1,6 +1,6 @@
 # Architecture Decision Record (ADR) 0002: Portable layer, enforcement gates, and state in the Store
 
-**Status:** accepted
+**Status:** accepted; amended by [ADR 0023](0023-hosted-entry-runtime-import.md), which lets `src/hosted.ts` alone import `cloudflare:workers`, outside the tripwire
 **Date:** 2026-10-01
 **Owner:** Seyed Yahya Shirazi
 
