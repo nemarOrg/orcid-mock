@@ -175,7 +175,7 @@ Do them in this order.
    When a Release run has published both packages through their trusted publishers, set each package's Settings, "Publishing access", to "Require two-factor authentication and disallow tokens", and delete any npm token left from a hand publish.
 5. **GitHub environment `release`** (Settings, Environments, New environment), created before any run.
    Under "Deployment branches and tags", choose "Selected branches and tags" and add a tag rule `v*.*.*`.
-   The environment has had no required approval since 2026-11-30 ([ADR 0022](.context/decisions/0022-release-without-approval.md)), so a pushed tag publishes without a pause; the tag ruleset (item 8) and the tag rule above are its gates.
+   The environment has had no required approval since 2026-11-30 ([ADR 0022](.context/decisions/0022-release-without-approval.md)), so a pushed tag publishes without a pause; the tag ruleset (item 8) and the tag rule above are the release's gates.
    It holds no secret: the npm trusted publishers of item 4 name it, and only the `npm` job uses it, on real runs only.
 6. **PyPI.**
    The name `orcid-mock-testing` was free on PyPI on 2026-10-01.
