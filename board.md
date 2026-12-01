@@ -128,6 +128,9 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | Q15 | C1 | Is the shared lab Cloudflare account (Q9) on Workers Paid? Yes or no only | Yes, Workers Paid / No, Free plan (lead re-plans path 4) | none | 2026-12-08T00:00 | answered | Yes, Workers Paid (owner, 2026-12-01) (owner, 2026-12-01T01:04-08:00) |
 | QA | C6 | Deploy credentials for the hosted Workers on the shared account? | Per-Worker tokens, you create each Worker once (Recommended) / Account-wide Workers Scripts Edit / A dedicated account | none | 2026-12-08T00:00 | answered | Per-Worker account-owned tokens; the owner creates each hosted Worker once (owner, 2026-12-01) (owner, 2026-12-01T06:30-08:00) |
 | QB | C6 | Do you hold the account roles to create per-Worker tokens and Workers (Super Admin or API Token Provisioning, plus Workers Admin)? | Yes (Recommended) / No, someone else runs C6 steps 1, 2, 5 / No, use a dedicated account | none | 2026-12-08T00:00 | answered | Yes, the owner holds the roles to create per-Worker tokens and Workers (owner, 2026-12-01) (owner, 2026-12-01T06:30-08:00) |
+| QC1 | C5 | When are the two hosted GitHub environments created? | Now, empty, reviewer, policies, admin bypass off (Recommended) / In C6 as planned | none | 2026-12-08T00:00 | open |  |
+| QC2 | C5 | Which GitHub identity do the agents use for this repository? | Keep the admin credential plus a manager rule never to approve deployments, push v* tags, or write environments, rulesets or variables; a machine account before 1.2.0 (Recommended) / A machine account with the write role now / Keep as is | none | 2026-12-08T00:00 | open |  |
+| QC3 | C5 | Which tag may the hosted production deploy take? | Only the highest stable tag; a rollback is a new patch release (Recommended) / Any plain tag on main | none | 2026-12-08T00:00 | open |  |
 
 ## Proposals
 
