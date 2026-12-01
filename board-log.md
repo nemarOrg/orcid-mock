@@ -326,3 +326,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-01T06:30-08:00 | A6 round 3 at 3ca70dd verified (name case now Grace Hopper vs token Ada Lovelace; mutation fails it), nemar-cli CI green; owner merges into dev. QA per-Worker tokens, QB owner holds the roles |
 | 2026-12-01T06:31-08:00 | lead on C1 advisor verdict; A6 with owner |
 | 2026-12-01T07:03-08:00 | C1 fix round; A6 with owner |
+| 2026-12-01T07:34-08:00 | C1 PR #150 at 15d51f6: clients job failed on an Ubuntu mirror timeout installing Playwright fonts (not the diff); failed job rerun. C1's worker ended without a report reaching the manager |
