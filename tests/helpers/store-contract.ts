@@ -7,6 +7,7 @@ import { STARTER_USERS_FILE } from "../../src/fixtures/starter";
 import {
   type AuthCode,
   ClockRangeError,
+  MAX_DATE_MS,
   type Session,
   type SigningKey,
   type Snapshot,
@@ -22,6 +23,13 @@ function starterSnapshot(): Snapshot {
   return result.snapshot;
 }
 
+/**
+ * The default expiry of a code or session: the end of the Date range, which advanceClock does not
+ * let server time pass. putCode and putSession delete what expired at server time, so a case that
+ * means a code or session to expire says when.
+ */
+const NEVER_EXPIRES_MS = MAX_DATE_MS;
+
 function code(value: string, over: Partial<AuthCode> = {}): AuthCode {
   return {
     code: value,
@@ -32,7 +40,7 @@ function code(value: string, over: Partial<AuthCode> = {}): AuthCode {
     nonce: "n-0S6_WzA2Mj",
     auth_time_ms: 1_000,
     amr: null,
-    expires_at_ms: 601_000,
+    expires_at_ms: NEVER_EXPIRES_MS,
     ...over,
   };
 }
@@ -55,7 +63,7 @@ function token(access: string, refresh: string, over: Partial<TokenRecord> = {})
 }
 
 function session(id: string): Session {
-  return { id, orcid: "0000-0002-1825-0097", auth_time_ms: 1_000, expires_at_ms: 3_601_000 };
+  return { id, orcid: "0000-0002-1825-0097", auth_time_ms: 1_000, expires_at_ms: NEVER_EXPIRES_MS };
 }
 
 function key(kid: string): SigningKey {
@@ -305,6 +313,45 @@ export function runStoreContract(name: string, makeStore: () => Store | Promise<
         const taken = await store.consumeCode("cl0n3d");
         expect(taken?.scopes).toEqual(["/authenticate", "openid"]);
       });
+
+      test("putCode deletes the codes that expired at server time, and no unexpired one", async () => {
+        const store = await fresh();
+        const now = Date.now();
+        await store.putCode(code("soon00", { expires_at_ms: now + 60_000 }));
+        await store.putCode(code("later0", { expires_at_ms: now + 3_600_000 }));
+        // Server time (wall time plus the offset) passes soon00's expiry, not later0's.
+        await store.advanceClock(120);
+        await store.putCode(code("fresh0", { expires_at_ms: now + 720_000 }));
+        expect(await store.consumeCode("soon00")).toBeNull();
+        expect((await store.consumeCode("later0"))?.code).toBe("later0");
+        expect((await store.consumeCode("fresh0"))?.code).toBe("fresh0");
+      });
+
+      test("putCode keeps the code it writes, even one that has already expired", async () => {
+        const store = await fresh();
+        const now = Date.now();
+        await store.advanceClock(120);
+        await store.putCode(code("late00", { expires_at_ms: now + 60_000 }));
+        expect((await store.consumeCode("late00"))?.code).toBe("late00");
+      });
+
+      test("putCode deletes at most 100 expired codes at a time", async () => {
+        const store = await fresh();
+        const now = Date.now();
+        const expiring = Array.from({ length: 201 }, (_, i) => `exp${String(i).padStart(3, "0")}`);
+        for (const value of expiring) {
+          await store.putCode(code(value, { expires_at_ms: now + 60_000 }));
+        }
+        await store.advanceClock(120);
+        await store.putCode(code("next01", { expires_at_ms: now + 720_000 }));
+        await store.putCode(code("next02", { expires_at_ms: now + 720_000 }));
+        // Two writes delete 100 each, so one of the 201 expired codes is left.
+        let left = 0;
+        for (const value of expiring) if ((await store.consumeCode(value)) !== null) left++;
+        expect(left).toBe(1);
+        expect((await store.consumeCode("next01"))?.code).toBe("next01");
+        expect((await store.consumeCode("next02"))?.code).toBe("next02");
+      });
     });
 
     describe("tokens", () => {
@@ -435,6 +482,49 @@ export function runStoreContract(name: string, makeStore: () => Store | Promise<
         if (stored) stored.revoked = true;
         expect((await store.getAccessToken("a1"))?.revoked).toBe(false);
       });
+
+      test("a client keeps its newest 10,000 tokens: the oldest goes with its refresh token", async () => {
+        const store = await fresh();
+        // Another client's token, older than all the others, which no cap of this client touches.
+        await store.putTokens(
+          token("b-0", "rb-0", { client_id: "APP-ORCIDMOCK000002", issued_at_ms: 0 }),
+        );
+        // a-1 is stored before a-0, and both are issued at 1,000: of two tokens issued at the same
+        // time, the older is the one whose access token sorts first, whichever was stored first.
+        const issued = (i: number): number => (i === 1 ? 1_000 : 1_000 + i);
+        for (const i of [1, 0, ...Array.from({ length: 9_999 }, (_, n) => n + 2)]) {
+          await store.putTokens(token(`a-${i}`, `r-${i}`, { issued_at_ms: issued(i) }));
+        }
+        expect(await store.getAccessToken("a-0")).toBeNull();
+        expect(await store.getRefreshToken("r-0")).toBeNull();
+        const unknown: number[] = [];
+        for (let i = 1; i <= 10_000; i++) {
+          const byAccess = await store.getAccessToken(`a-${i}`);
+          const byRefresh = await store.getRefreshToken(`r-${i}`);
+          if (byAccess?.access_token !== `a-${i}` || byRefresh?.access_token !== `a-${i}`) {
+            unknown.push(i);
+          }
+        }
+        expect(unknown).toEqual([]);
+
+        // The token being written is never the one deleted, even when it is the oldest.
+        await store.putTokens(token("a-00", "r-00", { issued_at_ms: 0 }));
+        expect((await store.getRefreshToken("r-00"))?.access_token).toBe("a-00");
+        expect(await store.getAccessToken("a-1")).toBeNull();
+        expect(await store.getRefreshToken("r-1")).toBeNull();
+
+        // A refresh that keeps the old pair stores one more token, under the same bound.
+        const rotated = token("a-rot", "r-rot", { issued_at_ms: 20_000 });
+        expect(await store.rotateRefresh("r-10000", rotated, false)).toEqual(rotated);
+        expect(await store.getAccessToken("a-00")).toBeNull();
+        expect(await store.getRefreshToken("r-00")).toBeNull();
+        expect((await store.getAccessToken("a-2"))?.access_token).toBe("a-2");
+        expect((await store.getAccessToken("a-10000"))?.revoked).toBe(false);
+        expect(await store.getRefreshToken("r-rot")).toEqual(rotated);
+
+        expect((await store.getAccessToken("b-0"))?.client_id).toBe("APP-ORCIDMOCK000002");
+        expect((await store.getRefreshToken("rb-0"))?.access_token).toBe("b-0");
+      }, 120_000);
     });
 
     describe("sessions", () => {
@@ -446,6 +536,47 @@ export function runStoreContract(name: string, makeStore: () => Store | Promise<
         await store.deleteSession("s1");
         expect(await store.getSession("s1")).toBeNull();
         await store.deleteSession("s1");
+      });
+
+      test("putSession deletes the sessions that expired at server time, and no unexpired one", async () => {
+        const store = await fresh();
+        const now = Date.now();
+        await store.putSession({ ...session("s-soon"), expires_at_ms: now + 60_000 });
+        await store.putSession({ ...session("s-later"), expires_at_ms: now + 3_600_000 });
+        // Server time (wall time plus the offset) passes s-soon's expiry, not s-later's.
+        await store.advanceClock(120);
+        await store.putSession({ ...session("s-new"), expires_at_ms: now + 86_520_000 });
+        expect(await store.getSession("s-soon")).toBeNull();
+        expect((await store.getSession("s-later"))?.id).toBe("s-later");
+        expect((await store.getSession("s-new"))?.id).toBe("s-new");
+      });
+
+      test("putSession keeps the session it writes, even one that has already expired", async () => {
+        const store = await fresh();
+        const now = Date.now();
+        await store.advanceClock(120);
+        await store.putSession({ ...session("s-late"), expires_at_ms: now + 60_000 });
+        expect((await store.getSession("s-late"))?.id).toBe("s-late");
+      });
+
+      test("putSession deletes at most 100 expired sessions at a time", async () => {
+        const store = await fresh();
+        const now = Date.now();
+        const expiring = Array.from({ length: 101 }, (_, i) => `s-${i}`);
+        for (const id of expiring) {
+          await store.putSession({ ...session(id), expires_at_ms: now + 60_000 });
+        }
+        await store.advanceClock(120);
+        const left = async (): Promise<number> => {
+          let count = 0;
+          for (const id of expiring) if ((await store.getSession(id)) !== null) count++;
+          return count;
+        };
+        await store.putSession({ ...session("s-next1"), expires_at_ms: now + 86_520_000 });
+        expect(await left()).toBe(1);
+        await store.putSession({ ...session("s-next2"), expires_at_ms: now + 86_520_000 });
+        expect(await left()).toBe(0);
+        expect((await store.getSession("s-next1"))?.id).toBe("s-next1");
       });
     });
 

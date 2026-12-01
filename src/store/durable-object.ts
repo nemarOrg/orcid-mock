@@ -95,6 +95,18 @@ const BASELINE_USER_PREFIX = "baseline/user/";
 const BASELINE_CLIENT_PREFIX = "baseline/client/";
 const BASELINE_INDEX_WIDTH = 8;
 
+/** The most expired codes, or sessions, that one putCode, or putSession, deletes. */
+const SWEEP_LIMIT = 100;
+/** The tables whose expired rows a write sweeps, each with its key column. */
+const SWEPT = { codes: "code", sessions: "id" } as const;
+
+/**
+ * orcid-mock choice: a client keeps at most 10,000 tokens, revoked and expired ones included, and
+ * storing one more deletes its oldest. ORCID keeps a token for 20 years, and a mock reachable on
+ * the network cannot (ADR 0012).
+ */
+const MAX_TOKENS_PER_CLIENT = 10_000;
+
 /** The counters of a store that has no baseline yet, as MemoryStore starts. */
 const EMPTY_COUNTERS: Pick<Snapshot, "next_put_code" | "next_mint_seq"> = {
   next_put_code: 1000,
@@ -364,6 +376,9 @@ interface TokenRow extends RecordRow {
 interface ValueRow extends Record<string, SqlStorageValue> {
   value: string;
 }
+interface CountRow extends Record<string, SqlStorageValue> {
+  count: number;
+}
 
 export class DurableObjectStore implements Store {
   readonly #storage: DurableObjectSqlStorage;
@@ -480,13 +495,16 @@ export class DurableObjectStore implements Store {
   }
 
   async putCode(code: AuthCode): Promise<void> {
-    this.#write(
-      `authorization code for client ${code.client_id}`,
-      JSON.stringify(code),
-      "INSERT OR REPLACE INTO codes (code, orcid, record) VALUES (?, ?, ?)",
-      code.code,
-      code.orcid,
-    );
+    this.#storage.transactionSync(() => {
+      this.#sweepExpired("codes");
+      this.#write(
+        `authorization code for client ${code.client_id}`,
+        JSON.stringify(code),
+        "INSERT OR REPLACE INTO codes (code, orcid, record) VALUES (?, ?, ?)",
+        code.code,
+        code.orcid,
+      );
+    });
   }
 
   async consumeCode(code: string): Promise<AuthCode | null> {
@@ -546,13 +564,16 @@ export class DurableObjectStore implements Store {
   }
 
   async putSession(session: Session): Promise<void> {
-    this.#write(
-      `session for ${session.orcid}`,
-      JSON.stringify(session),
-      "INSERT OR REPLACE INTO sessions (id, orcid, record) VALUES (?, ?, ?)",
-      session.id,
-      session.orcid,
-    );
+    this.#storage.transactionSync(() => {
+      this.#sweepExpired("sessions");
+      this.#write(
+        `session for ${session.orcid}`,
+        JSON.stringify(session),
+        "INSERT OR REPLACE INTO sessions (id, orcid, record) VALUES (?, ?, ?)",
+        session.id,
+        session.orcid,
+      );
+    });
   }
 
   async getSession(id: string): Promise<Session | null> {
@@ -716,7 +737,8 @@ export class DurableObjectStore implements Store {
   /**
    * Stores a token under its access token, as MemoryStore's #insertToken does: the refresh token
    * now finds this token alone, so it is cleared from any token that held it, and a token stored
-   * before under the same access token is replaced, its refresh token with it.
+   * before under the same access token is replaced, its refresh token with it. Then the client's
+   * tokens beyond MAX_TOKENS_PER_CLIENT go (see #capTokens).
    * Runs inside the caller's transaction.
    */
   #insertToken(text: string, token: TokenRecord): void {
@@ -733,6 +755,48 @@ export class DurableObjectStore implements Store {
       token.access_token,
       token.refresh_token,
       token.orcid,
+    );
+    this.#capTokens(token);
+  }
+
+  /**
+   * Deletes the client's oldest tokens other than `written`, by `issued_at_ms` and then by access
+   * token, until the client keeps MAX_TOKENS_PER_CLIENT, `written` among them, as MemoryStore does;
+   * a deleted row takes its refresh-token index entry with it. The client and the time are read
+   * inside the stored JSON, so the bound needs no column or index (ADR 0012), and the scan runs
+   * only once the table holds more tokens than one client may keep. A row that is not JSON is
+   * passed over, so it cannot make every later token write fail; a read of it still reports it.
+   * Runs inside the caller's transaction.
+   */
+  #capTokens(written: TokenRecord): void {
+    const [total] = this.#all<CountRow>("SELECT COUNT(*) AS count FROM tokens");
+    if ((total?.count ?? 0) <= MAX_TOKENS_PER_CLIENT) return;
+    this.#all(
+      "DELETE FROM tokens WHERE access_token IN (SELECT access_token FROM tokens " +
+        "WHERE json_valid(record) AND json_extract(record, '$.client_id') = ? " +
+        "AND access_token <> ? " +
+        "ORDER BY json_extract(record, '$.issued_at_ms') DESC, access_token DESC " +
+        "LIMIT -1 OFFSET ?)",
+      written.client_id,
+      written.access_token,
+      MAX_TOKENS_PER_CLIENT - 1,
+    );
+  }
+
+  /**
+   * Deletes up to SWEEP_LIMIT rows whose record expired before server time, the time every expiry
+   * check uses; the caller still checks the expiry of what it reads. The expiry is read inside the
+   * stored JSON, so the bound needs no column or index (ADR 0012); a row that is not JSON is passed
+   * over, so it cannot make every later write fail, and a read of it still reports it.
+   * Runs inside the caller's transaction.
+   */
+  #sweepExpired(table: keyof typeof SWEPT): void {
+    const key = SWEPT[table];
+    this.#all(
+      `DELETE FROM ${table} WHERE ${key} IN (SELECT ${key} FROM ${table} ` +
+        "WHERE json_valid(record) AND json_extract(record, '$.expires_at_ms') < ? LIMIT ?)",
+      Date.now() + this.#clockOffset(),
+      SWEEP_LIMIT,
     );
   }
 

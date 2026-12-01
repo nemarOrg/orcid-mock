@@ -36,6 +36,9 @@ without a token of at least 32 visible American Standard Code for Information In
   Without it, the old token keeps working until the object hibernates or those 300 seconds pass.
 - Keep fixture data fictional.
   The token guards only the admin API: anyone who learns the Worker's address can use its OAuth flow and record API, sign in as any fixture user with `login_as`, and read whatever the fixture makes public, as with any mock reachable on the network.
-- Every value a public request makes the store keep is bounded, and request bodies are capped at 2 MiB, so one request cannot fill the storage; each sign-in still writes rows that stay until `POST /__admin/reset`.
+- Every value a public request makes the store keep is bounded, and request bodies are capped at 2 MiB, so one request cannot fill the storage.
+  Nor can request traffic grow it without bound: expired authorization codes and sessions are deleted as new ones are written, and each client keeps at most its newest 10,000 tokens, so a client that gets another loses its oldest.
+  Anyone who holds a client's secret, which for the starter clients is public, can therefore push that client's older tokens out.
+  What remains is those tokens, the codes issued in the last ten minutes, and the sessions started in the last 24 hours, so the live codes scale with the request rate times ten minutes, and the sessions with the rate times 24 hours.
 - Keep `workers_dev = false` unless you mean to use the `workers.dev` address, and route the Worker deliberately.
 - Cloudflare Access may sit in front of the Worker to keep it private; a test client then needs an Access service token.

@@ -561,6 +561,8 @@ Three grants are served:
 These are orcid-mock's own choices, each marked "orcid-mock choice" where it is implemented:
 
 - A code lives ten minutes and a session 24 hours of server time; ORCID documents only that a code works once.
+- Expired codes and sessions are deleted as new ones are written, and each client keeps at most its newest 10,000 tokens, revoked and expired ones included: storing another deletes its oldest.
+  ORCID keeps a token for 20 years, but a mock reachable on the network cannot keep every token it issues.
 - The sign-in page and `login_as` are orcid-mock's own, and a locked or deactivated user is refused with a 400 where real ORCID would refuse the sign-in.
 - The session cookie is `Secure` when `PUBLIC_BASE_URL` is https.
 - A `login_as` or sign-in form `orcid` that is missing, names no user, or names a locked or deactivated one is a 400 `invalid_request` with `error_description` first, like the other errors of this endpoint, and in UTF-8 because it echoes the iD sent.
@@ -908,7 +910,7 @@ Anything that breaks the named surface is a major version.
 
 ### Upgrading to 1.1.0
 
-1.1.0 adds the self-hosted Worker (path 3) and an optional admin token; paths 1 and 2 behave as before unless you set the token.
+1.1.0 adds the self-hosted Worker (path 3) and an optional admin token; paths 1 and 2 behave as before unless you set the token, except for two changes below: the 2,000-character cap, a fidelity correction ([Versioning](#versioning)), and the bounds on stored codes, sessions, and tokens.
 
 - The admin token is optional for local and CI use: without `ADMIN_TOKEN` or `--admin-token-file`, the admin API needs none, as in 1.0.0.
   The Worker requires it.
@@ -916,6 +918,7 @@ Anything that breaks the named surface is a major version.
   The helpers send it from `1.1.0` on, so an earlier helper cannot manage a mock that has a token.
 - `/oauth/authorize` now refuses a `nonce` or a `redirect_uri` longer than 2,000 characters, because ORCID cannot store one (its `nonce` column holds 2,000 characters, its `redirect_uri` column 355):
   such a `nonce` goes back to the redirect URI as `#error=invalid_request`, and such a `redirect_uri` is the `400` of an unregistered one.
+- In every mode, expired codes and sessions are deleted as new ones are written, and each client keeps its newest 10,000 tokens, so a mock that has issued more since its last reset has deleted that client's oldest ([OAuth: where ORCID is undocumented or unobserved](#oauth-where-orcid-is-undocumented-or-unobserved)).
 - The Worker entry is no longer a portability check: `src/worker.ts` and `wrangler.toml` are the self-hosted mode, and the binding `TENANT`, the class `OrcidMockTenant`, and the storage it writes are part of the public surface from 1.1.0 on ([ADR 0011](.context/decisions/0011-cloudflare-durable-objects-hosting.md)).
 
 ## Contributing
