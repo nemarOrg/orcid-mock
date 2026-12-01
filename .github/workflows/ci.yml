@@ -19,7 +19,7 @@ concurrency:
 env:
   # The BuildKit image the Docker steps use, pinned by digest like every other dependency here
   # (the release workflow uses the same one).
-  BUILDKIT_IMAGE: moby/buildkit:v0.33.0@sha256:6c2fa84a6b61ccd72899dde4239f8d5717f05f9a8ca6f3cad185fb1a95a94de3
+  BUILDKIT_IMAGE: moby/buildkit:v0.35.1@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c
 
 jobs:
   check:
