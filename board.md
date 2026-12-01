@@ -47,7 +47,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 
 | Item | Limit | Used | Resets | Notes |
 |---|---|---|---|---|
-| Agents today | 60 | 28 | daily | owner raised to 60 on 2026-11-30 19:3x (in session); was 30 (template 40) |
+| Agents today | 60 | 29 | daily | owner raised to 60 on 2026-11-30 19:3x (in session); was 30 (template 40) |
 | Agents this wave | 15 | 0 | wave | template default; no named waves in this plan (D13); applies only if a checkpoint names one |
 | Advisor consults | 10 | 1 | never | whole plan; lead tier, or Fable on the plan's frontier triggers (section 0.6); each also spends Agents today |
 
@@ -87,7 +87,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | B7 | [Release cut 1.1.0](../orcid-mock-plan/.context/plans/production/cards/B7.md) | - | worker-light | network | claude-worker | done | B6 | 134 | r1 merge (3 low docs findings out of scope, to the lead) | 2026-11-30T22:22 | 2h | merged as b3d397a; the owner tags in B8 |
 | B8 | [Owner: tag v1.1.0, release notes, verify](../orcid-mock-plan/.context/plans/production/cards/B8.md) | - | - | owner | - | done | B7 | - | - | 2026-11-30T22:33 | 1d | done: v1.1.0 run 46591942457 green; all acceptance pass; smoke 46593451782 green |
 | C1 | [Hosted policy ADR 0015](../orcid-mock-plan/.context/plans/production/cards/C1.md) | - | lead | network | claude-opus | done | B6 | 150 | r1 fix first; advisor consult 1; lead-c1-3 fix list verified by manager | 2026-12-01T01:06 | - | merged into epic d584daa (#150) |
-| C2 | [Tenant router, creation, renewal, TTL, operations](../orcid-mock-plan/.context/plans/production/cards/C2.md) | - | worker-hard | network | claude-worker | review | C1 | 151 | r1 panel 3: no critical; 2 important (expiry deletion lost on failure; refusals write to the directory), 14 smaller | 2026-12-01T07:39 | - | fix round 1 (lead-c2-1 plus panel, 20 items) with the worker |
+| C2 | [Tenant router, creation, renewal, TTL, operations](../orcid-mock-plan/.context/plans/production/cards/C2.md) | - | worker-hard | network | claude-worker | review | C1 | 151 | r1 panel 3: no critical; 2 important (expiry deletion lost on failure; refusals write to the directory), 14 smaller | 2026-12-01T07:39 | - | fix round 1 at 678d69e (1155 pass); r2 delta review (Opus medium); CI running |
 | C3 | [Creation page and quota](../orcid-mock-plan/.context/plans/production/cards/C3.md) | - | worker | network | - | todo | C2 | - | - | - | - | issue #140 |
 | C5 | [Deploy workflows, staging, probe](../orcid-mock-plan/.context/plans/production/cards/C5.md) | - | worker-hard | network | - | todo | C2 | - | - | - | - | issue #142 |
 | C4 | [Security review, threat model, policy](../orcid-mock-plan/.context/plans/production/cards/C4.md) | - | lead | network | - | todo | C3, C5 | - | - | - | - | issue #141 |
