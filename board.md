@@ -47,7 +47,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 
 | Item | Limit | Used | Resets | Notes |
 |---|---|---|---|---|
-| Agents today | 60 | 58 | daily | owner raised to 60 on 2026-11-30 19:3x (in session); was 30 (template 40) |
+| Agents today | 60 | 59 | daily | owner raised to 60 on 2026-11-30 19:3x (in session); was 30 (template 40) |
 | Agents this wave | 15 | 0 | wave | template default; no named waves in this plan (D13); applies only if a checkpoint names one |
 | Advisor consults | 10 | 3 | never | whole plan; lead tier, or Fable on the plan's frontier triggers (section 0.6); each also spends Agents today |
 
@@ -110,7 +110,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | C11 | [Redirect interstitial](../orcid-mock-plan/.context/plans/production/cards/C11.md) | - | worker-hard | network | claude-worker | review | C2 | 160 | - | 2026-12-01T11:44 | 1d | PR #160 at 35e3ffc, 1211 pass, conformance 21/21 mock and hosted; r1 panel of 2 |
 | C12 | [A tenant deletes itself](../orcid-mock-plan/.context/plans/production/cards/C12.md) | - | worker-light | network | - | todo | C10 | - | - | - | 4h | issue #157 |
 | C13 | [Hosted hardening](../orcid-mock-plan/.context/plans/production/cards/C13.md) | - | worker | network | - | todo | C10, C11 | - | - | - | 4h | issue #158 |
-| A5.9 | [Dependency round](../orcid-mock-plan/.context/plans/production/cards/A5.9.md) | - | worker-light | network | claude-worker | active | - | - | - | 2026-12-01T11:55 | 2h | issue #159 |
+| A5.9 | [Dependency round](../orcid-mock-plan/.context/plans/production/cards/A5.9.md) | - | worker-light | network | claude-worker | blocked | - | - | - | 2026-12-01T11:55 | 2h | stop: ws@8.21.0 High via miniflare (GHSA-37g9-w4hg-h9qr, fixed 8.23.0) outside the card; lead called |
 
 ## Questions
 
