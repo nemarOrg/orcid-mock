@@ -515,8 +515,10 @@ async function forward(
   const digest = await tenantDigest(id);
   failure.tenant = digest;
   const rest = end === -1 ? "/" : path.slice(end);
-  // A renewal is exempt from the budget, here and in the object, but not from the burst guard or
-  // the admin token, so a tenant that spent its window can still keep its state (lead-c3-1).
+  // A renewal skips this isolate's memory of a budget refusal, because only the object knows the
+  // tenant's admin token: the object exempts an authorized renewal from the budget and refuses
+  // any other past it, so a renewal without the token still meets the budget, there, and every
+  // renewal meets the burst guard below (lead-c3-1).
   const renewal = request.method === "POST" && rest === RENEW_PATH;
   // A tenant this isolate saw refused for its budget is refused here until its window ends,
   // without a Durable Object request (the lead's ruling lead-c1-1).

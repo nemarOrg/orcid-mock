@@ -13,13 +13,14 @@
 // While the storage is being deleted, every request answers 404 and no renewal is taken.
 // Each live request but a renewal counts against the tenant's budget, 10,000 in each 24-hour window
 // from its creation, past which it answers 429 until the window ends (ADR 0015, step C3).
-import { withAdminGate } from "../admin-gate";
+import { adminRefusal, withAdminGate } from "../admin-gate";
 import type { FetchHandler } from "../app";
 import { createMockApp } from "../bootstrap";
 import type { CoreConfig } from "../config";
 import { FixtureError, parseUsersFile } from "../fixtures/load";
 import { STARTER_USERS_FILE } from "../fixtures/starter";
 import { createLogger, type LogFields, type Logger } from "../log";
+import { requestTarget } from "../request-target";
 import { DurableObjectStore, type SqlStorageValue } from "../store/durable-object";
 import type { Snapshot } from "../store/types";
 import { isoTime } from "./directory";
@@ -229,6 +230,14 @@ export class HostedTenant {
       if (record === null || this.#ending || now >= record.expires_ms) {
         return tenantNotFound();
       }
+      // The raw path, as the entry compares it, so no request has to build the app to learn it.
+      const renewal = request.method === "POST" && requestTarget(request.url).path === RENEW_PATH;
+      // Only an authorized renewal is exempt from the budget (lead-c3-1); every other request,
+      // an unauthorized renewal included, spends it, or is refused before the app is built.
+      if (!renewal || !(await this.#renewalAuthorized(request, record))) {
+        const refused = this.#spend(record, now);
+        if (refused !== null) return refused;
+      }
       this.#served ??= this.#build(record);
       const building = this.#served;
       let served: Served;
@@ -240,13 +249,10 @@ export class HostedTenant {
         route = "build";
         throw error;
       }
-      // A renewal is exempt from the budget, but not from the admin token (lead-c3-1).
-      if (request.method === "POST" && served.getPath(request) === RENEW_PATH) {
+      if (renewal) {
         route = "renew";
         return await served.renew(request);
       }
-      const refused = this.#spend(record, now);
-      if (refused !== null) return refused;
       return await served.fetch(request);
     } catch (error) {
       this.#log.error("tenant_request_failed", {
@@ -387,6 +393,20 @@ export class HostedTenant {
     if (record === null || this.#ending) return null;
     const usage = this.#currentUsage(record, Date.now());
     return { window: usage.window, used: usage.used, refused: usage.refused };
+  }
+
+  /**
+   * Whether a renewal passes the admin gate that will answer it (ADR 0014): the same Origin, Host,
+   * and token checks, made here before the budget, so that only the tenant's own admin can renew
+   * past it. A renewal that fails them spends the budget like any request, and the gate refuses it.
+   */
+  async #renewalAuthorized(request: Request, record: TenantRecord): Promise<boolean> {
+    const refusal = await adminRefusal(
+      { method: request.method, path: RENEW_PATH, headers: request.headers },
+      record.base_url,
+      fromHex(record.admin_token_digest),
+    );
+    return refusal === null;
   }
 
   /**
