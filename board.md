@@ -47,7 +47,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 
 | Item | Limit | Used | Resets | Notes |
 |---|---|---|---|---|
-| Agents today | 60 | 11 | daily | owner raised to 60 on 2026-11-30 19:3x (in session); was 30 (template 40) |
+| Agents today | 60 | 12 | daily | owner raised to 60 on 2026-11-30 19:3x (in session); was 30 (template 40) |
 | Agents this wave | 15 | 0 | wave | template default; no named waves in this plan (D13); applies only if a checkpoint names one |
 | Advisor consults | 10 | 0 | never | whole plan; lead tier, or Fable on the plan's frontier triggers (section 0.6); each also spends Agents today |
 
@@ -86,7 +86,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | B6 | [Epic B final PR: seam review](../orcid-mock-plan/.context/plans/production/cards/B6.md) | - | reviewer | network | claude-worker | done | B5, A5.4 | 130 | seam r1 ready-with-fixes (lead-b6-1); delta r2 G3, G7 met | 2026-11-30T21:30 | 3h | #130 merged into main c4899d9 (regular merge) |
 | B7 | [Release cut 1.1.0](../orcid-mock-plan/.context/plans/production/cards/B7.md) | - | worker-light | network | claude-worker | done | B6 | 134 | r1 merge (3 low docs findings out of scope, to the lead) | 2026-11-30T22:22 | 2h | merged as b3d397a; the owner tags in B8 |
 | B8 | [Owner: tag v1.1.0, release notes, verify](../orcid-mock-plan/.context/plans/production/cards/B8.md) | - | - | owner | - | done | B7 | - | - | 2026-11-30T22:33 | 1d | done: v1.1.0 run 46591942457 green; all acceptance pass; smoke 46593451782 green |
-| C1 | [Hosted policy ADR 0015](../orcid-mock-plan/.context/plans/production/cards/C1.md) | - | lead | network | claude-opus | active | B6 | - | - | 2026-12-01T01:06 | - | issue #138 |
+| C1 | [Hosted policy ADR 0015](../orcid-mock-plan/.context/plans/production/cards/C1.md) | - | lead | network | claude-opus | active | B6 | 150 | - | 2026-12-01T01:06 | - | PR #150 at 5cccbdc into epic, checks green; 3 design questions to the lead before review |
 | C2 | [Tenant router, creation, renewal, TTL, operations](../orcid-mock-plan/.context/plans/production/cards/C2.md) | - | worker-hard | network | - | todo | C1 | - | - | - | - | issue #139 |
 | C3 | [Creation page and quota](../orcid-mock-plan/.context/plans/production/cards/C3.md) | - | worker | network | - | todo | C2 | - | - | - | - | issue #140 |
 | C5 | [Deploy workflows, staging, probe](../orcid-mock-plan/.context/plans/production/cards/C5.md) | - | worker-hard | network | - | todo | C2 | - | - | - | - | issue #142 |
@@ -104,7 +104,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | A5.5 | [Track A seam fixes, ADR 0021](../orcid-mock-plan/.context/plans/production/cards/A5.5.md) | - | worker | network | claude-worker | done | A5.2 | 127 | r1 fix first (lead-a55-1); fix round verified by manager | 2026-11-30T19:15 | 4h | merged 9cbe22c (#127); delta seam review of goals 6-7 running (A5.2's reviewer) |
 | A5.6 | [Release records, ADR 0022](../orcid-mock-plan/.context/plans/production/cards/A5.6.md) | - | worker-light | network | claude-worker | done | A5.4 | 131 | r1 fix first; fix round verified by manager | 2026-11-30T21:30 | 2h | merged dd42b42 (#131); next epic sync takes ADR 0022 in by script |
 | B6.1 | [Sweep expired codes and sessions, cap tokens](../orcid-mock-plan/.context/plans/production/cards/B6.1.md) | - | worker-hard | network | claude-worker | done | - | 133 | r1 panel 2: 6 sugg 2 nits; fix round verified by manager | 2026-11-30T21:40 | 1d | merged into epic e6fc1d4 (#133); epic sync ba2c9a8, 1095 pass |
-| A5.7 | [Manual pins and release-run warnings](../orcid-mock-plan/.context/plans/production/cards/A5.7.md) | - | worker | network | claude-worker | review | - | 148 | r1 merge, 2 nits; card greps 3-4 card defects | 2026-12-01T01:06 | 4h | nits with the worker, then merge |
+| A5.7 | [Manual pins and release-run warnings](../orcid-mock-plan/.context/plans/production/cards/A5.7.md) | - | worker | network | claude-worker | done | - | 148 | r1 merge, 2 nits fixed; manager verified | 2026-12-01T01:06 | 4h | merged a2d9997 (#148) |
 | A5.8 | [Docs follow-ups after 1.1.0](../orcid-mock-plan/.context/plans/production/cards/A5.8.md) | - | worker-light | network | claude-worker | review | - | 149 | r1 merge, 2 nits | 2026-12-01T01:06 | 2h | nits with the worker, then merge |
 
 ## Questions
