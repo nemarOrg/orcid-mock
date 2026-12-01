@@ -15,7 +15,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { deriveTenantKeys, mintTenantId, tenantDigest, toHex } from "../src/hosted/ids";
 import { REDIRECT_URI } from "./helpers/oauth";
-import { startTestIssuer, type TestIssuer } from "./helpers/oidc-issuer";
+import { startTestIssuer, TEST_OWNER_ID, type TestIssuer } from "./helpers/oidc-issuer";
 import {
   bundleWorker,
   type RunningWorker,
@@ -67,6 +67,8 @@ beforeAll(async () => {
       ADMIN_TOKEN: OPERATOR_TOKEN,
       TENANT_ID_KEY,
       TEST_ONLY_OIDC_ISSUER: issuer.url,
+      // The test issuer's owner (ADR 0024); tests/hosted-allowlist.test.ts tests the list.
+      ALLOWED_OWNER_IDS: TEST_OWNER_ID,
     },
     persistDir,
     quiet: true,
@@ -144,6 +146,8 @@ async function createTenant(repositoryId = newRepository()): Promise<Tenant> {
 interface Listed {
   digest: string;
   creator: string;
+  owner: string | null;
+  pool: boolean;
   state: "pending" | "live" | "expired";
   created_at: string;
   expires_at: string;
@@ -155,6 +159,8 @@ interface Directory {
     digest: string;
     objectId: string;
     creator: string;
+    owner: string;
+    pool: boolean;
     createdMs: number;
     expiresMs: number;
   }): Promise<void>;
@@ -171,6 +177,8 @@ const fakeRow = (char: string, createdMs: number, expiresMs: number) => ({
   digest: char.repeat(64),
   objectId: char.repeat(64),
   creator: char.repeat(64),
+  owner: char.repeat(64),
+  pool: false,
   createdMs,
   expiresMs,
 });
@@ -878,6 +886,8 @@ describe("operations", () => {
       "creation_enabled",
       "creations_today",
       "live_tenants",
+      "pool_creations_today",
+      "pool_live_tenants",
       "refusals_today",
       "serving_enabled",
     ]);

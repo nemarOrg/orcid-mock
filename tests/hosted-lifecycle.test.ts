@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Json } from "miniflare";
 import { tenantDigest } from "../src/hosted/ids";
-import { startTestIssuer, type TestIssuer } from "./helpers/oidc-issuer";
+import { startTestIssuer, TEST_OWNER_ID, type TestIssuer } from "./helpers/oidc-issuer";
 import {
   bundleWorker,
   loggedLines,
@@ -59,6 +59,8 @@ function bindings(changes: Record<string, Json | undefined> = {}): Record<string
     ADMIN_TOKEN: OPERATOR_TOKEN,
     TENANT_ID_KEY,
     TEST_ONLY_OIDC_ISSUER: issuer.url,
+    // The test issuer's owner (ADR 0024); tests/hosted-allowlist.test.ts tests the list.
+    ALLOWED_OWNER_IDS: TEST_OWNER_ID,
     ...changes,
   };
   return Object.fromEntries(
