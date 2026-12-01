@@ -13,14 +13,15 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { getContainerRuntimeClient } from "testcontainers";
-import { OrcidMockError, type OrcidMockUser } from "../src/client";
+import { OrcidMockClient, OrcidMockError, type OrcidMockUser } from "../src/client";
 import { resolveImage } from "../src/shared";
+import { startOrConnect } from "../src/start";
 import {
   OrcidMockContainer,
   OrcidMockStartError,
   type StartedOrcidMockContainer,
 } from "../src/testcontainers";
-import { withEnv } from "./support";
+import { newAdminToken, withEnv } from "./support";
 
 setDefaultTimeout(120_000);
 
@@ -204,6 +205,69 @@ describe("OrcidMockContainer", () => {
       expect((await mock.client.users()).length).toBe(3);
     } finally {
       await other.stop();
+    }
+  });
+});
+
+describe("an admin token", () => {
+  test("withAdminToken makes the container require it and its client send it", async () => {
+    const token = newAdminToken();
+    await withEnv("ORCID_MOCK_ADMIN_TOKEN", undefined, async () => {
+      const guarded = await new OrcidMockContainer().withAdminToken(token).start();
+      try {
+        expect(await guarded.client.reset()).toEqual({ status: "ok", users: 3, clients: 2 });
+        const [alder] = await guarded.client.users();
+        if (!alder?.orcid) throw new Error("the starter has users");
+        expect((await guarded.client.signIn({ orcid: alder.orcid })).orcid).toBe(alder.orcid);
+        const refused = await new OrcidMockClient(guarded.baseUrl).users().then(
+          () => null,
+          (error: unknown) => error,
+        );
+        expect(refused).toBeInstanceOf(OrcidMockError);
+        expect((refused as OrcidMockError).status).toBe(401);
+        expect((refused as OrcidMockError).message).toContain("ORCID_MOCK_ADMIN_TOKEN");
+      } finally {
+        await guarded.stop();
+      }
+    });
+  });
+
+  test("withAdminToken with an empty string counts as not given, so the variable applies", async () => {
+    const token = newAdminToken();
+    const guarded = await withEnv("ORCID_MOCK_ADMIN_TOKEN", token, () =>
+      new OrcidMockContainer().withAdminToken("").start(),
+    );
+    try {
+      expect((await guarded.client.users()).length).toBe(3);
+      const refused = await withEnv("ORCID_MOCK_ADMIN_TOKEN", undefined, () =>
+        new OrcidMockClient(guarded.baseUrl).users().then(
+          () => null,
+          (error: unknown) => error,
+        ),
+      );
+      expect((refused as OrcidMockError | null)?.status).toBe(401);
+    } finally {
+      await guarded.stop();
+    }
+  });
+
+  test("startOrConnect starts the container with ORCID_MOCK_ADMIN_TOKEN", async () => {
+    const token = newAdminToken();
+    const started = await withEnv("ORCID_MOCK_URL", undefined, () =>
+      withEnv("ORCID_MOCK_ADMIN_TOKEN", token, () => startOrConnect()),
+    );
+    try {
+      expect(started.mode).toBe("container");
+      expect((await started.client.users()).length).toBe(3);
+      const refused = await withEnv("ORCID_MOCK_ADMIN_TOKEN", undefined, () =>
+        new OrcidMockClient(started.baseUrl).users().then(
+          () => null,
+          (error: unknown) => error,
+        ),
+      );
+      expect((refused as OrcidMockError | null)?.status).toBe(401);
+    } finally {
+      await started.stop();
     }
   });
 });

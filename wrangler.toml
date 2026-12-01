@@ -1,18 +1,21 @@
-# A private orcid-mock on your own Cloudflare account, for a portability check and for trying the
-# Worker build. This is the smoke-test entry, not the hosted mode: it serves the bundled starter
-# users from memory, one store per isolate, with no persistence (see the header of src/worker.ts).
+# orcid-mock as a self-hosted Worker on your own Cloudflare account (path 3, from 1.1.0): one
+# durable mock, its state in a SQLite-backed Durable Object (README, "Self-hosted on Cloudflare").
 #
-# WARNING: a deployed Worker is reachable from the internet and exposes the unauthenticated admin
-# API (every fixture user and client secret, and a reset or rewrite of all state). Deploy it only
-# where that is acceptable, and put Cloudflare Access or another gate in front of it.
-# `workers_dev = false` below keeps it off the public *.workers.dev address until you route it
+# A deployed Worker is reachable from the internet, so it needs two settings before it serves:
+#   PUBLIC_BASE_URL   the URL callers reach it at, a variable: set it in [vars] below or pass
+#                     `--var PUBLIC_BASE_URL:https://...` to `wrangler deploy`
+#   ADMIN_TOKEN       the admin API's bearer token, at least 32 visible ASCII characters, a secret:
+#                     `bun x wrangler@4 secret put ADMIN_TOKEN`
+# Without either, every request answers 500 and names the missing one. Every fixture user and
+# client secret is one admin call away, so keep the token secret and the fixture data fictional.
+# `workers_dev = false` keeps the Worker off the public *.workers.dev address until you route it
 # deliberately.
 #
-#   bun x wrangler deploy --dry-run --outdir dist/worker   bundle it without deploying
-#   bun x wrangler dev                                     run it locally in workerd
+#   bun x wrangler@4 deploy                                  deploy it (the current Wrangler 4)
+#   bun x wrangler deploy --dry-run --outdir dist/worker     bundle it without deploying (with
+#                                                            the pinned Wrangler, as the tests do)
 #
-# Set PUBLIC_BASE_URL to the URL callers reach the Worker at, either below or with
-# `wrangler deploy --var PUBLIC_BASE_URL:https://...`; without it every request answers 500.
+# The repository pins Wrangler 4.116.0 for its own tests only, so keep to keys that it accepts.
 name = "orcid-mock"
 main = "src/worker.ts"
 # Must not be later than the date of the workerd that runs it (the test uses this same value).
@@ -22,4 +25,15 @@ compatibility_date = "2026-07-01"
 workers_dev = false
 
 # [vars]
-# PUBLIC_BASE_URL = "https://orcid-mock.example.workers.dev"
+# PUBLIC_BASE_URL = "https://orcid-mock.example.com"
+
+# The binding and the class name are a supported surface from 1.1.0 on. Storage belongs to the
+# class name, so renaming the class needs a `renamed_classes` migration (ADR 0012); a released
+# migration is never edited or removed, only followed by a new one.
+[[durable_objects.bindings]]
+name = "TENANT"
+class_name = "OrcidMockTenant"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["OrcidMockTenant"]

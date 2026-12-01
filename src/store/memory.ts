@@ -21,6 +21,16 @@ const EMPTY_BASELINE: Snapshot = {
   next_mint_seq: 1,
 };
 
+/** The most expired codes, or sessions, that one putCode, or putSession, deletes. */
+const SWEEP_LIMIT = 100;
+
+/**
+ * orcid-mock choice: a client keeps at most 10,000 tokens, revoked and expired ones included, and
+ * storing one more deletes its oldest. ORCID keeps a token for 20 years, and a mock reachable on
+ * the network cannot (ADR 0012).
+ */
+const MAX_TOKENS_PER_CLIENT = 10_000;
+
 export class MemoryStore implements Store {
   #users = new Map<string, StoredUser>();
   #clients = new Map<string, StoredClient>();
@@ -28,6 +38,8 @@ export class MemoryStore implements Store {
   /** Keyed by access token; the refresh token has its own index into this map. */
   #tokens = new Map<string, TokenRecord>();
   #refreshIndex = new Map<string, string>();
+  /** The access tokens of each client, for the bound on the tokens a client keeps. */
+  #clientTokens = new Map<string, Set<string>>();
   #sessions = new Map<string, Session>();
   #putCode = EMPTY_BASELINE.next_put_code;
   #mintSeq = EMPTY_BASELINE.next_mint_seq;
@@ -62,10 +74,8 @@ export class MemoryStore implements Store {
     for (const [code, record] of this.#codes) {
       if (record.orcid === orcid) this.#codes.delete(code);
     }
-    for (const [access, token] of this.#tokens) {
-      if (token.orcid !== orcid) continue;
-      this.#tokens.delete(access);
-      this.#refreshIndex.delete(token.refresh_token);
+    for (const token of this.#tokens.values()) {
+      if (token.orcid === orcid) this.#deleteToken(token);
     }
     for (const [id, session] of this.#sessions) {
       if (session.orcid === orcid) this.#sessions.delete(id);
@@ -89,6 +99,8 @@ export class MemoryStore implements Store {
   }
 
   async putCode(code: AuthCode): Promise<void> {
+    // No await between the sweep and the write, so they happen in one step.
+    this.#sweepExpired(this.#codes);
     this.#codes.set(code.code, structuredClone(code));
   }
 
@@ -134,6 +146,7 @@ export class MemoryStore implements Store {
   }
 
   async putSession(session: Session): Promise<void> {
+    this.#sweepExpired(this.#sessions);
     this.#sessions.set(session.id, structuredClone(session));
   }
 
@@ -195,20 +208,87 @@ export class MemoryStore implements Store {
     this.#codes.clear();
     this.#tokens.clear();
     this.#refreshIndex.clear();
+    this.#clientTokens.clear();
     this.#sessions.clear();
     this.#clockOffsetMs = 0;
     // The signing key is kept: a client that cached the JWKS stays valid across resets.
   }
 
+  /**
+   * Deletes up to SWEEP_LIMIT records that expired before server time, the time every expiry
+   * check uses; the caller still checks the expiry of what it reads.
+   */
+  #sweepExpired<T extends { expires_at_ms: number }>(records: Map<string, T>): void {
+    const now = Date.now() + this.#clockOffsetMs;
+    let deleted = 0;
+    for (const [key, record] of records) {
+      if (deleted === SWEEP_LIMIT) return;
+      if (record.expires_at_ms < now) {
+        records.delete(key);
+        deleted++;
+      }
+    }
+  }
+
+  /**
+   * Stores a token, then deletes its client's oldest other tokens, by `issued_at_ms` and then by
+   * access token, until the client keeps MAX_TOKENS_PER_CLIENT, as DurableObjectStore does; the
+   * token written is never deleted, even when it is the oldest.
+   */
   #insertToken(token: TokenRecord): void {
     const replaced = this.#tokens.get(token.access_token);
-    if (replaced) this.#refreshIndex.delete(replaced.refresh_token);
+    if (replaced) this.#deleteToken(replaced);
     this.#tokens.set(token.access_token, token);
     this.#refreshIndex.set(token.refresh_token, token.access_token);
+    const own = this.#clientTokens.get(token.client_id) ?? new Set<string>();
+    this.#clientTokens.set(token.client_id, own.add(token.access_token));
+    while (own.size > MAX_TOKENS_PER_CLIENT) {
+      let oldest: TokenRecord | undefined;
+      for (const access of own) {
+        if (access === token.access_token) continue;
+        const candidate = this.#tokens.get(access);
+        if (candidate === undefined) {
+          throw new Error(`MemoryStore lists a token of ${token.client_id} that it does not hold`);
+        }
+        if (oldest === undefined || isOlder(candidate, oldest)) oldest = candidate;
+      }
+      // Unreachable: more than MAX_TOKENS_PER_CLIENT entries hold one besides the token written.
+      if (oldest === undefined) return;
+      this.#deleteToken(oldest);
+    }
+  }
+
+  /** Deletes a token with its refresh-token index entry and its place among its client's tokens. */
+  #deleteToken(token: TokenRecord): void {
+    this.#tokens.delete(token.access_token);
+    this.#forgetRefresh(token);
+    const own = this.#clientTokens.get(token.client_id);
+    own?.delete(token.access_token);
+    if (own?.size === 0) this.#clientTokens.delete(token.client_id);
+  }
+
+  /**
+   * Drops a token's refresh token from the index while the index still points at that token;
+   * a later token stored with the same refresh token keeps it, as in DurableObjectStore.
+   */
+  #forgetRefresh(token: TokenRecord): void {
+    if (this.#refreshIndex.get(token.refresh_token) === token.access_token) {
+      this.#refreshIndex.delete(token.refresh_token);
+    }
   }
 
   #byRefresh(refreshToken: string): TokenRecord | undefined {
     const access = this.#refreshIndex.get(refreshToken);
     return access === undefined ? undefined : this.#tokens.get(access);
   }
+}
+
+/**
+ * Whether `a` was issued before `b`, or at the same time with an access token that sorts first.
+ * Access tokens are UUIDs, whose order is the same by UTF-16 code unit, as here, and by UTF-8
+ * byte, as in DurableObjectStore's SQLite.
+ */
+function isOlder(a: TokenRecord, b: TokenRecord): boolean {
+  if (a.issued_at_ms !== b.issued_at_ms) return a.issued_at_ms < b.issued_at_ms;
+  return a.access_token < b.access_token;
 }

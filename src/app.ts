@@ -15,9 +15,17 @@ export interface AppDeps {
   config: CoreConfig;
   store: Store;
   log: Logger;
+  /**
+   * The SHA-256 digest of the admin API's bearer token, or null or absent for none (ADR 0014).
+   * The admin router's middleware checks it; `createMockApp` also checks it in front of Hono.
+   */
+  adminTokenDigest?: Uint8Array | null;
 }
 
 export type AppEnv = { Variables: { deps: AppDeps } };
+
+/** What every entry that serves the app calls, and what each wrapper around it returns. */
+export type FetchHandler = Hono<AppEnv>["fetch"];
 
 /** Which error shape a path answers in: ORCID's record API, OAuth, or the admin API. */
 function errorFamily(path: string): "record" | "oauth" | "admin" {

@@ -146,10 +146,21 @@ export interface Store {
   listClients(): Promise<StoredClient[]>;
   upsertClient(client: StoredClient): Promise<"created" | "replaced">;
 
+  /**
+   * Also deletes, in the same atomic step, up to 100 stored codes that expired before server time
+   * (wall time plus the clock offset), never one that has not; the caller still checks the expiry
+   * of a code it takes, and the code written is kept whatever its expiry.
+   */
   putCode(code: AuthCode): Promise<void>;
   /** Atomic take-and-delete: a second call for the same code gets null. */
   consumeCode(code: string): Promise<AuthCode | null>;
 
+  /**
+   * Stores the token, then deletes, in the same atomic step, the oldest other tokens of the same
+   * client, by `issued_at_ms` and then by access token, each with its refresh token, until the
+   * client keeps 10,000: the token written, which is never deleted, and its newest others. Revoked
+   * and expired tokens count. `rotateRefresh` stores its new token under the same bound.
+   */
   putTokens(token: TokenRecord): Promise<void>;
   /** Revoked and expired tokens are returned as stored; the caller checks both. */
   getAccessToken(accessToken: string): Promise<TokenRecord | null>;
@@ -163,6 +174,7 @@ export interface Store {
   /** Takes an access or a refresh token and revokes the pair; false if it is unknown. */
   revoke(token: string): Promise<boolean>;
 
+  /** Also deletes up to 100 expired sessions, as `putCode` does codes. */
   putSession(session: Session): Promise<void>;
   getSession(id: string): Promise<Session | null>;
   deleteSession(id: string): Promise<void>;

@@ -21,6 +21,27 @@ import { currentSession, startSession } from "./session";
 
 type Ctx = Context<AppEnv>;
 
+/**
+ * The longest `redirect_uri` and `nonce` an authorization request may carry, in characters. A code
+ * stores both, and every token issued from it copies the `nonce`, so this bounds what one public
+ * request can make the store keep (ADR 0012). It is the width of ORCID's own `nonce` column, and
+ * more than its `redirect_uri` column (355), so no request that ORCID can store is refused: table
+ * `oauth2_authoriziation_code_detail` in
+ * https://github.com/ORCID/ORCID-Source/blob/454e9f04ed09d75c6f2a0739377b2dea9e2739f5/docker-entrypoint-initdb.d/4-orcid-schema.sql
+ * A PostgreSQL `character varying` counts characters, not UTF-16 code units, and so does this.
+ */
+const MAX_STORED_PARAMETER_CHARACTERS = 2000;
+
+/** Whether `value` has more than `max` characters (code points), without counting a long one through. */
+function longerThan(value: string, max: number): boolean {
+  // A code point is one or two UTF-16 code units.
+  if (value.length <= max) return false;
+  if (value.length > 2 * max) return true;
+  let count = 0;
+  for (const _ of value) if (++count > max) return true;
+  return false;
+}
+
 /** A request that passed ORCID's up-front checks: a known client, a registered redirect URI. */
 interface AuthorizeRequest {
   params: URLSearchParams;
@@ -77,8 +98,14 @@ async function checkRequest(
   // ORCID never redirects to an unverified redirect_uri. The current server's body for a mismatch
   // is unobserved, so orcid-mock keeps the text of the legacy implementation (removed upstream):
   // https://github.com/ORCID/ORCID-Source/blob/7eeb1e7709760f328f5d3f72ebf2629f0a5d54c9/orcid-web/src/main/java/org/orcid/frontend/oauth2/OauthController.java#L442-L447
+  // orcid-mock choice: a redirect URI too long to store counts as unregistered, so it gets the same
+  // 400 and is never redirected to (MAX_STORED_PARAMETER_CHARACTERS).
   const redirectUri = params.get("redirect_uri");
-  if (!redirectUri || !redirectUriMatches(redirectUri, client.redirect_uris)) {
+  if (
+    !redirectUri ||
+    longerThan(redirectUri, MAX_STORED_PARAMETER_CHARACTERS) ||
+    !redirectUriMatches(redirectUri, client.redirect_uris)
+  ) {
     return fail(
       authorizeError(
         c,
@@ -111,6 +138,17 @@ async function checkRequest(
     return fail(errorRedirect(c, redirectUri, "invalid_scope"));
   }
 
+  // orcid-mock choice: a nonce too long to store (MAX_STORED_PARAMETER_CHARACTERS) goes back to
+  // the client in the fragment form above, before any code is issued, as `invalid_request`
+  // (RFC 6749, section 4.1.2.1). What ORCID does is unobserved, and its front end hands back only
+  // `login_required`, `interaction_required`, `invalid_scope`, and `unsupported_response_type`
+  // (the first link above), so the code is the mock's. `state` has no limit: it is returned, never
+  // stored.
+  const nonce = params.get("nonce") || null;
+  if (nonce !== null && longerThan(nonce, MAX_STORED_PARAMETER_CHARACTERS)) {
+    return fail(errorRedirect(c, redirectUri, "invalid_request"));
+  }
+
   return {
     ok: true,
     request: {
@@ -119,7 +157,7 @@ async function checkRequest(
       redirectUri,
       scopes,
       state: params.get("state"),
-      nonce: params.get("nonce") || null,
+      nonce,
     },
   };
 }

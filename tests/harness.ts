@@ -27,16 +27,22 @@ export interface TestServer {
   admin<T = unknown>(method: string, path: string, body?: unknown): Promise<AdminResponse<T>>;
 }
 
-/** Starts the real server on a free port, in this process, with logging off. */
+/**
+ * Starts the real server on a free port, in this process, with logging off. With `adminToken`, the
+ * server requires it on the admin API (ADR 0014), and `admin` and `reset` send it.
+ */
 export async function startTestServer(
-  opts: { users?: unknown; publicBaseUrl?: string } = {},
+  opts: { users?: unknown; publicBaseUrl?: string; adminToken?: string } = {},
 ): Promise<TestServer> {
   const server = await startServer({
     port: 0,
     quiet: true,
     ...(opts.users === undefined ? {} : { users: opts.users }),
     ...(opts.publicBaseUrl === undefined ? {} : { publicBaseUrl: opts.publicBaseUrl }),
+    ...(opts.adminToken === undefined ? {} : { adminToken: opts.adminToken }),
   });
+  const authorization: Record<string, string> =
+    opts.adminToken === undefined ? {} : { authorization: `Bearer ${opts.adminToken}` };
   const baseUrl = `http://127.0.0.1:${server.port}`;
 
   const admin = async <T = unknown>(
@@ -48,8 +54,11 @@ export async function startTestServer(
     const response = await fetch(url, {
       method,
       ...(body === undefined
-        ? {}
-        : { headers: { "content-type": "application/json" }, body: JSON.stringify(body) }),
+        ? { headers: authorization }
+        : {
+            headers: { ...authorization, "content-type": "application/json" },
+            body: JSON.stringify(body),
+          }),
     });
     const text = await response.text();
     let parsed: unknown;
