@@ -1,0 +1,86 @@
+// The hosted mode's creation quotas and request budgets (Architecture Decision Record (ADR) 0015,
+// decision D11, step C3), and the pure arithmetic behind their `Retry-After` values.
+//
+// The exact counts live in Durable Objects: the creator's hourly quota in its `OrcidMockLimiter`
+// (src/hosted/limiter.ts), the daily and live caps in the directory, and a tenant's budget in its
+// own object. Cloudflare's rate-limit binding counts approximately and per location, over 10 or 60
+// seconds only, so the two bindings here are burst guards and nothing more
+// (https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/, modified
+// 2026-11-12, read 2026-12-01: "Rate limits are approximate and apply separately in each
+// Cloudflare location", and the period "Must be either 10 or 60").
+
+/** At most 10 creations an hour per creator (ADR 0015). */
+export const CREATOR_HOURLY_CREATIONS = 10;
+export const CREATOR_QUOTA_WINDOW_MS = 60 * 60 * 1000;
+/** At most 300 creations a Coordinated Universal Time (UTC) day, and 100 live tenants, in all. */
+export const DAILY_CREATIONS = 300;
+export const LIVE_TENANTS = 100;
+/** At most 10,000 requests per tenant in each 24-hour window from its creation (lead-c1-3). */
+export const TENANT_DAILY_REQUESTS = 10_000;
+export const BUDGET_WINDOW_MS = 24 * 60 * 60 * 1000;
+/** A tenant writes its count every 100 requests, so an eviction loses at most 99 (ADR 0015). */
+export const BUDGET_WRITE_EVERY = 100;
+/** The key of the creation burst guard: one count for every creation in a location. */
+export const CREATION_BURST_KEY = "creation";
+/** The period of both burst guards, in seconds, which their `Retry-After` names. */
+export const BURST_PERIOD_SECONDS = 60;
+
+/** What the hosted entry uses of a rate-limit binding. */
+export interface RateLimiterLike {
+  limit(options: { key: string }): Promise<{ success: boolean }>;
+}
+
+/** A refusal's scope, which `GET /tenants/metrics` counts it by. */
+export type CreationCapScope = "daily" | "live";
+
+/**
+ * Whole seconds from `nowMs` until `untilMs`, rounded up and at least 1, as `Retry-After` takes
+ * them (RFC 9110, section 10.2.3).
+ */
+export function retryAfterSeconds(untilMs: number, nowMs: number): number {
+  return Math.max(1, Math.ceil((untilMs - nowMs) / 1000));
+}
+
+/** The next 00:00 UTC after `nowMs`, in epoch milliseconds. */
+export function nextUtcMidnight(nowMs: number): number {
+  const day = new Date(nowMs);
+  return Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate() + 1);
+}
+
+/**
+ * The budget window that `nowMs` falls in, for a tenant created at `createdMs`: windows of
+ * `windowMs` counted from the creation, whatever the UTC date, so that a tenant of 24 hours that
+ * spans two UTC days still gets one budget, not two (the lead's ruling lead-c1-3).
+ */
+export function budgetWindow(
+  createdMs: number,
+  nowMs: number,
+  windowMs: number,
+): { index: number; endsMs: number } {
+  const index = Math.max(0, Math.floor((nowMs - createdMs) / windowMs));
+  return { index, endsMs: createdMs + (index + 1) * windowMs };
+}
+
+/**
+ * The tenants this isolate has seen refused for their budget, by the id's digest, until the end of
+ * the window the refusal named, so that later requests are refused here without addressing the
+ * object (the lead's ruling lead-c1-1). Only tenants that exist reach it, and at most 100 are live,
+ * so it stays small; entries are dropped once their window ends.
+ */
+export class BudgetRefusals {
+  readonly #until = new Map<string, number>();
+
+  /** The end of the refusal's window, or null when the tenant is not known to be refused. */
+  refusedUntil(digest: string, nowMs: number): number | null {
+    const until = this.#until.get(digest);
+    if (until === undefined) return null;
+    if (until > nowMs) return until;
+    this.#until.delete(digest);
+    return null;
+  }
+
+  remember(digest: string, untilMs: number, nowMs: number): void {
+    for (const [known, until] of this.#until) if (until <= nowMs) this.#until.delete(known);
+    if (untilMs > nowMs) this.#until.set(digest, untilMs);
+  }
+}

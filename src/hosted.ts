@@ -5,13 +5,15 @@
 //
 // The Worker routes (src/hosted/router.ts); `OrcidMockHostedTenant` holds one tenant's app and
 // store (src/hosted/tenant.ts); `OrcidMockDirectory`, one object named `directory`, holds the
-// registry and the counts (src/hosted/directory.ts). Both class names are frozen from 1.2.0 on,
-// because a namespace's objects and their storage belong to its class name (ADR 0012).
+// registry, the counts, and the global creation caps (src/hosted/directory.ts); and
+// `OrcidMockLimiter`, one object per creator pseudonym, holds that creator's hourly quota
+// (src/hosted/limiter.ts). The three class names are frozen from 1.2.0 on, because a namespace's
+// objects and their storage belong to its class name (ADR 0012).
 //
-// Both classes extend the runtime's `DurableObject`, the only way their methods can be called by
+// The classes extend the runtime's `DurableObject`, the only way their methods can be called by
 // remote procedure call (RPC), which is how the Worker provisions a tenant and talks to the
 // directory (the lead's ruling lead-c1-3). That import makes this the one module under src/ that
-// only workerd can load (ADR 0023), so it holds only the import, the default export, and the two
+// only workerd can load (ADR 0023), so it holds only the import, the default export, and the
 // classes, which delegate; everything they use lives under src/hosted/ and is portable (ADR 0002).
 //
 // Workers forbid random values, outbound requests, and code generation while a module is being
@@ -19,14 +21,19 @@
 import { DurableObject } from "cloudflare:workers";
 import { Directory } from "./hosted/directory";
 import { createIsolate, directoryOf, tenantDestroyerOf } from "./hosted/entry";
+import { type Acquired, CreatorLimiter } from "./hosted/limiter";
+import { CREATOR_QUOTA_WINDOW_MS } from "./hosted/quotas";
 import { type ExecutionContextLike, handleHostedRequest } from "./hosted/router";
 import type { HostedEnv } from "./hosted/settings";
 import { HostedTenant } from "./hosted/tenant";
 import type {
+  BudgetUsage,
+  CreationCaps,
   DirectoryMetrics,
   HostedState,
   ListedTenant,
   ProvisionRequest,
+  Registration,
   RegistryRow,
 } from "./hosted/types";
 
@@ -68,6 +75,10 @@ export class OrcidMockHostedTenant extends DurableObject<HostedEnv> {
   destroy(): Promise<boolean> {
     return this.#tenant.destroy();
   }
+
+  budget(): BudgetUsage | null {
+    return this.#tenant.budget();
+  }
 }
 
 /**
@@ -87,8 +98,8 @@ export class OrcidMockDirectory extends DurableObject<HostedEnv> {
     return Response.json({ error: "not_found" }, { status: 404 });
   }
 
-  register(row: RegistryRow): Promise<void> {
-    return this.#directory.register(row);
+  register(row: RegistryRow, caps?: CreationCaps): Promise<Registration> {
+    return this.#directory.register(row, caps);
   }
 
   confirmed(digest: string, refusals?: Record<string, number>): boolean {
@@ -130,5 +141,36 @@ export class OrcidMockDirectory extends DurableObject<HostedEnv> {
   /** The hourly sweep of rows long past their expiry. */
   alarm(): Promise<void> {
     return this.#directory.alarm();
+  }
+}
+
+/**
+ * One creator's hourly creation quota, named by the creator pseudonym; called by the Worker only,
+ * through RPC. The class name is frozen from 1.2.0 on.
+ */
+export class OrcidMockLimiter extends DurableObject<HostedEnv> {
+  readonly #limiter: CreatorLimiter;
+
+  constructor(ctx: HostedState, env: HostedEnv) {
+    super(ctx, env);
+    this.#limiter = new CreatorLimiter(ctx.storage);
+  }
+
+  /** The limiter takes no request; only its methods are called. */
+  fetch(): Response {
+    return Response.json({ error: "not_found" }, { status: 404 });
+  }
+
+  acquire(limit: number, windowMs: number): Promise<Acquired> {
+    return this.#limiter.acquire(limit, windowMs);
+  }
+
+  release(atMs: number): void {
+    this.#limiter.release(atMs);
+  }
+
+  /** Clears the storage once the creator's last creation has left the hour. */
+  alarm(): Promise<void> {
+    return this.#limiter.alarm(CREATOR_QUOTA_WINDOW_MS);
   }
 }

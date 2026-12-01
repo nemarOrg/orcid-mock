@@ -55,9 +55,31 @@ class_name = "OrcidMockHostedTenant"
 name = "DIRECTORY"
 class_name = "OrcidMockDirectory"
 
+[[durable_objects.bindings]]
+name = "LIMITER"
+class_name = "OrcidMockLimiter"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["OrcidMockHostedTenant", "OrcidMockDirectory"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["OrcidMockLimiter"]
+
+# The burst guards of ADR 0015: approximate, counted per Cloudflare location, over 10 or 60 seconds
+# only, so the exact quotas live in Durable Objects (decision D11). Bindings that share a
+# `namespace_id` on one account share their counts, and the account is shared, so each binding of
+# each environment has its own id, from a range that this file alone uses (15xxx).
+[[ratelimits]]
+name = "CREATION_BURST"
+namespace_id = "15001"
+simple = { limit = 60, period = 60 }
+
+[[ratelimits]]
+name = "TENANT_BURST"
+namespace_id = "15002"
+simple = { limit = 1200, period = 60 }
 
 [env.staging]
 name = "orcid-mock-hosted-staging"
@@ -80,6 +102,24 @@ class_name = "OrcidMockHostedTenant"
 name = "DIRECTORY"
 class_name = "OrcidMockDirectory"
 
+[[env.staging.durable_objects.bindings]]
+name = "LIMITER"
+class_name = "OrcidMockLimiter"
+
 [[env.staging.migrations]]
 tag = "v1"
 new_sqlite_classes = ["OrcidMockHostedTenant", "OrcidMockDirectory"]
+
+[[env.staging.migrations]]
+tag = "v2"
+new_sqlite_classes = ["OrcidMockLimiter"]
+
+[[env.staging.ratelimits]]
+name = "CREATION_BURST"
+namespace_id = "15003"
+simple = { limit = 60, period = 60 }
+
+[[env.staging.ratelimits]]
+name = "TENANT_BURST"
+namespace_id = "15004"
+simple = { limit = 1200, period = 60 }

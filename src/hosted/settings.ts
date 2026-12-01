@@ -1,12 +1,25 @@
-// The hosted Worker's settings: its two secrets, its variables, and its two Durable Object
-// bindings, checked on every request (Architecture Decision Records (ADRs) 0014 and 0015).
+// The hosted Worker's settings: its two secrets, its variables, its three Durable Object bindings,
+// and its two rate-limit bindings, checked on every request (Architecture Decision Records (ADRs) 0014 and 0015).
 // Until both secrets, `TENANT_ID_KEY` and the operator's `ADMIN_TOKEN`, are set and valid, every
 // request on every route answers `500 {"error":"misconfigured"}` naming the missing or refused
 // secret, never its value, and addresses no object. Every message comes from here or from
 // `ConfigError`, and none shows a secret.
 import { ConfigError, parseAdminToken, parsePublicBaseUrl } from "../config";
 import { isTenantIdKey } from "./ids";
-import type { DirectoryStub, DurableObjectNamespaceLike, HostedTenantStub } from "./types";
+import {
+  BUDGET_WINDOW_MS,
+  DAILY_CREATIONS,
+  LIVE_TENANTS,
+  type RateLimiterLike,
+  TENANT_DAILY_REQUESTS,
+} from "./quotas";
+import type {
+  CreationCaps,
+  DirectoryStub,
+  DurableObjectNamespaceLike,
+  HostedTenantStub,
+  LimiterStub,
+} from "./types";
 
 /**
  * The bindings. A text binding is a string, but a `[vars]` entry written without quotes arrives as
@@ -32,10 +45,24 @@ export interface HostedEnv {
   TEST_ONLY_OIDC_ISSUER?: unknown;
   TEST_ONLY_TENANT_TTL_SECONDS?: unknown;
   TEST_ONLY_TENANT_MAX_LIFETIME_SECONDS?: unknown;
+  /**
+   * Test-only settings that lower ADR 0015's caps and budget, never raise them: the creations a
+   * UTC day, the live tenants, a tenant's requests per budget window, and that window's length.
+   */
+  TEST_ONLY_DAILY_CREATIONS?: unknown;
+  TEST_ONLY_LIVE_TENANTS?: unknown;
+  TEST_ONLY_TENANT_DAILY_REQUESTS?: unknown;
+  TEST_ONLY_BUDGET_WINDOW_SECONDS?: unknown;
   /** The namespace of `OrcidMockHostedTenant`, one object per tenant. */
   HOSTED_TENANT?: DurableObjectNamespaceLike<HostedTenantStub>;
   /** The namespace of `OrcidMockDirectory`, whose one object is named `directory`. */
   DIRECTORY?: DurableObjectNamespaceLike<DirectoryStub>;
+  /** The namespace of `OrcidMockLimiter`, one object per creator pseudonym (step C3). */
+  LIMITER?: DurableObjectNamespaceLike<LimiterStub>;
+  /** The burst guards, rate-limit bindings: 60 creations a minute per location (ADR 0015). */
+  CREATION_BURST?: unknown;
+  /** 1,200 requests per 60 seconds per tenant and location (ADR 0015). */
+  TENANT_BURST?: unknown;
 }
 
 /** GitHub Actions' OpenID Connect issuer; its keys are at `{issuer}/.well-known/jwks` (ADR 0015). */
@@ -49,6 +76,10 @@ const TEST_ONLY_SETTINGS = [
   "TEST_ONLY_OIDC_ISSUER",
   "TEST_ONLY_TENANT_TTL_SECONDS",
   "TEST_ONLY_TENANT_MAX_LIFETIME_SECONDS",
+  "TEST_ONLY_DAILY_CREATIONS",
+  "TEST_ONLY_LIVE_TENANTS",
+  "TEST_ONLY_TENANT_DAILY_REQUESTS",
+  "TEST_ONLY_BUDGET_WINDOW_SECONDS",
 ] as const;
 
 export interface HostedSettings {
@@ -65,10 +96,18 @@ export interface HostedSettings {
   jwksUrl: string;
   ttlMs: number;
   maxLifetimeMs: number;
+  /** The global creation caps (ADR 0015). */
+  caps: CreationCaps;
+  /** A tenant's requests per budget window, and the window (ADR 0015). */
+  requestBudget: number;
+  budgetWindowMs: number;
   /** Whether any test-only setting is in use. */
   testOnly: boolean;
   tenants: DurableObjectNamespaceLike<HostedTenantStub>;
   directory: DurableObjectNamespaceLike<DirectoryStub>;
+  limiter: DurableObjectNamespaceLike<LimiterStub>;
+  creationBurst: RateLimiterLike;
+  tenantBurst: RateLimiterLike;
 }
 
 export type SettingsResult =
@@ -140,13 +179,26 @@ function switchValue(name: string, raw: unknown): boolean | string {
   return `The ${name} variable must be true or false; it is refused, so nothing is served.`;
 }
 
-/** A whole number of seconds from 1 to `max`, as text or a number. */
-function secondsValue(name: string, raw: unknown, max: number): number | string {
+/** A whole number of seconds (or of `unit`) from 1 to `max`, as text or a number. */
+function secondsValue(name: string, raw: unknown, max: number, unit = "seconds"): number | string {
   const text = typeof raw === "number" ? String(raw) : raw;
   if (typeof text === "string" && /^[1-9][0-9]*$/.test(text) && Number(text) <= max) {
     return Number(text);
   }
-  return `The ${name} variable must be a whole number of seconds from 1 to ${max}.`;
+  return `The ${name} variable must be a whole number of ${unit} from 1 to ${max}.`;
+}
+
+/** A test-only setting that may only lower a shipped value, or the shipped value when unset. */
+function lowered(name: string, raw: unknown, shipped: number, unit: string): number | string {
+  return isUnset(raw) ? shipped : secondsValue(name, raw, shipped, unit);
+}
+
+function isRateLimiter(value: unknown): value is RateLimiterLike {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    typeof (value as { limit?: unknown }).limit === "function"
+  );
 }
 
 /**
@@ -286,6 +338,35 @@ export function readHostedSettings(env: HostedEnv): SettingsResult {
     };
   }
 
+  const daily = lowered(
+    "TEST_ONLY_DAILY_CREATIONS",
+    env.TEST_ONLY_DAILY_CREATIONS,
+    DAILY_CREATIONS,
+    "creations",
+  );
+  if (typeof daily === "string") return { ok: false, message: daily };
+  const live = lowered(
+    "TEST_ONLY_LIVE_TENANTS",
+    env.TEST_ONLY_LIVE_TENANTS,
+    LIVE_TENANTS,
+    "tenants",
+  );
+  if (typeof live === "string") return { ok: false, message: live };
+  const requestBudget = lowered(
+    "TEST_ONLY_TENANT_DAILY_REQUESTS",
+    env.TEST_ONLY_TENANT_DAILY_REQUESTS,
+    TENANT_DAILY_REQUESTS,
+    "requests",
+  );
+  if (typeof requestBudget === "string") return { ok: false, message: requestBudget };
+  const budgetWindowSeconds = lowered(
+    "TEST_ONLY_BUDGET_WINDOW_SECONDS",
+    env.TEST_ONLY_BUDGET_WINDOW_SECONDS,
+    BUDGET_WINDOW_MS / 1000,
+    "seconds",
+  );
+  if (typeof budgetWindowSeconds === "string") return { ok: false, message: budgetWindowSeconds };
+
   const tenants = env.HOSTED_TENANT;
   if (!isNamespace(tenants) || tenants === undefined) {
     return {
@@ -304,6 +385,25 @@ export function readHostedSettings(env: HostedEnv): SettingsResult {
         "binds it to the class OrcidMockDirectory.",
     };
   }
+  const limiter = env.LIMITER;
+  if (!isNamespace(limiter) || limiter === undefined) {
+    return {
+      ok: false,
+      message:
+        "The LIMITER Durable Object binding is not set. Deploy with wrangler.hosted.toml, which " +
+        "binds it to the class OrcidMockLimiter.",
+    };
+  }
+  for (const name of ["CREATION_BURST", "TENANT_BURST"] as const) {
+    if (!isRateLimiter(env[name])) {
+      return {
+        ok: false,
+        message:
+          `The ${name} rate-limit binding is not set. Deploy with wrangler.hosted.toml, which ` +
+          "declares it under [[ratelimits]].",
+      };
+    }
+  }
 
   return {
     ok: true,
@@ -318,9 +418,15 @@ export function readHostedSettings(env: HostedEnv): SettingsResult {
       jwksUrl: `${issuer}/.well-known/jwks`,
       ttlMs,
       maxLifetimeMs,
+      caps: { daily, live },
+      requestBudget,
+      budgetWindowMs: budgetWindowSeconds * 1000,
       testOnly: testOnly.length > 0,
       tenants,
       directory,
+      limiter,
+      creationBurst: env.CREATION_BURST as RateLimiterLike,
+      tenantBurst: env.TENANT_BURST as RateLimiterLike,
     },
   };
 }

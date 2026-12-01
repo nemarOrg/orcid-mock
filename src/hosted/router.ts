@@ -23,9 +23,17 @@ import {
   verifyTenantId,
 } from "./ids";
 import { verifyCreationToken } from "./oidc";
+import {
+  BURST_PERIOD_SECONDS,
+  type BudgetRefusals,
+  CREATION_BURST_KEY,
+  CREATOR_HOURLY_CREATIONS,
+  CREATOR_QUOTA_WINDOW_MS,
+  retryAfterSeconds,
+} from "./quotas";
 import type { RefusalTally } from "./refusals";
 import { type HostedEnv, type HostedSettings, isTestHost, readHostedSettings } from "./settings";
-import { tenantNotFound } from "./tenant";
+import { BUDGET_UNTIL_HEADER, tenantNotFound } from "./tenant";
 import type { DirectoryStub } from "./types";
 
 /** The challenge of a refused creation token (RFC 6750, section 3). */
@@ -41,8 +49,10 @@ export interface RouterDeps {
   /** The keys derived from `TENANT_ID_KEY`, kept per isolate and derived again when it changes. */
   keys(tenantIdKey: string): Promise<TenantKeys>;
   log: Logger;
-  /** Refused creations not yet written to the directory, kept per isolate. */
+  /** Refusals not yet written to the directory, kept per isolate. */
   refusals: RefusalTally;
+  /** The tenants this isolate saw refused for their budget, until their window ends. */
+  budgetRefusals: BudgetRefusals;
   /** The 500 for a setting that is missing or refused; the entry logs each message once. */
   misconfigured(message: string): Response;
   /** Called on every request that runs with a test-only setting; the entry warns once. */
@@ -103,23 +113,18 @@ function directoryOf(settings: HostedSettings): DirectoryStub {
 }
 
 /**
- * Logs a refused creation and answers it. A refusal with a token (an invalid one, or one whose
- * issuer's keys could not be had) is also counted in the isolate, and the counts reach the
- * directory in batches: with the next confirmed creation, or at most once a minute through
- * `waitUntil`. A refusal while creation is off, or without a token, is only logged, so neither the
- * kill switch nor a flood of empty requests ever writes to the directory.
+ * Counts a refusal in the isolate under `name` (its reason, or its reason and scope); the counts
+ * reach the directory in batches: with the next confirmed creation, with the next read of the
+ * metrics, or at most once a minute through `waitUntil`.
  */
-function refuseCreation(
+function countRefusal(
   settings: HostedSettings,
   deps: RouterDeps,
   ctx: ExecutionContextLike | undefined,
-  reason: "creation_disabled" | "missing_token" | "invalid_token" | "issuer_unavailable",
-  response: Response,
-): Response {
-  deps.log.info("tenant_creation_refused", { reason });
-  if (reason === "creation_disabled" || reason === "missing_token") return response;
-  deps.refusals.add(reason);
-  if (ctx === undefined || !deps.refusals.due(Date.now())) return response;
+  name: string,
+): void {
+  deps.refusals.add(name);
+  if (ctx === undefined || !deps.refusals.due(Date.now())) return;
   const batch = deps.refusals.take();
   if (batch !== undefined) {
     ctx.waitUntil(
@@ -131,7 +136,47 @@ function refuseCreation(
         }),
     );
   }
+}
+
+/** The reasons a creation is refused for, and the scopes of the two that have one. */
+type CreationRefusal =
+  | { reason: "creation_disabled" | "missing_token" | "invalid_token" | "issuer_unavailable" }
+  | { reason: "rate_limited"; scope: "creation" }
+  | { reason: "quota_exceeded"; scope: "creator" | "daily" | "live"; creator: string };
+
+/**
+ * Logs a refused creation and answers it. A refusal with a token (an invalid one, or one whose
+ * issuer's keys could not be had), a quota's, or the burst guard's is also counted, by its reason
+ * and scope (`countRefusal`). A refusal while creation is off, or without a token, is only logged,
+ * so neither the kill switch nor a flood of empty requests ever writes to the directory; a flood
+ * that the burst guard meets first is counted in the isolate like the other refusals.
+ */
+function refuseCreation(
+  settings: HostedSettings,
+  deps: RouterDeps,
+  ctx: ExecutionContextLike | undefined,
+  refusal: CreationRefusal,
+  response: Response,
+): Response {
+  const scope = "scope" in refusal ? refusal.scope : undefined;
+  deps.log.info("tenant_creation_refused", {
+    reason: refusal.reason,
+    ...(scope === undefined ? {} : { scope }),
+    ...("creator" in refusal ? { creator: refusal.creator } : {}),
+  });
+  if (refusal.reason === "creation_disabled" || refusal.reason === "missing_token") return response;
+  countRefusal(
+    settings,
+    deps,
+    ctx,
+    scope === undefined ? refusal.reason : `${refusal.reason}:${scope}`,
+  );
   return response;
+}
+
+/** A 429 with its body and `Retry-After` in whole seconds. */
+function tooMany(body: Record<string, string>, retryAfter: number): Response {
+  return json(body, 429, { "Retry-After": String(retryAfter) });
 }
 
 async function createTenant(
@@ -146,8 +191,19 @@ async function createTenant(
       settings,
       deps,
       ctx,
-      "creation_disabled",
+      { reason: "creation_disabled" },
       json({ error: "disabled" }, 503),
+    );
+  }
+  // The burst guard before the token check, so a flood costs no signature verification
+  // (ADR 0015); approximate and per location, so the exact quotas below do the real work.
+  if (!(await settings.creationBurst.limit({ key: CREATION_BURST_KEY })).success) {
+    return refuseCreation(
+      settings,
+      deps,
+      ctx,
+      { reason: "rate_limited", scope: "creation" },
+      tooMany({ error: "rate_limited" }, BURST_PERIOD_SECONDS),
     );
   }
   const keys = await deps.keys(settings.tenantIdKey);
@@ -167,7 +223,7 @@ async function createTenant(
         settings,
         deps,
         ctx,
-        "issuer_unavailable",
+        { reason: "issuer_unavailable" },
         // A job may try again in half a minute; `jose` refetches the keys after its cooldown.
         json({ error: "issuer_unavailable" }, 503, { "Retry-After": "30" }),
       );
@@ -177,7 +233,7 @@ async function createTenant(
       settings,
       deps,
       ctx,
-      checked.reason,
+      { reason: checked.reason },
       json({ error: presented ? "invalid_token" : "unauthorized" }, 401, {
         "WWW-Authenticate": presented ? `${CREATION_REALM}, error="invalid_token"` : CREATION_REALM,
       }),
@@ -186,6 +242,46 @@ async function createTenant(
 
   const creator = await creatorPseudonym(keys, checked.repositoryId);
   failure.creator = creator;
+  // The creator's hourly quota, in the creator's own limiter object (decision D11); keyed by the
+  // verified token's repository, so no header, address, or location changes whose quota it is.
+  const limiter = settings.limiter.get(settings.limiter.idFromName(creator));
+  const acquired = await limiter.acquire(CREATOR_HOURLY_CREATIONS, CREATOR_QUOTA_WINDOW_MS);
+  if (!acquired.ok) {
+    return refuseCreation(
+      settings,
+      deps,
+      ctx,
+      { reason: "quota_exceeded", scope: "creator", creator },
+      tooMany(
+        { error: "quota_exceeded", scope: "creator" },
+        retryAfterSeconds(acquired.retryAtMs, Date.now()),
+      ),
+    );
+  }
+  // Every way out below that creates nothing gives the creator's place back.
+  let created = false;
+  try {
+    const response = await registerAndProvision(settings, deps, ctx, failure, keys, creator);
+    created = response.status === 201;
+    return response;
+  } finally {
+    if (!created) {
+      await limiter.release(acquired.atMs).catch((error: unknown) => {
+        deps.log.error("quota_release_failed", { creator, ...describe(error) });
+      });
+    }
+  }
+}
+
+/** The rest of a creation, once the creator's quota has a place for it. */
+async function registerAndProvision(
+  settings: HostedSettings,
+  deps: RouterDeps,
+  ctx: ExecutionContextLike | undefined,
+  failure: FailureContext,
+  keys: TenantKeys,
+  creator: string,
+): Promise<Response> {
   const id = await mintTenantId(keys);
   const digest = await tenantDigest(id);
   failure.tenant = digest;
@@ -196,15 +292,25 @@ async function createTenant(
   const adminToken = base64url(crypto.getRandomValues(new Uint8Array(ADMIN_TOKEN_BYTES)));
   const directory = directoryOf(settings);
   const tenant = settings.tenants.get(objectId);
-  // The directory first, where step C3 adds the creation caps; the row counts only once the
-  // tenant is provisioned and confirmed, and a creation that fails takes it back out.
-  await directory.register({
-    digest,
-    objectId: objectId.toString(),
-    creator,
-    createdMs,
-    expiresMs,
-  });
+  // The directory first, which keeps the global caps and writes nothing when one refuses; the row
+  // counts as a creation only once the tenant is provisioned and confirmed, and a creation that
+  // fails takes it back out.
+  const registration = await directory.register(
+    { digest, objectId: objectId.toString(), creator, createdMs, expiresMs },
+    settings.caps,
+  );
+  if (!registration.ok) {
+    return refuseCreation(
+      settings,
+      deps,
+      ctx,
+      { reason: "quota_exceeded", scope: registration.scope, creator },
+      tooMany(
+        { error: "quota_exceeded", scope: registration.scope },
+        retryAfterSeconds(registration.retryAtMs, Date.now()),
+      ),
+    );
+  }
   let provisioned = false;
   try {
     await tenant.provision({
@@ -215,6 +321,8 @@ async function createTenant(
       expiresMs,
       ttlMs: settings.ttlMs,
       maxExpiresMs: createdMs + settings.maxLifetimeMs,
+      requestBudget: settings.requestBudget,
+      budgetWindowMs: settings.budgetWindowMs,
     });
     provisioned = true;
     const refusals = deps.refusals.take();
@@ -299,6 +407,16 @@ async function operate(
     );
   }
   if (route === "metrics") {
+    // The isolate's pending refusal counts first, so the operator reads them too.
+    const pending = deps.refusals.take();
+    if (pending !== undefined) {
+      try {
+        await directory.refused(pending);
+      } catch (error) {
+        deps.refusals.restore(pending);
+        throw error;
+      }
+    }
     const metrics = await directory.metrics();
     return json(
       {
@@ -331,12 +449,31 @@ async function operate(
   return new Response(null, { status: 204 });
 }
 
-/** A tenant's request: verified, then forwarded without the base path and `/t/{id}`. */
+/** Logs and counts a tenant request that the Worker refused, and answers it. */
+function refuseTenantRequest(
+  settings: HostedSettings,
+  deps: RouterDeps,
+  ctx: ExecutionContextLike | undefined,
+  digest: string,
+  reason: "rate_limited" | "budget_exceeded",
+  response: Response,
+): Response {
+  deps.log.info("tenant_request_refused", { tenant: digest, reason });
+  countRefusal(settings, deps, ctx, reason === "rate_limited" ? "rate_limited:tenant" : reason);
+  return response;
+}
+
+/**
+ * A tenant's request: verified, then forwarded without the base path and `/t/{id}`, unless this
+ * isolate already saw the tenant refused for its budget, or the tenant's burst guard refuses it.
+ */
 async function forward(
   request: Request,
   path: string,
   query: string,
   settings: HostedSettings,
+  deps: RouterDeps,
+  ctx: ExecutionContextLike | undefined,
   keys: TenantKeys,
   failure: FailureContext,
 ): Promise<Response> {
@@ -347,10 +484,47 @@ async function forward(
   // fails reaches no object.
   if (!(await verifyTenantId(keys, id))) return tenantNotFound();
   failure.id = id;
+  const digest = await tenantDigest(id);
+  failure.tenant = digest;
+  // A tenant this isolate saw refused for its budget is refused here until its window ends,
+  // without a Durable Object request (the lead's ruling lead-c1-1).
+  const refusedUntil = deps.budgetRefusals.refusedUntil(digest, Date.now());
+  if (refusedUntil !== null) {
+    return refuseTenantRequest(
+      settings,
+      deps,
+      ctx,
+      digest,
+      "budget_exceeded",
+      tooMany({ error: "budget_exceeded" }, retryAfterSeconds(refusedUntil, Date.now())),
+    );
+  }
+  if (!(await settings.tenantBurst.limit({ key: digest })).success) {
+    return refuseTenantRequest(
+      settings,
+      deps,
+      ctx,
+      digest,
+      "rate_limited",
+      tooMany({ error: "rate_limited" }, BURST_PERIOD_SECONDS),
+    );
+  }
   const rest = end === -1 ? "/" : path.slice(end);
   const origin = new URL(settings.baseUrl).origin;
   const forwarded = new Request(`${origin}${rest}${query}`, request);
-  return settings.tenants.get(settings.tenants.idFromName(id)).fetch(forwarded);
+  const response = await settings.tenants.get(settings.tenants.idFromName(id)).fetch(forwarded);
+  const until = response.headers.get(BUDGET_UNTIL_HEADER);
+  if (until === null) return response;
+  // The object refused the tenant for its budget: remember it until the window ends, count it,
+  // and pass the answer on without the header, which is for this entry only.
+  const untilMs = Number(until);
+  if (response.status === 429 && Number.isSafeInteger(untilMs)) {
+    deps.budgetRefusals.remember(digest, untilMs, Date.now());
+    countRefusal(settings, deps, ctx, "budget_exceeded");
+  }
+  const headers = new Headers(response.headers);
+  headers.delete(BUDGET_UNTIL_HEADER);
+  return new Response(response.body, { status: response.status, headers });
 }
 
 /** The hosted Worker's `fetch`. */
@@ -387,9 +561,11 @@ export async function handleHostedRequest(
     if (isCreation) return await createTenant(request, settings, deps, ctx, failure);
     if (isOperation) return await operate(request, path, settings, deps, failure);
     const keys = await deps.keys(settings.tenantIdKey);
-    return await forward(request, path, query, settings, keys, failure);
+    return await forward(request, path, query, settings, deps, ctx, keys, failure);
   } catch (error) {
-    if (failure.id !== undefined) failure.tenant = await tenantDigest(failure.id);
+    if (failure.id !== undefined && failure.tenant === undefined) {
+      failure.tenant = await tenantDigest(failure.id);
+    }
     deps.log.error("hosted_request_failed", {
       route: failure.route,
       ...(failure.tenant === undefined ? {} : { tenant: failure.tenant }),

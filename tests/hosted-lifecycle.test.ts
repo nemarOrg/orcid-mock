@@ -15,6 +15,7 @@ import {
   bundleWorker,
   loggedLines,
   type RunningWorker,
+  rateLimitsOf,
   readWranglerConfig,
   startWorker,
   type WorkerRequestInit,
@@ -70,7 +71,14 @@ const start = (persistDir: string, changes: Record<string, Json | undefined> = {
     bundle,
     compatibilityDate: wrangler.compatibility_date as string,
     workerName: wrangler.name as string,
-    durableObjects: { HOSTED_TENANT: "OrcidMockHostedTenant", DIRECTORY: "OrcidMockDirectory" },
+    durableObjects: {
+      HOSTED_TENANT: "OrcidMockHostedTenant",
+      DIRECTORY: "OrcidMockDirectory",
+      LIMITER: "OrcidMockLimiter",
+    },
+    // The renewal race below sends one tenant more than the tenant burst guard's 1,200 a minute;
+    // tests/hosted-quotas.test.ts tests the guards, so here it is out of the way.
+    ratelimits: rateLimitsOf(wrangler, { TENANT_BURST: 1_000_000 }),
     bindings: bindings(changes),
     persistDir,
     quiet: true,
@@ -818,7 +826,12 @@ describe("the staging Worker", () => {
       }),
       compatibilityDate: wrangler.compatibility_date as string,
       workerName: staging?.name as string,
-      durableObjects: { HOSTED_TENANT: "OrcidMockHostedTenant", DIRECTORY: "OrcidMockDirectory" },
+      durableObjects: {
+        HOSTED_TENANT: "OrcidMockHostedTenant",
+        DIRECTORY: "OrcidMockDirectory",
+        LIMITER: "OrcidMockLimiter",
+      },
+      ratelimits: rateLimitsOf(staging ?? {}),
       bindings: bindings({ ...staging?.vars }),
       quiet: true,
     });

@@ -5,16 +5,24 @@
 // lead-c1-1). A row is registered before its tenant is provisioned and confirmed after, and only a
 // confirmed row counts as a creation or a live tenant. An hourly alarm sweeps rows that are long
 // past their expiry, whose tenant's own alarm could not remove them: it deletes the tenant's
-// storage first and the row only after, so no storage is left that nothing can reach. Step C3 adds
-// the creation caps here.
+// storage first and the row only after, so no storage is left that nothing can reach. It also keeps
+// the global creation caps, because it registers every tenant before it is provisioned (step C3).
 //
 // Its storage outlives deploys, so, like the store of ADR 0012, it carries a schema version and
 // migrations that only move forward, applied in one `transactionSync` when the object starts.
 // Every method runs its statements synchronously, so no other call interleaves with it.
 import { createLogger, type Logger } from "../log";
 import type { DurableObjectSqlStorage, SqlStorageValue } from "../store/durable-object";
+import { DAILY_CREATIONS, LIVE_TENANTS, nextUtcMidnight } from "./quotas";
 import type { RefusalBatch } from "./refusals";
-import type { DirectoryMetrics, HostedStorage, ListedTenant, RegistryRow } from "./types";
+import type {
+  CreationCaps,
+  DirectoryMetrics,
+  HostedStorage,
+  ListedTenant,
+  Registration,
+  RegistryRow,
+} from "./types";
 
 type Sql = DurableObjectSqlStorage["sql"];
 
@@ -56,6 +64,8 @@ export const SWEEP_GRACE_MS = 60 * 60 * 1000;
 export const SWEEP_INTERVAL_MS = 60 * 60 * 1000;
 
 const CREATIONS = "creations";
+/** ADR 0015's creation caps, which only a test-only setting lowers. */
+const SHIPPED_CAPS: CreationCaps = { daily: DAILY_CREATIONS, live: LIVE_TENANTS };
 const REFUSED_PREFIX = "refused:";
 
 /** The UTC day of a time, as `YYYY-MM-DD`. */
@@ -120,9 +130,13 @@ export class Directory {
 
   /**
    * Records a tenant about to be provisioned, not yet confirmed, and makes sure the sweep's alarm
-   * is set.
+   * is set; unless a creation cap refuses it, and then nothing is written (ADR 0015).
+   * A pending row takes its place under both caps at once, so creations racing each other cannot
+   * pass a cap together; a creation that fails removes its row and frees its place.
    */
-  async register(row: RegistryRow): Promise<void> {
+  async register(row: RegistryRow, caps: CreationCaps = SHIPPED_CAPS): Promise<Registration> {
+    const refused = this.#capRefusal(row, caps);
+    if (refused !== null) return refused;
     this.#all(
       "INSERT INTO tenants (digest, object_id, creator, created_ms, expires_ms) VALUES (?, ?, ?, ?, ?)",
       row.digest,
@@ -134,6 +148,37 @@ export class Directory {
     if ((await this.#storage.getAlarm()) === null) {
       await this.#storage.setAlarm(this.#now() + SWEEP_INTERVAL_MS);
     }
+    return { ok: true };
+  }
+
+  /**
+   * The cap that refuses a creation, or null. The day is the creation's UTC day; live tenants are
+   * the confirmed ones whose expiry has not passed, so an expired or deleted tenant frees its place
+   * at once, and pending ones count under both caps.
+   */
+  #capRefusal(row: RegistryRow, caps: CreationCaps): Registration | null {
+    const now = this.#now();
+    const day = utcDay(row.createdMs);
+    const [counted] = this.#all<{ count: number }>(
+      "SELECT count FROM counts WHERE day = ? AND name = ?",
+      day,
+      CREATIONS,
+    );
+    const pendingToday = this.#all<{ created_ms: number }>(
+      "SELECT created_ms FROM tenants WHERE confirmed = 0",
+    ).filter((pending) => utcDay(pending.created_ms) === day).length;
+    if ((counted?.count ?? 0) + pendingToday >= caps.daily) {
+      return { ok: false, scope: "daily", retryAtMs: nextUtcMidnight(row.createdMs) };
+    }
+    const [live] = this.#all<{ count: number; soonest: number | null }>(
+      "SELECT COUNT(*) AS count, MIN(expires_ms) AS soonest FROM tenants " +
+        "WHERE confirmed = 0 OR expires_ms > ?",
+      now,
+    );
+    if ((live?.count ?? 0) >= caps.live) {
+      return { ok: false, scope: "live", retryAtMs: live?.soonest ?? now };
+    }
+    return null;
   }
 
   /**

@@ -19,6 +19,7 @@ import { startTestIssuer, type TestIssuer } from "./helpers/oidc-issuer";
 import {
   bundleWorker,
   type RunningWorker,
+  rateLimitsOf,
   readWranglerConfig,
   startWorker,
   type WorkerRequestInit,
@@ -54,7 +55,12 @@ beforeAll(async () => {
     bundle,
     compatibilityDate: wrangler.compatibility_date as string,
     workerName: wrangler.name as string,
-    durableObjects: { HOSTED_TENANT: "OrcidMockHostedTenant", DIRECTORY: "OrcidMockDirectory" },
+    durableObjects: {
+      HOSTED_TENANT: "OrcidMockHostedTenant",
+      DIRECTORY: "OrcidMockDirectory",
+      LIMITER: "OrcidMockLimiter",
+    },
+    ratelimits: rateLimitsOf(wrangler),
     bindings: {
       ...wrangler.vars,
       PUBLIC_BASE_URL,
@@ -120,10 +126,15 @@ async function createWith(token: string | null): Promise<WorkerResponse> {
   return response;
 }
 
-async function createTenant(repositoryId?: string): Promise<Tenant> {
-  const response = await createWith(
-    await issuer.token(repositoryId === undefined ? {} : { repositoryId }),
-  );
+/**
+ * A fresh repository id per creation, so that the creations of this file never meet the creator's
+ * hourly quota of 10 (tests/hosted-quotas.test.ts tests it).
+ */
+let nextRepository = 100_000;
+const newRepository = () => String(nextRepository++);
+
+async function createTenant(repositoryId = newRepository()): Promise<Tenant> {
+  const response = await createWith(await issuer.token({ repositoryId }));
   expect(response.status).toBe(201);
   const created = (await response.json()) as Created;
   const path = new URL(created.base_url).pathname;
@@ -254,18 +265,32 @@ describe("wrangler.hosted.toml", () => {
       expect(environment?.durable_objects?.bindings).toEqual([
         { name: "HOSTED_TENANT", class_name: "OrcidMockHostedTenant" },
         { name: "DIRECTORY", class_name: "OrcidMockDirectory" },
+        { name: "LIMITER", class_name: "OrcidMockLimiter" },
       ]);
       expect(environment?.migrations).toEqual([
         { tag: "v1", new_sqlite_classes: ["OrcidMockHostedTenant", "OrcidMockDirectory"] },
+        { tag: "v2", new_sqlite_classes: ["OrcidMockLimiter"] },
+      ]);
+      // ADR 0015's burst guards: 60 creations a minute, and 1,200 requests per 60 seconds per
+      // tenant, each per location.
+      expect(environment?.ratelimits?.map(({ name, simple }) => ({ name, simple }))).toEqual([
+        { name: "CREATION_BURST", simple: { limit: 60, period: 60 } },
+        { name: "TENANT_BURST", simple: { limit: 1200, period: 60 } },
       ]);
     }
+    // Bindings that share a namespace id on one account share their counts, and the account is
+    // shared, so every binding of both Workers has its own.
+    const ids = [wrangler, staging].flatMap((environment) =>
+      (environment?.ratelimits ?? []).map((entry) => entry.namespace_id),
+    );
+    expect(new Set(ids).size).toBe(4);
   });
 });
 
 describe("creation", () => {
   test("POST /tenants answers 201 with a base URL, an admin token, and an expiry, once", async () => {
     const before = Date.now();
-    const response = await createWith(await issuer.token());
+    const response = await createWith(await issuer.token({ repositoryId: newRepository() }));
     expect(response.status).toBe(201);
     expect(response.headers.get("cache-control")).toBe("no-store");
     const body = (await response.json()) as Created;
@@ -342,7 +367,9 @@ describe("creation", () => {
 
   test("an issue time 30 seconds ahead or 9 minutes old is still accepted", async () => {
     for (const issuedAt of [30, -540]) {
-      expect((await createWith(await issuer.token({ issuedAt }))).status).toBe(201);
+      expect(
+        (await createWith(await issuer.token({ issuedAt, repositoryId: newRepository() }))).status,
+      ).toBe(201);
     }
   });
 });
