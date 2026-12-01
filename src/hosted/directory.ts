@@ -160,7 +160,7 @@ export class Directory {
   /**
    * The cap that refuses a creation, or null. The day is the creation's UTC day; live tenants are
    * the confirmed ones whose expiry has not passed, so an expired or deleted tenant frees its place
-   * at once, and pending ones count under both caps.
+   * at once, and pending ones count under both caps for up to 5 minutes (`PENDING_MAX_MS`).
    */
   #capRefusal(row: RegistryRow, caps: CreationCaps): Registration | null {
     const now = this.#now();
