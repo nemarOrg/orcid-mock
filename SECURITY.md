@@ -53,6 +53,7 @@ The hosted service gives each CI job a tenant of its own: a mock with its own us
 ### Who can do what
 
 - Any GitHub Actions job, in any repository, can create a tenant with `POST /tenants` and a GitHub Actions OpenID Connect (OIDC) token whose audience names the environment (`orcid-mock-hosted` for production, `orcid-mock-hosted-staging` for staging), within the quotas: 10 creations an hour per repository, 300 a day, and 100 live tenants in all.
+  That is the code as it stands, and finding H1 below: before the first production deploy, only GitHub owners on a list will create, each within caps of its own (fix card C10, ADR 0024).
   Past any of them the creation answers `429` with `Retry-After` and the quota's scope (`creator`, `daily`, or `live`), and creates nothing; the hourly quota is counted per repository id from the verified token, so no header, address, or location changes whose quota a creation uses, and an expired or deleted tenant frees its live place at once.
   A request without a Bearer value shaped like a token answers `401` at once and is not counted; a burst guard of 60 creations a minute, approximate and counted per Cloudflare location, answers `429` once the token is verified, so only a verified creator can spend it,
   though one verified token, sent again for as long as it is accepted, can spend all of a location's (finding M1 below).
@@ -94,7 +95,7 @@ A tenant registers any `redirect_uri` for its clients, and the sign-in route sen
 an error in the request (an unsupported `response_type` or scope), a `login_as` sign-in, and a denial each answer `302` to the registered address, so a tenant's sign-in URL on the dedicated domain can bounce a visitor to any site.
 A phishing campaign could use that to dress up a link, and a Safe Browsing flag would land on the dedicated domain; it is outside `nemar.org` for this reason.
 The security review confirmed it and left it open (finding M2 below), to be fixed before the first production deploy:
-for example, a page with the banner, the destination's host, and one link to go on, before a redirect to any host that is not a loopback or `.test` address, or a rule on the hosts a tenant may register.
+in the hosted mode only, a redirect to a host that is not loopback, `.localhost`, or `.test` is to show a page with no script that names the target and asks to continue, while loopback and those test names keep their direct redirect (fix card C11, ADR 0025).
 
 ### Impersonation and phishing
 
@@ -109,7 +110,7 @@ The security review found none of them able to pass as ORCID.
 - Report abuse of a tenant, with its URL, through private vulnerability reporting (above).
 - The operator can delete the tenant at once (`DELETE /tenants/{digest}`, by the digest that the registry and the logs show, without seeing its id), stop all creation (`CREATION_ENABLED=false`), or stop every tenant (`SERVING_ENABLED=false`); both switches take effect at once.
   Rotating `TENANT_ID_KEY` makes every tenant id fail verification, so every tenant becomes unreachable at once, but its registry row still counts as live until it expires or the operator deletes it; rotation also resets every creator's hourly quota.
-- The quotas bound cost, not fairness, and they do not yet keep the service available (finding H1 below).
+- The quotas bound cost, not fairness, and in the code as it stands they do not keep the service available (finding H1 below).
   One actor with a few repositories can use up a day's 300 creations, two repositories by mid-afternoon Coordinated Universal Time (UTC) and thirty within the day's first hour, or hold all 100 live tenants and renew them for up to 7 days;
   deleting its tenants frees places that the same repositories take again within their hourly quota, so only a code change, or `CREATION_ENABLED=false` for everyone, stops it.
 - Every tenant, and everything in it, is deleted when its lifetime ends, by an alarm that retries the deletion when it fails; the registry row goes with it, or, if the alarm could not report it, the registry's hourly sweep deletes whatever storage is left and then the row, within two hours of the expiry; a tenant past its expiry answers `404` whatever its storage still holds, and nothing is backed up.
@@ -143,10 +144,18 @@ The page opens with a banner that says it is a test service and not ORCID, and t
 
 ### Open findings
 
-The security review of 2026-12-01 left these open, each to be fixed, or accepted in an ADR, before the first production deploy:
+The security review of 2026-12-01 left these open; none is fixed yet, and the first production deploy waits for their fix cards and a security review of those cards' changes:
 
-- **H1, High: one actor can take tenant creation from everyone.**
-  Any repository may create, and above the hourly quota per repository there are only the caps for everyone, 300 creations a UTC day and 100 live tenants, so a few repositories use up the one or hold the other (Abuse, above).
-- **M1, Medium: one verified token can spend a location's creation burst guard.**
-  The guard counts every creation in a Cloudflare location under one key, before the creator's own quota, so a creation token sent again for as long as it is accepted uses up the location's 60 a minute.
+- **H1, High: any GitHub Actions job can create, so one actor can take tenant creation from everyone.**
+  Above the hourly quota per repository there are only the caps for everyone, 300 creations a UTC day and 100 live tenants, so a few repositories use up the one or hold the other (Abuse, above).
+  Fix card C10 (ADR 0024): only GitHub owners on a list create, each within caps of its own.
+- **M1, Medium: one verified creator can spend a location's creation burst guard.**
+  The guard counts every creation in a Cloudflare location under one key, before the creator's own quota, so one creator sending tokens again and again uses up the location's 60 a minute.
+  Fix card C10: the guard is counted per owner.
+- **L2, Low: a renewal never checks the creator again.**
+  A tenant's admin token renews it up to its 7 days whatever has happened to its creator since.
+  Fix card C10: a renewal checks the owner again.
 - **M2, Medium: the addresses that tenants register make the sign-in route an open redirect** on the dedicated domain (Open redirects, above).
+  Fix card C11 (ADR 0025).
+- **L3, Low: a tenant holds its live place for 24 hours,** although a job that is done with it in minutes has no way to give the place back.
+  Fix card C12: a tenant deletes itself with its own admin token.
