@@ -113,8 +113,9 @@ and creates its deploy token, the `Editor` role on that one Worker, expiring wit
 
 | Setting | Kind | What it holds |
 |---|---|---|
-| `hosted-staging` | GitHub environment | A required reviewer, admin bypass off, and the deployment branches `main` and the Epic C branch; the secrets `CLOUDFLARE_API_TOKEN` (staging's token) and `CLOUDFLARE_ACCOUNT_ID`; the variable `HOSTED_HOSTNAME` (staging's bare hostname). |
-| `hosted-production` | GitHub environment | A required reviewer, admin bypass off, and the deployment tags `v*.*.*` only; the same two secrets, with production's token; the variable `HOSTED_HOSTNAME` (production's bare hostname). |
+| `hosted-staging` | GitHub environment | A required reviewer, admin bypass off, and the deployment branches `main` and the Epic C branch; the secrets `CLOUDFLARE_API_TOKEN` (staging's token) and `CLOUDFLARE_ACCOUNT_ID`; the variables `HOSTED_HOSTNAME` (staging's bare hostname) and `HOSTED_ALLOWED_OWNER_IDS` (below). |
+| `hosted-production` | GitHub environment | A required reviewer, admin bypass off, and the deployment tags `v*.*.*` only; the same two secrets, with production's token; the variables `HOSTED_HOSTNAME` (production's bare hostname) and `HOSTED_ALLOWED_OWNER_IDS`. |
+| `HOSTED_ALLOWED_OWNER_IDS` | Each hosted environment's variable | The GitHub owners, organizations or users, that may create tenants: their decimal ids, separated by commas, with no spaces ([ADR 0024](.context/decisions/0024-creation-allowlist.md)); `nemarOrg`'s alone at launch. Each deploy passes it to the Worker as `ALLOWED_OWNER_IDS`, and refuses to deploy when it is empty or malformed. |
 | `HOSTED_HOSTNAME_STAGING`, `HOSTED_HOSTNAME_PRODUCTION` | Repository variables | The hostnames the probe reads; a Worker is probed on schedule once its variable is set. |
 | `TENANT_ID_KEY`, `ADMIN_TOKEN` | Each Worker's secrets, in Cloudflare | Set by the owner in a terminal, never by a workflow (below). |
 
@@ -134,7 +135,7 @@ Unlike the `release` environment ([ADR 0022](.context/decisions/0022-release-wit
   The production job then waits for the `hosted-production` reviewer, who approves only after confirming that the run's commit is `main`'s and that the tag's Release run is green.
   `1.2.0`'s tag is the first: after the reviewer approves, it deploys production.
 - Each deploy installs the Worker's runtime dependencies (`--production`, so not the tests' Wrangler) and the deploy's own Wrangler from `deploy/` ([Pins](#pins)) in steps that hold no token,
-  and runs `wrangler deploy` with `--name` set to that Worker, `PUBLIC_BASE_URL` set to `https://HOSTED_HOSTNAME`, both kill switches, and `--durable-objects-code-update-mode immediate`, and with no route, so the Worker's Custom Domain stays as the owner attached it.
+  and runs `wrangler deploy` with `--name` set to that Worker, `PUBLIC_BASE_URL` set to `https://HOSTED_HOSTNAME`, both kill switches, `ALLOWED_OWNER_IDS` from `HOSTED_ALLOWED_OWNER_IDS`, `PROBE_REPOSITORY_ID` set to this repository's id, and `--durable-objects-code-update-mode immediate`, and with no route, so the Worker's Custom Domain stays as the owner attached it.
   The token and the account id reach only that last step, and neither is printed.
   The Worker's secrets survive a deploy; a variable set in the dashboard does not.
   No deploy sets a `TEST_ONLY_` setting, with which the Worker answers `500`.
@@ -157,6 +158,23 @@ The switch takes effect at once, because the immediate code update restarts ever
 - `GET /tenants/metrics`, with the Worker's operator token, reports `creation_enabled` and `serving_enabled` as the Worker reads them.
 - A probe that runs while either switch is off fails, by design: during a drill, that red run is expected, and the probe passes again once both are on.
 
+### How to add or remove an owner
+
+Only the GitHub owners in `HOSTED_ALLOWED_OWNER_IDS` create tenants, `nemarOrg` alone at launch; anyone else asks with an issue in this repository, which the creation's `403 owner_not_allowed` answer points to ([ADR 0024](.context/decisions/0024-creation-allowlist.md)).
+Who is listed, and every cap, may change without notice.
+To add an owner, once a maintainer agrees:
+
+1. Read its id, which is public, with `gh api users/NAME --jq .id` (an organization answers there too); ids, not names, because a name can be changed and then taken by another account.
+2. Append it to the variable in each environment, comma-separated with no spaces: `gh variable get HOSTED_ALLOWED_OWNER_IDS --env hosted-staging --repo nemarOrg/orcid-mock` shows the list, and `gh variable set HOSTED_ALLOWED_OWNER_IDS --env hosted-staging --repo nemarOrg/orcid-mock --body "LIST"` sets it; then the same with `--env hosted-production`.
+   Never write the list into the repository.
+3. Deploy each Worker, which is when the list takes effect: staging by dispatch, and production by a dispatch on the current release tag with the switches as they are ([How to flip a kill switch](#how-to-flip-a-kill-switch) shows both).
+4. Answer the issue.
+
+Removing an owner is the same with its id taken out.
+Its live tenants keep serving until they expire, at most 24 hours after their last renewal, because every renewal now answers `403`;
+to end them at once, `DELETE /tenants?owner=PSEUDONYM` with the operator token deletes every tenant of that owner and answers how many.
+The registry and the logs name owners by pseudonym only, never by id: once the owner is off the list, each refused renewal of its tenants logs `tenant_renewal_refused` with its pseudonym, and `GET /tenants` lists the same pseudonym beside each of its tenants.
+
 ### How to rotate a token
 
 Each deploy token expires within 90 days.
@@ -176,6 +194,7 @@ Rotating `TENANT_ID_KEY` cuts off every tenant and resets every creator's quota 
 
 [`probe-hosted.yml`](.github/workflows/probe-hosted.yml) runs [`scripts/probe-hosted.sh`](scripts/probe-hosted.sh) every 6 hours for each Worker whose repository variable is set, and by hand with `gh workflow run probe-hosted.yml --repo nemarOrg/orcid-mock -f environment=staging` (or `production`, the default; add `--ref feature/issue-137-epic-hosted` until Epic C merges).
 It holds no secret: it creates a tenant with the job's GitHub Actions OpenID Connect token, whose audience is the Worker's name, loads the starter fixture, runs the conformance suite against the tenant with `CONFORMANCE_REQUIRE_ITEMS=1`, and checks that a made-up tenant id answers `404`; the tenant expires after 24 hours.
+Run from `main`, the probe creates in a reserved pool of 2 live tenants and 8 creations a day that nothing else can use, so others' creations never lock it out; run from another branch, it creates within `nemarOrg`'s own caps (ADR 0024), and `GET /tenants/metrics` counts the pool as `pool_live_tenants` and `pool_creations_today`.
 Only the script's token request can mint an OpenID Connect token: the install and the suite run without the variables that allow one.
 The tenant id, its admin token, and the OpenID Connect token are masked in the log, each after its form is checked.
 A failed run is the uptime alert; GitHub sends a scheduled run's failure notice to the user who last changed the workflow's `cron` line, or who last turned the workflow back on.
