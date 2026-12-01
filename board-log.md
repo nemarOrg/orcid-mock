@@ -255,3 +255,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-30T16:51-08:00 | A4.3: run 46478885054 checked |
 | 2026-11-30T17:50-08:00 | A4.3: run 46478885054 checked |
 | 2026-11-30T18:41-08:00 | 18:4x owner approved release; run 46478885054 failed: npm job ENEEDAUTH at npm publish of orcid-mock@1.0.0-rc.2 (OIDC not accepted); pypi, image, binaries passed; promote and release skipped. Card A4.3 stop condition 2 applies; owner checks the trusted publishers |
+| 2026-11-30T18:50-08:00 | A4.3: waiting on owner to check trusted publishers and rerun |
