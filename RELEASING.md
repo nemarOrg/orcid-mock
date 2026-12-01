@@ -144,6 +144,7 @@ Unlike the `release` environment ([ADR 0022](.context/decisions/0022-release-wit
 ### How to flip a kill switch
 
 `CREATION_ENABLED` (creating tenants) and `SERVING_ENABLED` (every tenant request) are deploy variables, and each answers `503` while it is `false`, so a switch is a deploy.
+Real deploys to one environment queue behind each other, so before dispatching a flip, reject any run that is waiting in that environment's group, `deploy-hosted-production` (or `deploy-hosted-staging`), such as a tag's deploy awaiting approval (the run's page, Review deployments, Reject), or the flip waits behind it.
 For production, dispatch on the current release tag, the highest `vX.Y.Z`, and approve the run:
 `gh workflow run deploy-hosted.yml --repo nemarOrg/orcid-mock --ref vX.Y.Z -f environment=production -f serving=false`, or `-f creation=false`.
 For staging, the same with `-f environment=staging` and `--ref feature/issue-137-epic-hosted` until Epic C merges, then `--ref main`.
