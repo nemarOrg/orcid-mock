@@ -344,3 +344,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-01T09:37-08:00 | C5 PR #153: worker pushed a temporary push trigger (eff7266, reverted 116fedc) and dispatched one real staging run (46703467441), refused by its refused job, no environment created; to the lead |
 | 2026-12-01T10:42-08:00 | C3 r2, C5 with lead; owner creating hosted environments; A6 with owner |
 | 2026-12-01T10:56-08:00 | C3 merged into the Epic C branch ce7ce46 (#152) after the manager verified the last round at 6af9ac3 (renewal authorized before the budget; CI green, CLEAN) |
+| 2026-12-01T11:05-08:00 | manager created hosted-staging and hosted-production through the owner's browser (owner exception): reviewers neuromechanist and nemarAdmin, admin bypass off, staging branches main and feature/issue-137-epic-hosted, production tag v*.*.*, no secrets or variables; verified by API |
