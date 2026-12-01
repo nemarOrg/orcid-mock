@@ -505,6 +505,18 @@ describe("a tenant's budget, lowered to 50 requests a window of 15 seconds", () 
     // none of it (lead-c3-1).
     for (let i = 0; i < 2; i++) expect((await renew(worker, tenant)).status).toBe(200);
     expect(await budgetOf(worker, tenant)).toEqual({ window: 0, used: BUDGET, refused: 1 });
+    // Only an authorized one: without the token, or with another's, a renewal meets the budget in
+    // the object, which refuses it and counts the refusal.
+    for (const headers of [{}, bearer(other.adminToken)]) {
+      const unauthorized = await worker.fetch(`${tenant.path}/__admin/renew`, {
+        method: "POST",
+        headers,
+      });
+      expect(unauthorized.status).toBe(429);
+      expect(await unauthorized.json()).toEqual({ error: "budget_exceeded" });
+    }
+    expect(await budgetOf(worker, tenant)).toEqual({ window: 0, used: BUDGET, refused: 3 });
+    expect((await renew(worker, tenant)).status).toBe(200);
     // Another tenant has a budget of its own.
     expect((await health(worker, other)).status).toBe(200);
 
@@ -645,6 +657,72 @@ describe("internal headers", () => {
     await Bun.sleep(200);
     expect(worker.logs.some((line) => line.includes('"event":"internal_header_received"'))).toBe(
       false,
+    );
+  });
+});
+
+describe("a tenant's stored record and count, edited between runs", () => {
+  /** Starts a Worker, creates a tenant, stops it, and hands back the tenant and its file. */
+  async function stoppedTenant(persistDir: string): Promise<{ tenant: Tenant; file: string }> {
+    const first = await start({ persistDir });
+    const tenant = await created(first);
+    const objectId = await first.objectId("HOSTED_TENANT", tenant.id);
+    await first.stop();
+    workers.splice(workers.indexOf(first), 1);
+    const file = join(persistDir, `${wrangler.name}-OrcidMockHostedTenant`, `${objectId}.sqlite`);
+    return { tenant, file };
+  }
+
+  function edit(file: string, statement: string, ...values: string[]): void {
+    const db = new Database(file, { create: false, readwrite: true });
+    try {
+      db.query(statement).run(...values);
+    } finally {
+      db.close();
+    }
+  }
+
+  test("a record from before the budget reads as ADR 0015's values", async () => {
+    const persistDir = join(workDir, "old-record");
+    const { tenant, file } = await stoppedTenant(persistDir);
+    const db = new Database(file, { create: false, readwrite: true });
+    let record: Record<string, unknown>;
+    try {
+      const row = db.query("SELECT value FROM hosted_tenant WHERE key = 'tenant'").get() as {
+        value: string;
+      };
+      record = JSON.parse(row.value) as Record<string, unknown>;
+    } finally {
+      db.close();
+    }
+    expect(record.request_budget).toBe(TENANT_DAILY_REQUESTS);
+    delete record.request_budget;
+    delete record.budget_window_ms;
+    edit(file, "UPDATE hosted_tenant SET value = ? WHERE key = 'tenant'", JSON.stringify(record));
+
+    const second = await start({ persistDir });
+    expect((await health(second, tenant)).status).toBe(200);
+    expect(await budgetOf(second, tenant)).toEqual({ window: 0, used: 1, refused: 0 });
+  });
+
+  test("an unreadable count starts again from zero, and says so", async () => {
+    const persistDir = join(workDir, "bad-usage");
+    const { tenant, file } = await stoppedTenant(persistDir);
+    edit(
+      file,
+      "INSERT INTO hosted_tenant (key, value) VALUES ('usage', ?) " +
+        "ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+      "{",
+    );
+
+    const second = await start({ persistDir });
+    expect((await health(second, tenant)).status).toBe(200);
+    expect(await budgetOf(second, tenant)).toEqual({ window: 0, used: 1, refused: 0 });
+    const digest = await tenantDigest(tenant.id);
+    await waitFor(async () =>
+      second.logs.some(
+        (line) => line.includes('"event":"budget_unreadable"') && line.includes(digest),
+      ),
     );
   });
 });
