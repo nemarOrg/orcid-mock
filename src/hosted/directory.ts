@@ -60,6 +60,11 @@ export const DIRECTORY_NAME = "directory";
  * stale.
  */
 export const SWEEP_GRACE_MS = 60 * 60 * 1000;
+/**
+ * How long a pending row holds its place under the creation caps: a creation registers, provisions,
+ * and confirms within one request, so a row still pending after 5 minutes belongs to one that died.
+ */
+export const PENDING_MAX_MS = 5 * 60 * 1000;
 /** How often the directory's alarm sweeps, while it holds any row. */
 export const SWEEP_INTERVAL_MS = 60 * 60 * 1000;
 
@@ -131,8 +136,9 @@ export class Directory {
   /**
    * Records a tenant about to be provisioned, not yet confirmed, and makes sure the sweep's alarm
    * is set; unless a creation cap refuses it, and then nothing is written (ADR 0015).
-   * A pending row takes its place under both caps at once, so creations racing each other cannot
-   * pass a cap together; a creation that fails removes its row and frees its place.
+   * A pending row takes its place under both caps at once, for up to 5 minutes, so creations racing
+   * each other cannot pass a cap together; a creation that fails removes its row and frees its
+   * place.
    */
   async register(row: RegistryRow, caps: CreationCaps = SHIPPED_CAPS): Promise<Registration> {
     const refused = this.#capRefusal(row, caps);
@@ -164,15 +170,20 @@ export class Directory {
       day,
       CREATIONS,
     );
+    // A pending row holds a place only while its creation can still be under way, so a creation
+    // whose Worker died between registering and confirming does not hold one for long.
+    const pendingSince = now - PENDING_MAX_MS;
     const pendingToday = this.#all<{ created_ms: number }>(
-      "SELECT created_ms FROM tenants WHERE confirmed = 0",
+      "SELECT created_ms FROM tenants WHERE confirmed = 0 AND created_ms > ?",
+      pendingSince,
     ).filter((pending) => utcDay(pending.created_ms) === day).length;
     if ((counted?.count ?? 0) + pendingToday >= caps.daily) {
       return { ok: false, scope: "daily", retryAtMs: nextUtcMidnight(row.createdMs) };
     }
     const [live] = this.#all<{ count: number; soonest: number | null }>(
       "SELECT COUNT(*) AS count, MIN(expires_ms) AS soonest FROM tenants " +
-        "WHERE confirmed = 0 OR expires_ms > ?",
+        "WHERE (confirmed = 0 AND created_ms > ?) OR (confirmed = 1 AND expires_ms > ?)",
+      pendingSince,
       now,
     );
     if ((live?.count ?? 0) >= caps.live) {
