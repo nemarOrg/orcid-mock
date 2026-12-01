@@ -19,8 +19,8 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | Manager id | mba-claude-opus |
 | State | running |
 | Cadence | 30m with workers running, 60m waiting on people |
-| Last tick | 2026-12-01T11:56-08:00 |
-| Next tick | 2026-12-01T12:56-08:00 |
+| Last tick | 2026-12-01T13:51-08:00 |
+| Next tick | 2026-12-01T14:51-08:00 |
 | Stop when | every step done, or all remaining work waits on the owner |
 | Created | 2026-11-28T14:33-08:00 |
 
@@ -106,11 +106,11 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | B6.1 | [Sweep expired codes and sessions, cap tokens](../orcid-mock-plan/.context/plans/production/cards/B6.1.md) | - | worker-hard | network | claude-worker | done | - | 133 | r1 panel 2: 6 sugg 2 nits; fix round verified by manager | 2026-11-30T21:40 | 1d | merged into epic e6fc1d4 (#133); epic sync ba2c9a8, 1095 pass |
 | A5.7 | [Manual pins and release-run warnings](../orcid-mock-plan/.context/plans/production/cards/A5.7.md) | - | worker | network | claude-worker | done | - | 148 | r1 merge, 2 nits fixed; manager verified | 2026-12-01T01:06 | 4h | merged a2d9997 (#148) |
 | A5.8 | [Docs follow-ups after 1.1.0](../orcid-mock-plan/.context/plans/production/cards/A5.8.md) | - | worker-light | network | claude-worker | done | - | 149 | r1 merge, nits plus lead-c1-2 widening; manager verified | 2026-12-01T01:06 | 2h | merged 990e14c (#149) |
-| C10 | [Creation authorization by owner allowlist](../orcid-mock-plan/.context/plans/production/cards/C10.md) | - | worker-hard | network | claude-worker | active | C3, C5 | - | - | 2026-12-01T11:44 | 1d | issue #155 |
+| C10 | [Creation authorization by owner allowlist](../orcid-mock-plan/.context/plans/production/cards/C10.md) | - | worker-hard | network | claude-worker | active | C3, C5 | 162 | - | 2026-12-01T11:44 | 1d | worker stopped by the API usage limit at 13:50 (operator routes and renewal recheck pending); PR #162 at 7de9186; resume needs budget |
 | C11 | [Redirect interstitial](../orcid-mock-plan/.context/plans/production/cards/C11.md) | - | worker-hard | network | claude-worker | review | C2 | 160 | r1 panel 2: no security or correctness defect; rebase plus 5 small fixes | 2026-12-01T11:44 | 1d | fix round 1 written (scratchpad c11/fix-round-1.md), sent at the daily reset; helper follow-up for the lead |
 | C12 | [A tenant deletes itself](../orcid-mock-plan/.context/plans/production/cards/C12.md) | - | worker-light | network | - | todo | C10 | - | - | - | 4h | issue #157 |
 | C13 | [Hosted hardening](../orcid-mock-plan/.context/plans/production/cards/C13.md) | - | worker | network | - | todo | C10, C11 | - | - | - | 4h | issue #158 |
-| A5.9 | [Dependency round](../orcid-mock-plan/.context/plans/production/cards/A5.9.md) | - | worker-light | network | claude-worker | active | - | - | - | 2026-12-01T11:55 | 2h | lead-a59-1: ws override, clients/node Biome, then push and PR |
+| A5.9 | [Dependency round](../orcid-mock-plan/.context/plans/production/cards/A5.9.md) | - | worker-light | network | claude-worker | review | - | 161 | - | 2026-12-01T11:55 | 2h | PR #161 at e19b75e, 16/16, bun audit clean; review needs budget |
 
 ## Questions
 
