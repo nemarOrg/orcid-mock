@@ -50,27 +50,29 @@ The hosted service gives each CI job a tenant of its own: a mock with its own us
 
 ### Who can do what
 
-- Any GitHub Actions job, in any repository, can create a tenant with `POST /tenants` and a GitHub Actions OpenID Connect (OIDC) token whose audience is `orcid-mock-hosted`, within the quotas: 10 creations an hour per repository, 300 a day, and 100 live tenants in all.
-  It gets the tenant's base URL and admin token once; the service keeps only the token's SHA-256 digest and a keyed pseudonym of the repository id, a hash-based message authentication code (HMAC) under the secret `TENANT_ID_KEY`, which nobody without that key can link to the repository.
+- Any GitHub Actions job, in any repository, can create a tenant with `POST /tenants` and a GitHub Actions OpenID Connect (OIDC) token whose audience names the environment (`orcid-mock-hosted` for production, `orcid-mock-hosted-staging` for staging), within the quotas: 10 creations an hour per repository, 300 a day, and 100 live tenants in all.
+  It gets the tenant's base URL and admin token once; the service keeps only the token's SHA-256 digest and a creator pseudonym, a hash-based message authentication code (HMAC) of the repository id under a key derived from the secret `TENANT_ID_KEY`, which nobody without that secret can link to the repository.
 - Anyone who has a tenant's URL can use its OAuth flow and record API, sign in as any of its fixture users, and read whatever its fixture makes public, as with the self-hosted Worker above.
   The tenant id is the only thing that keeps others out, so a tenant URL printed in a public CI log is public; keep fixture data fictional.
 - Only a tenant's admin token opens its admin API, and it opens no other tenant and no operator endpoint.
 - The operator token, the hosted Worker's own `ADMIN_TOKEN`, opens no tenant; it lists the registry (digests, pseudonyms, and times, never a tenant id), deletes a tenant by the digest that the registry and the logs show, and reads the metrics.
   The two kill switches and the deploys go through the repository's deploy workflow, behind a required reviewer.
-- A made-up, altered, or expired tenant id answers `404` and reaches no Durable Object ([ADR 0013](.context/decisions/0013-tenancy-and-issuer-urls.md)).
+- A made-up or altered tenant id answers `404` and reaches no Durable Object; an expired id reaches its own object, which answers `404` and writes nothing ([ADR 0013](.context/decisions/0013-tenancy-and-issuer-urls.md)), and so does a valid id that was never provisioned.
 
 ### The shared Cloudflare account
 
 The hosted Workers run on a Cloudflare account that other projects share, among them the Neuroelectromagnetic Data Archive and Tools Resource (NEMAR) and its `nemar-api` Worker.
 
-- A Cloudflare token that can edit Workers scripts reaches every Worker on its account, and Cloudflare cannot narrow it to named Workers.
-  Each hosted environment's deploy token therefore holds only Workers Scripts Edit on that account and Workers Routes Edit on the dedicated zone, expires within 90 days, and lives only in its own GitHub environment, which requires a reviewer; the deploy workflow refuses any Worker name but the two hosted ones.
-  The residual risk, a compromised deploy job overwriting another project's Worker, is accepted.
-- The account's members who can read its Workers can read the hosted Workers' logs, which hold digests and reasons, never a token, a request body, fixture data, or an address.
+- Each hosted Worker has its own account-owned deploy token: Cloudflare's `Editor` role on that one Worker and Workers Routes Write on the dedicated zone, expiring within 90 days and kept only in its own GitHub environment, which requires a reviewer; the deploy workflow refuses any Worker name but the two hosted ones.
+  Such a token cannot create, change, or delete another Worker or read its secrets, and the staging token cannot deploy production; the owner creates each hosted Worker once by hand.
+  The residual risk is in bindings, which need no permission on the bound resource: a compromised hosted deploy could bind any key-value, object-storage, or database resource of the account and read or write another project's data, a risk accepted with the shared account.
+- The hosted Workers' own log lines hold digests, pseudonyms, and reasons, never a token, a request body, fixture data, or an address.
+  But a tenant id is a bearer secret, and members of the shared account can still learn tenant ids: `invocation_logs = false` does not stop `wrangler tail`, which anyone with `Metadata Read-Only` on a hosted Worker can run and which shows each request's URL, and the zone's rate-limiting Security Events record request paths and client addresses.
 - The bill is shared too.
-  The per-tenant limits bound the traffic tenants serve at about 1 million requests a day, and a billing notification fires at 20 US dollars a month;
-  refused requests are kept cheap instead: once a tenant's object has refused a request for its daily budget, each Worker isolate that saw it refuses that tenant itself until 00:00 Coordinated Universal Time, a made-up id costs one Worker request and no object, and a rate-limiting rule on the dedicated zone blocks any client address above 200 requests in 10 seconds, for 10 seconds, before the Worker runs.
-  The notification and the kill switches are the backstop for a flood spread over many addresses.
+  The per-tenant limits, 10,000 requests in each 24-hour window from a tenant's creation, bound the traffic tenants serve at about 1 million requests a day, and a billing notification fires at 20 US dollars a month;
+  refused requests are kept cheap instead: once a tenant's object has refused a request for its budget, each Worker isolate that saw it refuses that tenant itself until the window ends, a made-up id costs one Worker request and no object, and a rate-limiting rule on the dedicated zone blocks any client address above 200 requests in 10 seconds, for 10 seconds, before the Worker runs.
+  One source that stays below that rule, with made-up ids, costs Worker requests only: at most about 1.7 million a day and about 15 US dollars a month.
+  The notification and the kill switches cover that source and a flood spread over many addresses; the rule's threshold is not lower, because parallel CI suites from one runner must pass it.
 
 ### Open redirects
 
