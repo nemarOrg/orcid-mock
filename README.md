@@ -842,7 +842,7 @@ use the exact prerelease version instead, the latest on the [Releases](https://g
 Report a vulnerability privately, as [`SECURITY.md`](SECURITY.md) describes.
 Maintainers cut releases as [`RELEASING.md`](RELEASING.md) describes.
 
-Bun for JavaScript and TypeScript and `uv` for Python, never `npm`, `npx`, or `pip`, except the npm command line in the Release workflow's `npm` job, which publishes through npm trusted publishing ([ADR 0010](.context/decisions/0010-npm-trusted-publishing.md)).
+Bun for JavaScript and TypeScript and `uv` for Python, never `npm`, `npx`, or `pip`, except the npm command line in the Release workflow's `npm` job, which publishes through npm trusted publishing ([ADR 0010](.context/decisions/0010-npm-trusted-publishing.md)), and once by hand for a package's first version ([ADR 0021](.context/decisions/0021-npm-hand-publish.md)).
 Each gate is green before a commit:
 
 | Where | Gates |
