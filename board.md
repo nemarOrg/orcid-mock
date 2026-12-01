@@ -47,7 +47,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 
 | Item | Limit | Used | Resets | Notes |
 |---|---|---|---|---|
-| Agents today | 60 | 48 | daily | owner raised to 60 on 2026-11-30 19:3x (in session); was 30 (template 40) |
+| Agents today | 60 | 49 | daily | owner raised to 60 on 2026-11-30 19:3x (in session); was 30 (template 40) |
 | Agents this wave | 15 | 0 | wave | template default; no named waves in this plan (D13); applies only if a checkpoint names one |
 | Advisor consults | 10 | 3 | never | whole plan; lead tier, or Fable on the plan's frontier triggers (section 0.6); each also spends Agents today |
 
@@ -131,8 +131,8 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | QC1 | C5 | When are the two hosted GitHub environments created? | Now, empty, reviewer, policies, admin bypass off (Recommended) / In C6 as planned | none | 2026-12-08T00:00 | answered | Now: the owner creates hosted-staging and hosted-production empty, with a required reviewer, policies, admin bypass off (owner, 2026-12-01) (owner, 2026-12-01T10:41-08:00) |
 | QC2 | C5 | Which GitHub identity do the agents use for this repository? | Keep the admin credential plus a manager rule never to approve deployments, push v* tags, or write environments, rulesets or variables; a machine account before 1.2.0 (Recommended) / A machine account with the write role now / Keep as is | none | 2026-12-08T00:00 | answered | Admin credential plus a standing manager rule (no deployment approvals, no v* tag pushes, no environment/ruleset/variable writes); a write-role machine account before 1.2.0 (owner, 2026-12-01) (owner, 2026-12-01T10:41-08:00) |
 | QC3 | C5 | Which tag may the hosted production deploy take? | Only the highest stable tag; a rollback is a new patch release (Recommended) / Any plain tag on main | none | 2026-12-08T00:00 | answered | Production deploys only the highest stable tag; a rollback is a new patch release (owner, 2026-12-01) (owner, 2026-12-01T10:41-08:00) |
-| QH1 | C4 | Who may create hosted tenants? | Listed owners only, added on request, nemarOrg at launch (Recommended) / Any repository with per-owner caps, a deny list and reserved capacity / As built, lockout documented | none | 2026-12-08T00:00 | open |  |
-| QH2 | C4 | How does hosted sign-in redirect to a non-loopback host? | A script-free interstitial showing the target (Recommended) / Only loopback and .test redirect URIs on the hosted service / Unchanged, documented | none | 2026-12-08T00:00 | open |  |
+| QH1 | C4 | Who may create hosted tenants? | Listed owners only, added on request, nemarOrg at launch (Recommended) / Any repository with per-owner caps, a deny list and reserved capacity / As built, lockout documented | none | 2026-12-08T00:00 | answered | Listed owners only: an allowlist of GitHub owners, nemarOrg at launch, others added on request by GitHub issue; per-owner caps and a reserved probe pool (owner, 2026-12-01) (owner, 2026-12-01T11:40-08:00) |
+| QH2 | C4 | How does hosted sign-in redirect to a non-loopback host? | A script-free interstitial showing the target (Recommended) / Only loopback and .test redirect URIs on the hosted service / Unchanged, documented | none | 2026-12-08T00:00 | answered | A script-free interstitial for non-loopback redirect targets; loopback, .localhost and .test redirect directly (owner, 2026-12-01) (owner, 2026-12-01T11:40-08:00) |
 
 ## Proposals
 
