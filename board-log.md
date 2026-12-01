@@ -85,6 +85,7 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-30T19:33-08:00 | Agents today limit 30 -> 60 (standing daily limit); the manager edited the Budget row at the owner's instruction | owner | owner in session 2026-11-30: 'please increase the quota to 60 agents' |
 | 2026-11-30T20:01-08:00 | Runbook section 9 exception for A5.4 and later release cards that name it: the manager applies release notes with gh release edit, and types the npm web login, npm deprecate, and npm logout while the owner approves in the browser (no token handled; ~/.npmrc never read); environment approvals stay the owner's | owner | owner in session 2026-11-30: 'please apply all'; structured answer 'Notes and deprecations' |
 | 2026-11-30T21:21-08:00 | Removed the required reviewer from the release environment (tag-only v*.*.* policy kept, 0 secrets); pypi had none. Releases now publish without a manual approval; lead to update the plan and runbook (proposal P-auto) | owner | owner in session 2026-11-30 21:0x: 'we should remove that approvals for gh workflows, we need to make it automatic'; structured answer 'Yes, remove it now' |
+| 2026-11-30T21:29-08:00 | Epic sync of 1.0.0 resolves by script (new merge-main-deletions.sh, then merge-adr-index.sh); owner decisions recorded (runbook 9 notes/deprecation exception; D19 no release approval; Agents today 60); new card A5.6 for the release records and #128 follow-ups | lead | lead-rel-1, lead-rel-2 |
 
 ## Log
 
@@ -281,3 +282,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-30T20:24-08:00 | A5.4: v1.0.0 run 46572611182 checked |
 | 2026-11-30T21:00-08:00 | A5.4: v1.0.0 run checked |
 | 2026-11-30T21:22-08:00 | A5.4 done: run 46572611182 success; npm latest=next=1.0.0 both, attestations ok; PyPI 1.0.0; ghcr 1.0.0, 1, latest 200; v1 and v1.0.0 at 28fc04f; gh attestation verify exit 0; bun x orcid-mock@1 --version 1.0.0; services smoke on :1 run 46582385447 green; notes applied to rc.1 (#115 present), rc.2, 1.0.0 (ADR 0019/0020 lines 2); 0.0.0-stage deprecated both |
+| 2026-11-30T21:30-08:00 | epic sync bb47be4: merge-main-deletions DELETIONS-OK (README 1 hunk), merge-adr-index ADR-OK (0021, 0010 ending); gates 1080 pass; scope grep four lines; pushed. Final PR #130 opened. A5.6 issue #129 |
