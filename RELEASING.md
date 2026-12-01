@@ -143,7 +143,7 @@ For production, dispatch on the current release tag and approve the run:
 For staging, the same with `--ref main -f environment=staging`.
 The switch takes effect at once, because the immediate code update restarts every Durable Object on the new version.
 
-- Every deploy sets both switches, and an input left out is `true`: to turn a switch back on, dispatch again with it `true`, and while both are off, pass both.
+- Every deploy sets both switches, and an input left out is `true`, so a dispatch names each switch that must stay `false`; to turn one back on, dispatch with it `true`.
 - A pushed tag deploys with both switches on, so while a switch must stay off, reject the tag's run and dispatch on the new tag with the switch off instead.
 - `GET /tenants/metrics`, with the Worker's operator token, reports `creation_enabled` and `serving_enabled` as the Worker reads them.
 
@@ -167,7 +167,7 @@ Rotating `TENANT_ID_KEY` cuts off every tenant and resets every creator's quota 
 [`probe-hosted.yml`](.github/workflows/probe-hosted.yml) runs every 6 hours for each Worker whose repository variable is set, and by hand with `gh workflow run probe-hosted.yml --repo nemarOrg/orcid-mock -f environment=staging` (or `production`, the default).
 It holds no secret: it creates a tenant with the job's GitHub Actions OpenID Connect token, whose audience is the Worker's name, loads the starter fixture, runs the conformance suite against the tenant with `CONFORMANCE_REQUIRE_ITEMS=1`, and checks that a made-up tenant id answers `404`; the tenant expires after 24 hours.
 The tenant id, its admin token, and the OpenID Connect token are masked in the log.
-A failed run is the uptime alert; GitHub sends a scheduled run's failure notice to the user who last changed the workflow's `cron` line.
+A failed run is the uptime alert; GitHub sends a scheduled run's failure notice to the user who last changed the workflow's `cron` line, or who last turned the workflow back on.
 GitHub turns off a public repository's scheduled workflows after 60 days with no activity in it; turn the probe back on in the Actions tab.
 
 ## Pins
