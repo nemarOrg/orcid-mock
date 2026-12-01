@@ -2,12 +2,19 @@
 # durable mock, its state in a SQLite-backed Durable Object (README, "Self-hosted on Cloudflare").
 #
 # A deployed Worker is reachable from the internet, so it needs two settings before it serves:
-#   PUBLIC_BASE_URL   the URL callers reach it at, a variable: set it in [vars] below or pass
-#                     `--var PUBLIC_BASE_URL:https://...` to `wrangler deploy`
-#   ADMIN_TOKEN       the admin API's bearer token, at least 32 visible ASCII characters, a secret:
-#                     `bun x wrangler@4 secret put ADMIN_TOKEN`
-# Without either, every request answers 500 and names the missing one. Every fixture user and
-# client secret is one admin call away, so keep the token secret and the fixture data fictional.
+#   PUBLIC_BASE_URL   the Uniform Resource Locator (URL) callers reach it at, a variable:
+#                     set it in [vars] below or pass `--var PUBLIC_BASE_URL:https://...` to
+#                     `wrangler deploy`
+#   ADMIN_TOKEN       the bearer token of the admin application programming interface (API),
+#                     at least 32 visible American Standard Code for Information Interchange
+#                     (ASCII) characters, a secret: `bun x wrangler@4 secret put ADMIN_TOKEN`
+# Without either setting, or with one the Worker refuses (a setting that is not text;
+# a PUBLIC_BASE_URL that is not an absolute http or https URL without credentials, a query, or a
+# fragment; or an ADMIN_TOKEN shorter than 32 characters or not all visible ASCII), every request
+# answers 500 and names the missing or refused one. With valid settings, a missing `TENANT`
+# binding (its `[[durable_objects.bindings]]` block further down) also answers 500 on every
+# request, and the message names `TENANT`. Every fixture user and client secret is one admin
+# call away, so keep the token secret and the fixture data fictional.
 # `workers_dev = false` keeps the Worker off the public *.workers.dev address until you route it
 # deliberately.
 #

@@ -19,7 +19,7 @@ concurrency:
 env:
   # The BuildKit image the Docker steps use, pinned by digest like every other dependency here
   # (the release workflow uses the same one).
-  BUILDKIT_IMAGE: moby/buildkit:v0.33.0@sha256:6c2fa84a6b61ccd72899dde4239f8d5717f05f9a8ca6f3cad185fb1a95a94de3
+  BUILDKIT_IMAGE: moby/buildkit:v0.35.1@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c
 
 jobs:
   check:
@@ -46,10 +46,10 @@ jobs:
       # (RELEASING.md lists the pins), and .github/zizmor.yml holds the accepted findings.
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
-          version: "0.12.15"
+          version: "0.13.10"
           enable-cache: false
       - name: Audit the workflows and the Action with zizmor
-        run: uvx zizmor@1.30.1 --offline --no-progress .github/workflows action.yml
+        run: uvx zizmor@1.33.1 --offline --no-progress .github/workflows action.yml
 
   # The client helpers (clients/node, clients/python) against a real container built from this
   # commit's Dockerfile, and against this commit's own server (the ORCID_MOCK_URL mode). The tests
@@ -129,7 +129,7 @@ jobs:
 
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
-          version: "0.12.15"
+          version: "0.13.10"
           enable-cache: true
           cache-dependency-glob: clients/python/uv.lock
       - name: Install the Python helper

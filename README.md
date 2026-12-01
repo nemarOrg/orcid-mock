@@ -893,7 +893,8 @@ The second minimum viable product (MVP2) is planned to add member-API writes for
 
 ## Versioning
 
-orcid-mock follows semantic versioning from `1.0.0`, and `1.0.0` freezes this public surface:
+orcid-mock follows semantic versioning from `1.0.0`.
+`1.0.0` froze this public surface, and `1.1.0` added its last item:
 
 - the command-line commands, flags, and environment variables ([Run it from a checkout](#run-it-from-a-checkout));
 - the admin API ([The admin API](#the-admin-api));
@@ -901,7 +902,8 @@ orcid-mock follows semantic versioning from `1.0.0`, and `1.0.0` freezes this pu
 - the package exports in [`package.json`](package.json) (`orcid-mock`, `orcid-mock/bootstrap`, `orcid-mock/server`, and the two fixture files);
 - the image tags ([As a container](#as-a-container));
 - the GitHub Action's inputs and outputs ([`action.yml`](action.yml));
-- the public interfaces of the two helpers, `orcid-mock-testing` on npm and on PyPI ([Test helpers](#test-helpers)).
+- the public interfaces of the two helpers, `orcid-mock-testing` on npm and on PyPI ([Test helpers](#test-helpers));
+- from `1.1.0` on, the self-hosted Worker's binding `TENANT`, its Durable Object class `OrcidMockTenant`, and the SQLite-backed storage it writes ([ADR 0011](.context/decisions/0011-cloudflare-durable-objects-hosting.md), [ADR 0012](.context/decisions/0012-durable-object-store.md)).
 
 An additive change to that surface is a minor version.
 A fidelity correction, which makes the mock answer more like ORCID does, is also a minor version, and the release notes call it out, because a test that relied on the old answer may need a change.
@@ -910,14 +912,18 @@ Anything that breaks the named surface is a major version.
 
 ### Upgrading to 1.1.0
 
-1.1.0 adds the self-hosted Worker (path 3) and an optional admin token; paths 1 and 2 behave as before unless you set the token, except for two changes below: the 2,000-character cap, a fidelity correction ([Versioning](#versioning)), and the bounds on stored codes, sessions, and tokens.
+1.1.0 adds the self-hosted Worker (path 3) and an optional admin token; paths 1 and 2 behave as before unless you set the token, with two exceptions, both below:
+the 2,000-character cap on `nonce`, which is a fidelity correction ([Versioning](#versioning));
+and the bounds on `redirect_uri` and on stored codes, sessions, and tokens, which are orcid-mock choices.
 
 - The admin token is optional for local and CI use: without `ADMIN_TOKEN` or `--admin-token-file`, the admin API needs none, as in 1.0.0.
   The Worker requires it.
 - A `401 {"error":"unauthorized"}` from the admin API means the mock you reach has a token: set `ORCID_MOCK_ADMIN_TOKEN` to it, and the helpers and the conformance suite send it.
   The helpers send it from `1.1.0` on, so an earlier helper cannot manage a mock that has a token.
-- `/oauth/authorize` now refuses a `nonce` or a `redirect_uri` longer than 2,000 characters, because ORCID cannot store one (its `nonce` column holds 2,000 characters, its `redirect_uri` column 355):
-  such a `nonce` goes back to the redirect URI as `#error=invalid_request`, and such a `redirect_uri` is the `400` of an unregistered one.
+- `/oauth/authorize` now refuses a `nonce` or a `redirect_uri` longer than 2,000 characters.
+  The cap on `nonce` matches ORCID's `nonce` column, which holds 2,000 characters, so it is a fidelity correction.
+  The cap on `redirect_uri` is the mock's own bound, above ORCID's `redirect_uri` column of 355 characters, so it refuses no `redirect_uri` that ORCID can store.
+  Such a `nonce` goes back to the redirect URI as `#error=invalid_request`, and such a `redirect_uri` is the `400` of an unregistered one.
 - In every mode, expired codes and sessions are deleted as new ones are written, and each client keeps its newest 10,000 tokens, so a mock that has issued more since its last reset has deleted that client's oldest ([OAuth: where ORCID is undocumented or unobserved](#oauth-where-orcid-is-undocumented-or-unobserved)).
 - The Worker entry is no longer a portability check: `src/worker.ts` and `wrangler.toml` are the self-hosted mode, and the binding `TENANT`, the class `OrcidMockTenant`, and the storage it writes are part of the public surface from 1.1.0 on ([ADR 0011](.context/decisions/0011-cloudflare-durable-objects-hosting.md)).
 
