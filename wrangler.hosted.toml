@@ -31,8 +31,10 @@ main = "src/hosted.ts"
 compatibility_date = "2026-07-01"
 # nodejs_compat is off on purpose: the portable layer uses Web APIs only (ADR 0002).
 
-# Never on the shared account's workers.dev address; only on its Custom Domain (ADR 0015).
+# Never on the shared account's workers.dev address, nor on a version's preview URL there; only on
+# its Custom Domain (ADR 0015).
 workers_dev = false
+preview_urls = false
 
 [vars]
 # The audience a creation token must name, so a token for one environment never creates on another.
@@ -86,6 +88,7 @@ simple = { limit = 1200, period = 60 }
 [env.staging]
 name = "orcid-mock-hosted-staging"
 workers_dev = false
+preview_urls = false
 
 [env.staging.vars]
 OIDC_AUDIENCE = "orcid-mock-hosted-staging"

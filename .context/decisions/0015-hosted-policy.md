@@ -26,7 +26,7 @@ No file in the repository names the account or its id.
 
 **Hostname.**
 The dedicated domain of Q8 is a zone on that account; production answers on one hostname of it and staging on another, which C6 names, and each Worker's `PUBLIC_BASE_URL` is `https://` and its hostname.
-Both hosted Workers set `workers_dev = false`, so the account's `workers.dev` subdomain is never exposed, and each answers only on its hostname.
+Both hosted Workers set `workers_dev = false` and `preview_urls = false`, so the account's `workers.dev` subdomain is never exposed, neither for the Worker nor for a version's preview URL there, which a Worker created in the dashboard could otherwise keep, and each answers only on its hostname.
 The owner attaches each hostname once to its Worker as a Custom Domain, which creates the hostname's Domain Name System (DNS) record and certificate and which Cloudflare recommends when the Worker is the application's origin (Receipts); a deploy places no route and leaves the Custom Domain in place (the lead's ruling lead-c5-2, after advisor consult 2).
 
 **Isolation on a shared account.**
