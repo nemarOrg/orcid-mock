@@ -47,7 +47,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 
 | Item | Limit | Used | Resets | Notes |
 |---|---|---|---|---|
-| Agents today | 60 | 1 | daily | owner raised to 60 on 2026-11-30 19:3x (in session); was 30 (template 40) |
+| Agents today | 60 | 6 | daily | owner raised to 60 on 2026-11-30 19:3x (in session); was 30 (template 40) |
 | Agents this wave | 15 | 0 | wave | template default; no named waves in this plan (D13); applies only if a checkpoint names one |
 | Advisor consults | 10 | 0 | never | whole plan; lead tier, or Fable on the plan's frontier triggers (section 0.6); each also spends Agents today |
 
@@ -76,7 +76,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | A5.2 | [Seam review of Track A](../orcid-mock-plan/.context/plans/production/cards/A5.2.md) | - | reviewer | network | claude-worker | done | A4.3, A5.1, A2.2, A1.3 | - | seam r1 ready-with-fixes; delta r2 goals 6-7 met (ready) | 2026-11-30T19:01 | 3h | done: lead-a52-1 ready-with-fixes; fixes in A5.5, delta review of goals 6-7 before A5.3 |
 | A5.3 | [Release cut 1.0.0](../orcid-mock-plan/.context/plans/production/cards/A5.3.md) | - | worker-light | network | claude-worker | done | A5.2, A5.5 | 128 | r1 merge (2 low follow-ups outside scope, to A5.4 housekeeping) | 2026-11-30T19:40 | 2h | merged 28fc04f (#128); main CI green |
 | A5.4 | [Owner: tag v1.0.0, post-release checks](../orcid-mock-plan/.context/plans/production/cards/A5.4.md) | - | - | owner | - | done | A5.3 | - | - | 2026-11-30T19:55 | 1d | done: v1.0.0 run 46572611182 green; all acceptance pass; smoke 46582385447 green |
-| A6 | [Adopt orcid-mock in nemar-cli (#17)](../orcid-mock-plan/.context/plans/production/cards/A6.md) | - | worker | network | - | todo | A5.4 | - | - | - | - | outline: lead completes at CP2; owner merges in nemar-cli |
+| A6 | [Adopt orcid-mock in nemar-cli (#17)](../orcid-mock-plan/.context/plans/production/cards/A6.md) | - | worker | network | claude-worker | active | A5.4 | - | - | 2026-12-01T01:06 | - | outline: lead completes at CP2; owner merges in nemar-cli |
 | B1 | [Design records ADRs 0011 to 0014](../orcid-mock-plan/.context/plans/production/cards/B1.md) | - | lead | network | claude-opus | done | P0 | 96 | r1 code+comments 7 fixed; r2 clean | 2026-11-28T15:48-08:00 | 1d | merged c044996 into epic branch |
 | B2.1 | [Admin token and gate, baseline, body cap, cookie](../orcid-mock-plan/.context/plans/production/cards/B2.1.md) | - | worker-hard | network | claude-worker | done | B1, A1.4 | 105 | r1 code/tests/security 22 fixed; r2 code+security clean | 2026-11-28T23:07-08:00 | 2d | merged into epic branch |
 | B3 | [Versioned Durable Object store, contract in workerd](../orcid-mock-plan/.context/plans/production/cards/B3.md) | - | worker-hard | network | claude-worker | done | B1 | 98 | r1 code/tests+errors/types 7 fixed + lead docs; r2 clean | 2026-11-28T19:11-08:00 | 2d | merged into epic branch |
@@ -86,7 +86,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | B6 | [Epic B final PR: seam review](../orcid-mock-plan/.context/plans/production/cards/B6.md) | - | reviewer | network | claude-worker | done | B5, A5.4 | 130 | seam r1 ready-with-fixes (lead-b6-1); delta r2 G3, G7 met | 2026-11-30T21:30 | 3h | #130 merged into main c4899d9 (regular merge) |
 | B7 | [Release cut 1.1.0](../orcid-mock-plan/.context/plans/production/cards/B7.md) | - | worker-light | network | claude-worker | done | B6 | 134 | r1 merge (3 low docs findings out of scope, to the lead) | 2026-11-30T22:22 | 2h | merged as b3d397a; the owner tags in B8 |
 | B8 | [Owner: tag v1.1.0, release notes, verify](../orcid-mock-plan/.context/plans/production/cards/B8.md) | - | - | owner | - | done | B7 | - | - | 2026-11-30T22:33 | 1d | done: v1.1.0 run 46591942457 green; all acceptance pass; smoke 46593451782 green |
-| C1 | [Hosted policy ADR 0015](../orcid-mock-plan/.context/plans/production/cards/C1.md) | - | lead | network | - | todo | B6 | - | - | - | - | issue #138 |
+| C1 | [Hosted policy ADR 0015](../orcid-mock-plan/.context/plans/production/cards/C1.md) | - | lead | network | claude-opus | active | B6 | - | - | 2026-12-01T01:06 | - | issue #138 |
 | C2 | [Tenant router, creation, renewal, TTL, operations](../orcid-mock-plan/.context/plans/production/cards/C2.md) | - | worker-hard | network | - | todo | C1 | - | - | - | - | issue #139 |
 | C3 | [Creation page and quota](../orcid-mock-plan/.context/plans/production/cards/C3.md) | - | worker | network | - | todo | C2 | - | - | - | - | issue #140 |
 | C5 | [Deploy workflows, staging, probe](../orcid-mock-plan/.context/plans/production/cards/C5.md) | - | worker-hard | network | - | todo | C2 | - | - | - | - | issue #142 |
@@ -104,8 +104,8 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | A5.5 | [Track A seam fixes, ADR 0021](../orcid-mock-plan/.context/plans/production/cards/A5.5.md) | - | worker | network | claude-worker | done | A5.2 | 127 | r1 fix first (lead-a55-1); fix round verified by manager | 2026-11-30T19:15 | 4h | merged 9cbe22c (#127); delta seam review of goals 6-7 running (A5.2's reviewer) |
 | A5.6 | [Release records, ADR 0022](../orcid-mock-plan/.context/plans/production/cards/A5.6.md) | - | worker-light | network | claude-worker | done | A5.4 | 131 | r1 fix first; fix round verified by manager | 2026-11-30T21:30 | 2h | merged dd42b42 (#131); next epic sync takes ADR 0022 in by script |
 | B6.1 | [Sweep expired codes and sessions, cap tokens](../orcid-mock-plan/.context/plans/production/cards/B6.1.md) | - | worker-hard | network | claude-worker | done | - | 133 | r1 panel 2: 6 sugg 2 nits; fix round verified by manager | 2026-11-30T21:40 | 1d | merged into epic e6fc1d4 (#133); epic sync ba2c9a8, 1095 pass |
-| A5.7 | [Manual pins and release-run warnings](../orcid-mock-plan/.context/plans/production/cards/A5.7.md) | - | worker | network | - | todo | - | - | - | - | 4h | issue #135 |
-| A5.8 | [Docs follow-ups after 1.1.0](../orcid-mock-plan/.context/plans/production/cards/A5.8.md) | - | worker-light | network | - | todo | - | - | - | - | 2h | issue #136 |
+| A5.7 | [Manual pins and release-run warnings](../orcid-mock-plan/.context/plans/production/cards/A5.7.md) | - | worker | network | claude-worker | active | - | - | - | 2026-12-01T01:06 | 4h | issue #135 |
+| A5.8 | [Docs follow-ups after 1.1.0](../orcid-mock-plan/.context/plans/production/cards/A5.8.md) | - | worker-light | network | claude-worker | active | - | - | - | 2026-12-01T01:06 | 2h | issue #136 |
 
 ## Questions
 
