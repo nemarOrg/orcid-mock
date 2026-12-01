@@ -84,6 +84,7 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-30T19:24-08:00 | PR #127 r1: finding 1 widen ADR 0021 to the owner's npm commands through the web login (first publish, deprecation, printed dist-tag add); 2 previous_tag_name only omitted for v1.0.0-rc.1, v1.0.0 uses v1.0.0-rc.2; 3 waived (1.0.0 fixes it); 4-6 worker fixes; card A5.5 patched | lead | lead-a55-1 |
 | 2026-11-30T19:33-08:00 | Agents today limit 30 -> 60 (standing daily limit); the manager edited the Budget row at the owner's instruction | owner | owner in session 2026-11-30: 'please increase the quota to 60 agents' |
 | 2026-11-30T20:01-08:00 | Runbook section 9 exception for A5.4 and later release cards that name it: the manager applies release notes with gh release edit, and types the npm web login, npm deprecate, and npm logout while the owner approves in the browser (no token handled; ~/.npmrc never read); environment approvals stay the owner's | owner | owner in session 2026-11-30: 'please apply all'; structured answer 'Notes and deprecations' |
+| 2026-11-30T21:21-08:00 | Removed the required reviewer from the release environment (tag-only v*.*.* policy kept, 0 secrets); pypi had none. Releases now publish without a manual approval; lead to update the plan and runbook (proposal P-auto) | owner | owner in session 2026-11-30 21:0x: 'we should remove that approvals for gh workflows, we need to make it automatic'; structured answer 'Yes, remove it now' |
 
 ## Log
 
