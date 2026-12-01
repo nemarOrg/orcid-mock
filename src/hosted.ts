@@ -52,16 +52,9 @@ export class OrcidMockHostedTenant extends DurableObject<HostedEnv> {
     this.#tenant = new HostedTenant(ctx.storage, { directory: () => directoryOf(env), log });
   }
 
-  async fetch(request: Request): Promise<Response> {
-    try {
-      return await this.#tenant.fetch(request);
-    } catch (error) {
-      log.error("tenant_request_failed", {
-        error_class: error instanceof Error ? error.name : typeof error,
-        message: error instanceof Error ? error.message : String(error),
-      });
-      return Response.json({ error: "internal_error" }, { status: 500 });
-    }
+  /** A forwarded request; the tenant answers a failure itself, as a JSON 500 it logs. */
+  fetch(request: Request): Promise<Response> {
+    return this.#tenant.fetch(request);
   }
 
   alarm(): Promise<void> {
