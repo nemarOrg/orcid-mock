@@ -327,3 +327,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-01T06:31-08:00 | lead on C1 advisor verdict; A6 with owner |
 | 2026-12-01T07:03-08:00 | C1 fix round; A6 with owner |
 | 2026-12-01T07:34-08:00 | C1 PR #150 at 15d51f6: clients job failed on an Ubuntu mirror timeout installing Playwright fonts (not the diff); failed job rerun. C1's worker ended without a report reaching the manager |
+| 2026-12-01T07:38-08:00 | C1 merged into the Epic C branch d584daa (#150) after the manager verified all 10 lead-c1-3 items at 15d51f6 and a clean CI rerun (16/16) |
