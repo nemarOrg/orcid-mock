@@ -261,3 +261,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-30T19:00-08:00 | A4.3 done: owner confirmed steps 5-6 (2FA and disallow tokens on both packages, no npm token left). Differed from card: attempt 1 npm ENEEDAUTH, owner corrected trusted publishers and reran |
 | 2026-11-30T19:01-08:00 | A5.2 dispatched (reviewer, Opus medium; Agents today 36 of the owner's 40). B5 steps sent to the owner |
 | 2026-11-30T19:01-08:00 | A4.3 done; A5.2 running; B5 with owner |
+| 2026-11-30T19:09-08:00 | B5 checks 1-6 pass on orcid-mock-scratch (Sccn@osc.earth): issuer = URL; reset 401; minted 0009-9507-1056-7754; 200 after redeploy; conformance 21 pass 0 fail; rotation old 401 new 200. CPU metrics pending. Lead called for A5.2 verdict and the runbook exception |
