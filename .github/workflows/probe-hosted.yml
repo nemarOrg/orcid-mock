@@ -12,10 +12,6 @@ name: Probe hosted
 #
 # A scheduled job whose variable is unset does not run; a dispatched one fails and says so.
 on:
-  # Temporary: registers the workflow so it can be dispatched from a branch; every job skips.
-  push:
-    branches:
-      - feature/issue-142-phase5-deploy-workflow
   schedule:
     - cron: "41 */6 * * *"
   workflow_dispatch:

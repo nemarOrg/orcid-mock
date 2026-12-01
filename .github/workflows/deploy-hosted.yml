@@ -25,9 +25,6 @@ on:
   push:
     tags:
       - "v*.*.*"
-    # Temporary: registers the workflow so it can be dispatched from this branch; every job skips.
-    branches:
-      - feature/issue-142-phase5-deploy-workflow
   workflow_dispatch:
     inputs:
       environment:
