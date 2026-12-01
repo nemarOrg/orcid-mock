@@ -4,7 +4,7 @@ For maintainers; nothing here is needed to use the mock.
 A release is cut by pushing a tag: the [Release workflow](.github/workflows/release.yml) repeats some of the checks that continuous integration (CI) runs on every pull request, and then publishes.
 One version, from `package.json`, numbers the npm package, the image, the binaries, the two [test helpers](README.md#test-helpers), and (as its major) the Action.
 The reasoning is in Architecture Decision Records (ADRs) [0005](.context/decisions/0005-distribution-and-release.md), [0008](.context/decisions/0008-client-helpers.md), [0010](.context/decisions/0010-npm-trusted-publishing.md), and [0018](.context/decisions/0018-unscoped-npm-names.md).
-The first release is `1.0.0`, and [the owner checklist](#owner-checklist-for-100) lists, in order, everything that has to be done by hand for it.
+The first stable release, `1.0.0`, was published on 2026-11-30, and [the owner checklist](#owner-checklist-for-100) records, in order, what was done by hand for it.
 
 ## Cutting a release
 
@@ -24,7 +24,8 @@ The first release is `1.0.0`, and [the owner checklist](#owner-checklist-for-100
    and last it moves `latest`, `1`, and `1.2`, and the `v1` tag that `uses: nemarOrg/orcid-mock@v1` follows.
    The `npm` job is where the npm command line runs ([ADR 0010](.context/decisions/0010-npm-trusted-publishing.md)), and the only other place is the owner's terminal, by hand through npm's web login with no token, for a new package's first publish (item 4 of [the checklist](#owner-checklist-for-100)), a deprecation, or a dist-tag move the job prints ([npm dist-tags](#npm-dist-tags), [ADR 0021](.context/decisions/0021-npm-hand-publish.md)): the job installs the npm that `NPM_VERSION` and `NPM_INTEGRITY` pin ([Pins](#pins)), holds no token, and gets provenance from npm.
    Which dist-tag each publish names, and whether `next` moves, follows [npm dist-tags](#npm-dist-tags).
-4. A real release asks the `release` environment's reviewer once, before the npm publish, and it asks the `pypi` environment's reviewers, if it has any, before the PyPI publish.
+4. A real release runs to the end without an approval once its tag is pushed ([ADR 0022](.context/decisions/0022-release-without-approval.md)), with the tag ruleset and the `release` environment's tag-only deployment policy as its gates.
+   The `pypi` environment's reviewers, if it has any, still ask before the PyPI publish.
 5. **Release notes.** After the Release run, generate the list of pull requests since the previous release:
    `gh api repos/nemarOrg/orcid-mock/releases/generate-notes -f tag_name=v1.2.3 -f previous_tag_name=v1.2.2 --jq .body > NOTES.md`, where `previous_tag_name` is the tag before this one (for `v1.0.0`, `v1.0.0-rc.2`), left out only for the very first tag, `v1.0.0-rc.1`.
    Add a "Fidelity corrections" section that names each change to what the mock answers since the previous stable release, with its ADR, because [README, Versioning](README.md#versioning) promises that the release notes call these out;
@@ -168,13 +169,13 @@ Do them in this order.
    On that day, for each of `orcid-mock` and `orcid-mock-testing`, add a trusted publisher on npmjs.com: the package's Settings, "Trusted Publisher", GitHub Actions;
    organization `nemarOrg`, repository `orcid-mock`, workflow `release.yml`, environment `release`;
    allow direct `npm publish`, and turn on "Allow npm dist-tag", because the `npm` job also moves the `next` dist-tag ([npm dist-tags](#npm-dist-tags)).
-   The environment `release` is what limits publishing to runs that the `release` environment's reviewer approved, from `v*.*.*` tags: a trusted publisher saved without it lets any run of `release.yml`, on any branch, publish.
+   The environment `release` is what limits publishing to runs from `v*.*.*` tags: a trusted publisher saved without it lets any run of `release.yml`, on any branch, publish.
    A new trusted publisher expires unless its first publish succeeds within two days, so add both on the day of the tag that should use them, not before.
    npm does not check a configuration when it is saved, so a typo surfaces only when the `npm` job runs, after the image is public; correct it and re-run the failed jobs within the two days.
    When a Release run has published both packages through their trusted publishers, set each package's Settings, "Publishing access", to "Require two-factor authentication and disallow tokens", and delete any npm token left from a hand publish.
 5. **GitHub environment `release`** (Settings, Environments, New environment), created before any run.
    Under "Deployment branches and tags", choose "Selected branches and tags" and add a tag rule `v*.*.*`.
-   Turn on "Required reviewers" and add yourself, so every real release waits for an approval.
+   The environment has had no required approval since 2026-11-30 ([ADR 0022](.context/decisions/0022-release-without-approval.md)), so a pushed tag publishes without a pause; the tag ruleset (item 8) and the tag rule above are its gates.
    It holds no secret: the npm trusted publishers of item 4 name it, and only the `npm` job uses it, on real runs only.
 6. **PyPI.**
    The name `orcid-mock-testing` was free on PyPI on 2026-10-01.
@@ -202,8 +203,9 @@ Do them in this order.
    Then dispatch the Conformance workflow with `job=sandbox`.
    Until all three exist, the job prints a warning naming what is missing and succeeds without running.
 10. **Delete README's prerelease paragraph in the release-cut pull request for `1.0.0`:** the paragraph at the end of [README, Versioning](README.md#versioning) that begins "A prerelease gets only its exact tags", since the floating tags and npm's `latest` resolve once `1.0.0` is out.
+    Done in [pull request #128](https://github.com/nemarOrg/orcid-mock/pull/128).
 11. **Tag `v1.0.0` on the merge commit and push it:** `git switch main && git pull && git tag v1.0.0 && git push origin v1.0.0`.
-    Approve the `release` environment once, before `npm`, and watch the `pypi` and `promote` jobs.
+    Done on 2026-11-30 at `28fc04f`, Release run [46572611182](https://github.com/nemarOrg/orcid-mock/actions/runs/46572611182).
 12. **After the release:**
     - done on 2026-11-30, after the `1.0.0-rc.1` release (step A3.2 of the production plan): make the `ghcr.io/nemarorg/orcid-mock` package public and confirm it is linked to this repository (the image's `org.opencontainers.image.source` label does that);
     - pull `:1.0.0`, `:1`, and `:latest` anonymously (`docker logout ghcr.io` first);
