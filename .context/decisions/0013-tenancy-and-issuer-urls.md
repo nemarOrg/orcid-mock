@@ -1,6 +1,6 @@
 # Architecture Decision Record (ADR) 0013: Tenancy by path prefix, with tenant ids that authenticate themselves
 
-**Status:** accepted
+**Status:** accepted; amended by [ADR 0015](0015-hosted-policy.md), which derives the tag key from TENANT_ID_KEY with a label
 **Date:** 2026-11-28
 **Owner:** Seyed Yahya Shirazi
 
