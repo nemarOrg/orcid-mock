@@ -320,3 +320,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-01T01:22-08:00 | A5.7 merged a2d9997 (#148) after manager verified the nit commit d16464a, 16/16 checks |
 | 2026-12-01T01:30-08:00 | A5.8 merged 990e14c (#149) after manager verified d03bb93 (16/16, CLEAN) |
 | 2026-12-01T01:33-08:00 | C1 PR #150 r1 fix first; findings 2 and 4 touch authorization: advisor consult 1 (lead tier) per card C1 and runbook |
+| 2026-12-01T01:38-08:00 | C1 with the advisor; A6 fix round |
