@@ -42,3 +42,50 @@ without a token of at least 32 visible American Standard Code for Information In
   What remains is those tokens, the codes issued in the last ten minutes, and the sessions started in the last 24 hours, so the live codes scale with the request rate times ten minutes, and the sessions with the rate times 24 hours.
 - Keep `workers_dev = false` unless you mean to use the `workers.dev` address, and route the Worker deliberately.
 - Cloudflare Access may sit in front of the Worker to keep it private; a test client then needs an Access service token.
+
+## Hosted service (draft)
+
+This is a first draft of the threat model for the hosted service of this mock of the Open Researcher and Contributor ID (ORCID) service, which is not deployed yet; the security review before its first deploy completes it, and [ADR 0015](.context/decisions/0015-hosted-policy.md) holds its policy and every limit named here.
+The hosted service gives each CI job a tenant of its own: a mock with its own users, clients, codes, tokens, sessions, signing key, and issuer, under its own base Uniform Resource Locator (URL), `/t/{id}` on a dedicated domain outside `nemar.org`, deleted 24 hours after it is created unless renewed, and never kept past 7 days.
+
+### Who can do what
+
+- Any GitHub Actions job, in any repository, can create a tenant with `POST /tenants` and a GitHub Actions OpenID Connect (OIDC) token whose audience is `orcid-mock-hosted`, within the quotas: 10 creations an hour per repository, 300 a day, and 100 live tenants in all.
+  It gets the tenant's base URL and admin token once; the service keeps only the token's SHA-256 digest and the repository id's digest.
+- Anyone who has a tenant's URL can use its OAuth flow and record API, sign in as any of its fixture users, and read whatever its fixture makes public, as with the self-hosted Worker above.
+  The tenant id is the only thing that keeps others out, so a tenant URL printed in a public CI log is public; keep fixture data fictional.
+- Only a tenant's admin token opens its admin API, and it opens no other tenant and no operator endpoint.
+- The operator token, the hosted Worker's own `ADMIN_TOKEN`, opens no tenant; it lists the registry (digests and times), deletes a tenant, and reads the metrics.
+  The two kill switches and the deploys go through the repository's deploy workflow, behind a required reviewer.
+- A made-up, altered, or expired tenant id answers `404` and reaches no Durable Object ([ADR 0013](.context/decisions/0013-tenancy-and-issuer-urls.md)).
+
+### The shared Cloudflare account
+
+The hosted Workers run on a Cloudflare account that other projects share, among them the Neuroelectromagnetic Data Archive and Tools Resource (NEMAR) and its `nemar-api` Worker.
+
+- A Cloudflare token that can edit Workers scripts reaches every Worker on its account, and Cloudflare cannot narrow it to named Workers.
+  Each hosted environment's deploy token therefore holds only Workers Scripts Edit on that account and Workers Routes Edit on the dedicated zone, expires within 90 days, and lives only in its own GitHub environment, which requires a reviewer; the deploy workflow refuses any Worker name but the two hosted ones.
+  The residual risk, a compromised deploy job overwriting another project's Worker, is accepted.
+- The account's members who can read its Workers can read the hosted Workers' logs, which hold digests and reasons, never a token, a request body, fixture data, or an address.
+- The bill is shared too.
+  The per-tenant limits bound the traffic tenants serve at about 1 million requests a day, and a billing notification fires at 20 US dollars a month;
+  refused requests are not bounded by them (a request past a tenant's daily budget, refused by its object up to 20 a second, or one that names a made-up id), so the notification and the kill switches are the backstop.
+
+### Open redirects
+
+A tenant registers any `redirect_uri` for its clients, and the sign-in route sends a visitor there, with a code or an error, so a tenant's sign-in URL on the dedicated domain can bounce a visitor to any site.
+A phishing campaign could use that, and a Safe Browsing flag would land on the dedicated domain; it is outside `nemar.org` for this reason.
+The review decides a mitigation, for example an interstitial before a redirect to a host the tenant registered.
+
+### Impersonation and phishing
+
+The sign-in page follows ORCID's flow but carries no ORCID logo or branding, says that it is a test double for ORCID and not the real service, and is served with a strict Content Security Policy.
+There is no page for people: the only pages the hosted service serves are the sign-in page and its policy page, and its only other HyperText Markup Language (HTML) is two fixed error bodies copied from ORCID's.
+The review checks both for anything that could pass as ORCID.
+
+### Abuse
+
+- Report abuse of a tenant, with its URL, through private vulnerability reporting (above).
+- The operator can delete the tenant at once (`DELETE /tenants/{id}`, with the id from its URL), stop all creation (`CREATION_ENABLED=false`), or stop every tenant (`SERVING_ENABLED=false`); both switches take effect at once, and rotating `TENANT_ID_KEY` ends every live tenant.
+- The quotas bound cost, not fairness: one actor with many repositories can hold all 100 live tenants, renewing them for up to 7 days, until the operator deletes them.
+- Every tenant, and everything in it, is deleted when its lifetime ends; nothing is backed up.
