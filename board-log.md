@@ -294,3 +294,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-30T22:18-08:00 | B6.1 merged into epic e6fc1d4 (#133) after manager verified fix round at d66a5fc (checks green). Epic sync ba2c9a8 (main dd42b42: ADR 0022 by merge-adr-index ADR-OK), gates 1095 pass, scope grep four lines, pushed. Delta seam review of G3 and G7 next |
 | 2026-11-30T22:22-08:00 | Epic B merged into main: #130 c4899d9 (--merge) after delta seam review G3 and G7 met, 16/16 checks; closed #86-#90 #92 #103 #132 with evidence (#85 closed by the PR) |
 | 2026-11-30T22:29-08:00 | B7 running |
+| 2026-11-30T22:33-08:00 | B7 merged b3d397a (#134), dry run 46590267819 green; review follow-ups for the lead: README:913 list wording, README Versioning frozen surface lacks TENANT/OrcidMockTenant, wrangler.toml:9 'missing or refused'; 1.1.0 notes need Fidelity corrections (2,000-char cap) and the store bounds. B8 to owner |
