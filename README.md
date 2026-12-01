@@ -906,9 +906,6 @@ A fidelity correction, which makes the mock answer more like ORCID does, is also
 Anything that breaks the named surface is a major version.
 [`SECURITY.md`](SECURITY.md) says which versions get security fixes, and [`RELEASING.md`](RELEASING.md) how a release is cut.
 
-A prerelease gets only its exact tags, so until `1.0.0` is out, the floating forms above (`ghcr.io/nemarorg/orcid-mock:1`, `nemarOrg/orcid-mock@v1`, and `releases/latest/download`) do not resolve:
-use the exact prerelease version instead, the latest on the [Releases](https://github.com/nemarOrg/orcid-mock/releases) page (for `1.0.0-rc.1`, that is `:1.0.0-rc.1`, `@v1.0.0-rc.1` with `version: 1.0.0-rc.1`, and `releases/download/v1.0.0-rc.1`).
-
 ### Upgrading to 1.1.0
 
 1.1.0 adds the self-hosted Worker (path 3) and an optional admin token; paths 1 and 2 behave as before unless you set the token.
@@ -926,7 +923,7 @@ use the exact prerelease version instead, the latest on the [Releases](https://g
 Report a vulnerability privately, as [`SECURITY.md`](SECURITY.md) describes.
 Maintainers cut releases as [`RELEASING.md`](RELEASING.md) describes.
 
-Bun for JavaScript and TypeScript and `uv` for Python, never `npm`, `npx`, or `pip`, except the npm command line in the Release workflow's `npm` job, which publishes through npm trusted publishing ([ADR 0010](.context/decisions/0010-npm-trusted-publishing.md)).
+Bun for JavaScript and TypeScript and `uv` for Python, never `npm`, `npx`, or `pip`, except the npm command line in the Release workflow's `npm` job, which publishes through npm trusted publishing ([ADR 0010](.context/decisions/0010-npm-trusted-publishing.md)), and the owner's npm commands run by hand through npm's web login with no token: a new package's first publish, a deprecation, or a dist-tag move the `npm` job prints ([ADR 0021](.context/decisions/0021-npm-hand-publish.md)).
 Each gate is green before a commit:
 
 | Where | Gates |
