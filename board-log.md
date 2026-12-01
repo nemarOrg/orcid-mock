@@ -89,6 +89,12 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-30T21:39-08:00 | B6 ready-with-fixes: findings 1, 2, 4 fixed in new card B6.1 on the epic branch; #130 waits for B6.1 and a delta seam review of G3 and G7; #104 merged before its review converged (process breach): post-merge review rev-B3.1-post now; board-history rewrite is the owner's call (lead recommends none); runbook 9 forbids personal details in pack and board | lead | lead-b6-1 |
 | 2026-11-30T21:40-08:00 | production-board history keeps the redacted account email (commit 2988a94); no force-push | owner | structured answer 2026-11-30: 'Leave the history' |
 | 2026-11-30T22:02-08:00 | B6.1: accept 6a510f6 (fixture expiry MAX_DATE_MS; stop condition should have been reported first); accept the bounds' cost for 1.1.0; an index carried to CP4 for C2 under D7 | lead | lead-b61-1 |
+| 2026-12-01T01:04-08:00 | lead-cp2-1: A6 completed in nemar-cli's terms (orcid-mock 1.1.0 exact, base dev, owner merges) | lead | CP2/CP4, plan 5ba495c |
+| 2026-12-01T01:04-08:00 | lead-cp2-2: missed CP2 pins become A5.7, off the release path, before C8 | lead | CP2/CP4, plan 5ba495c |
+| 2026-12-01T01:04-08:00 | lead-cp2-3: B7's three docs notes become A5.8; A5.6's gate sentence corrected for the record | lead | CP2/CP4, plan 5ba495c |
+| 2026-12-01T01:04-08:00 | lead-cp2-4: D7 hosted stays on Cloudflare (B5 1.1 ms median CPU; ~55 USD/month max at ADR 0015's bound) | lead | CP2/CP4, plan 5ba495c |
+| 2026-12-01T01:04-08:00 | lead-cp4-1: C1-C6 and C9 completed from Q7-Q10 and Q15 (OIDC tenants, quotas, kill switches, dedicated domain, shared account with own Worker names, scoped expiring tokens, reviewers on hosted environments, 20 USD alert) | lead | CP2/CP4, plan 5ba495c |
+| 2026-12-01T01:04-08:00 | lead-cp4-2: no schema version 2; hosted request budgets keep the slow paths out of reach | lead | CP2/CP4, plan 5ba495c |
 
 ## Log
 
@@ -303,3 +309,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-01T00:02-08:00 | day reset; CP2 and CP4 to the lead |
 | 2026-12-01T00:02-08:00 | owner answered Q7-Q10 (Q9: the existing organization Cloudflare account, not a dedicated one); lead called for CP2 (late) and CP4 |
 | 2026-12-01T00:03-08:00 | lead on CP2 and CP4 |
+| 2026-12-01T01:05-08:00 | CP2 and CP4 merged into the pack (5ba495c); Q15 answered Workers Paid; issues A5.7 #135, A5.8 #136, Epic C #137 with C1-C9 #138-#146; epic branch feature/issue-137-epic-hosted at b3d397a; checkpoint PR #147 |
