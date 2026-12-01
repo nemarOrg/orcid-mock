@@ -113,10 +113,12 @@ jobs:
           esac
 
           # wrangler.hosted.toml names this environment's Worker and has no binding kind but Durable
-          # Objects of the Worker's own classes, migrations, vars, observability, and rate limits,
-          # because a deploy token can bind any key-value, object-storage, or database resource of
-          # the shared account (ADR 0015). Any other key is refused, so a new kind is a deliberate
-          # change here. The runner's Python (3.11 or later) reads TOML; nothing is installed.
+          # Objects of the Worker's own classes, migrations that only create those classes, vars,
+          # observability, and rate limits with only a name, a namespace, and a limit, because a
+          # deploy token can bind any key-value, object-storage, or database resource of the shared
+          # account, and a migration could take over another Worker's objects (ADR 0015). Any other
+          # key is refused, so a new kind is a deliberate change here. The runner's Python (3.11 or
+          # later) reads TOML; nothing is installed.
           problems="$(python3 -I - "${wrangler_env}" "${worker}" <<'PY'
           import sys
           import tomllib
@@ -126,6 +128,8 @@ jobs:
               config = tomllib.load(file)
           settings = {"name", "main", "compatibility_date", "compatibility_flags", "workers_dev", "preview_urls"}
           bindings = {"durable_objects", "migrations", "vars", "observability", "ratelimits"}
+          # The Worker's own Durable Object classes, the only ones a binding or a migration may name.
+          classes = {"OrcidMockHostedTenant", "OrcidMockDirectory", "OrcidMockLimiter"}
           problems = []
 
 
@@ -140,6 +144,21 @@ jobs:
               for binding in objects.get("bindings", []):
                   if set(binding) != {"name", "class_name"}:
                       problems.append(f"{where}: Durable Object binding '{binding.get('name')}' must name only its own class.")
+                  elif binding["class_name"] not in classes:
+                      problems.append(f"{where}: Durable Object binding '{binding['name']}' names the class '{binding['class_name']}'.")
+              # A migration only creates the Worker's own classes: no transfer from another Worker, no
+              # deletion, and no rename until a migration needs one.
+              for migration in scope.get("migrations", []):
+                  extra = sorted(set(migration) - {"tag", "new_sqlite_classes"})
+                  if extra:
+                      problems.append(f"{where}: migration '{migration.get('tag')}' has {', '.join(extra)}.")
+                  for name in migration.get("new_sqlite_classes", []):
+                      if name not in classes:
+                          problems.append(f"{where}: migration '{migration.get('tag')}' names the class '{name}'.")
+              for limit in scope.get("ratelimits", []):
+                  extra = sorted(set(limit) - {"name", "namespace_id", "simple"})
+                  if extra:
+                      problems.append(f"{where}: rate limit '{limit.get('name')}' has {', '.join(extra)}.")
 
 
           check(config, "The top level", settings | bindings | {"env"})
