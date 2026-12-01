@@ -5,19 +5,26 @@
 // with its rate-limit bindings as that file declares them unless a test lowers one, and tokens come
 // from the test issuer (tests/helpers/oidc-issuer.ts). A test-only setting lowers a cap or the
 // budget where the shipped value would take too long to reach; the shipped values are ADR 0015's.
+import { Database } from "bun:sqlite";
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Json } from "miniflare";
-import { tenantDigest } from "../src/hosted/ids";
+import { creatorPseudonym, deriveTenantKeys, tenantDigest } from "../src/hosted/ids";
 import {
+  BUDGET_WINDOW_MS,
   BudgetRefusals,
   budgetWindow,
   CREATOR_HOURLY_CREATIONS,
+  CREATOR_QUOTA_WINDOW_MS,
+  DAILY_CREATIONS,
+  LIVE_TENANTS,
   nextUtcMidnight,
   retryAfterSeconds,
+  TENANT_DAILY_REQUESTS,
 } from "../src/hosted/quotas";
+import { readHostedSettings } from "../src/hosted/settings";
 import type { BudgetUsage } from "../src/hosted/types";
 import { startTestIssuer, type TestIssuer } from "./helpers/oidc-issuer";
 import {
@@ -69,21 +76,34 @@ afterAll(async () => {
   }
 });
 
-/** A Worker with the production bindings, `vars` added, and `limits` lowering a burst guard. */
-async function start(
-  vars: Record<string, Json> = {},
-  limits: Record<string, number> = {},
-): Promise<RunningWorker> {
+interface StartOptions {
+  /** Variables added to the production ones. */
+  vars?: Record<string, Json>;
+  /** Burst guard limits that replace the shipped ones, by binding name. */
+  limits?: Record<string, number>;
+  /** A directory for the objects' storage, kept across instances. */
+  persistDir?: string;
+  /** Bindings to leave out, Durable Object or rate-limit, by name. */
+  omit?: string[];
+}
+
+/** A Worker with the production bindings, changed as `opts` says. */
+async function start(opts: StartOptions = {}): Promise<RunningWorker> {
+  const omit = new Set(opts.omit ?? []);
+  const kept = <T>(entries: Record<string, T>) =>
+    Object.fromEntries(Object.entries(entries).filter(([name]) => !omit.has(name)));
+  const vars = opts.vars ?? {};
   const worker = await startWorker({
     bundle,
     compatibilityDate: wrangler.compatibility_date as string,
     workerName: wrangler.name as string,
-    durableObjects: {
+    durableObjects: kept({
       HOSTED_TENANT: "OrcidMockHostedTenant",
       DIRECTORY: "OrcidMockDirectory",
       LIMITER: "OrcidMockLimiter",
-    },
-    ratelimits: rateLimitsOf(wrangler, limits),
+    }),
+    ratelimits: kept(rateLimitsOf(wrangler, opts.limits)),
+    ...(opts.persistDir === undefined ? {} : { persistDir: opts.persistDir }),
     bindings: {
       ...wrangler.vars,
       PUBLIC_BASE_URL,
@@ -107,6 +127,7 @@ const bearer = (token: string) => ({ authorization: `Bearer ${token}` });
 interface Tenant {
   path: string;
   id: string;
+  adminToken: string;
 }
 
 /** A creation by `repositoryId`; the answer, with its tenant when it was created. */
@@ -124,7 +145,7 @@ async function create(
   const path = new URL(body.base_url as string).pathname;
   const id = path.slice("/t/".length);
   issued.push(id, body.admin_token as string);
-  return { response, body, tenant: { path, id } };
+  return { response, body, tenant: { path, id, adminToken: body.admin_token as string } };
 }
 
 async function created(worker: RunningWorker, repositoryId = newRepository()): Promise<Tenant> {
@@ -164,7 +185,49 @@ async function budgetOf(worker: RunningWorker, tenant: Tenant): Promise<BudgetUs
   return stub.budget();
 }
 
+const renew = (worker: RunningWorker, tenant: Tenant) =>
+  worker.fetch(`${tenant.path}/__admin/renew`, {
+    method: "POST",
+    headers: bearer(tenant.adminToken),
+  });
+
 const retryAfter = (response: WorkerResponse) => Number(response.headers.get("retry-after"));
+
+/**
+ * Waits for the next minute when fewer than 5 seconds of this one are left: the local rate-limit
+ * binding counts in windows aligned to the clock, so a test that fills a guard near a minute's end
+ * would see it empty halfway.
+ */
+async function freshMinute(): Promise<void> {
+  const left = 60_000 - (Date.now() % 60_000);
+  if (left < 5_000) await Bun.sleep(left + 100);
+}
+
+/** The tables of an object's SQLite file, workerd's own `_cf_` tables left out. */
+function tablesOf(file: string): string[] {
+  // Read-write, because SQLite cannot open a database in write-ahead-log mode read-only while
+  // workerd holds it; only SELECT runs.
+  const db = new Database(file, { create: false, readwrite: true });
+  try {
+    return (
+      db.query("SELECT name FROM sqlite_master WHERE type = 'table'").all() as Array<{
+        name: string;
+      }>
+    )
+      .map((row) => row.name)
+      .filter((name) => !name.startsWith("_cf_"));
+  } finally {
+    db.close();
+  }
+}
+
+async function waitFor(check: () => Promise<boolean>, timeoutMs = 15_000): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (!(await check())) {
+    if (Date.now() > deadline) throw new Error("timed out waiting");
+    await Bun.sleep(100);
+  }
+}
 
 describe("the arithmetic of the quotas", () => {
   test("a budget window runs 24 hours from the creation, whatever the UTC date", () => {
@@ -191,10 +254,33 @@ describe("the arithmetic of the quotas", () => {
 
   test("the isolate's budget refusals last until their window ends", () => {
     const refusals = new BudgetRefusals();
-    refusals.remember("a", 2_000, 1_000);
+    refusals.remember("a", 2_000, 1_000, 10_000);
     expect(refusals.refusedUntil("a", 1_999)).toBe(2_000);
     expect(refusals.refusedUntil("a", 2_000)).toBeNull();
     expect(refusals.refusedUntil("b", 1_000)).toBeNull();
+    // Never past one window from now, whatever the object's answer said (lead-c3-1).
+    refusals.remember("c", Number.MAX_SAFE_INTEGER, 1_000, 10_000);
+    expect(refusals.refusedUntil("c", 1_000)).toBe(11_000);
+  });
+
+  test("a test-only setting may lower a cap, never raise it", () => {
+    const base = {
+      PUBLIC_BASE_URL,
+      ADMIN_TOKEN: OPERATOR_TOKEN,
+      TENANT_ID_KEY,
+      OIDC_AUDIENCE: AUDIENCE,
+    };
+    for (const [name, shipped] of [
+      ["TEST_ONLY_DAILY_CREATIONS", DAILY_CREATIONS],
+      ["TEST_ONLY_LIVE_TENANTS", LIVE_TENANTS],
+      ["TEST_ONLY_TENANT_DAILY_REQUESTS", TENANT_DAILY_REQUESTS],
+      ["TEST_ONLY_BUDGET_WINDOW_SECONDS", BUDGET_WINDOW_MS / 1000],
+      ["TEST_ONLY_CREATOR_WINDOW_SECONDS", CREATOR_QUOTA_WINDOW_MS / 1000],
+    ] as const) {
+      const checked = readHostedSettings({ ...base, [name]: String(shipped + 1) });
+      expect(checked.ok).toBe(false);
+      expect(checked.ok ? "" : checked.message).toContain(`${name} variable must be`);
+    }
   });
 });
 
@@ -241,7 +327,9 @@ describe("the creator's hourly quota, at ADR 0015's 10", () => {
 describe("the daily and live caps, lowered by test-only settings", () => {
   let worker: RunningWorker;
   beforeAll(async () => {
-    worker = await start({ TEST_ONLY_DAILY_CREATIONS: "4", TEST_ONLY_LIVE_TENANTS: "2" });
+    worker = await start({
+      vars: { TEST_ONLY_DAILY_CREATIONS: "4", TEST_ONLY_LIVE_TENANTS: "2" },
+    });
   });
 
   test("a creation past the live or the daily cap answers 429 with its scope", async () => {
@@ -262,11 +350,19 @@ describe("the daily and live caps, lowered by test-only settings", () => {
     await created(worker);
     // Four creations today, and two places free: the daily cap refuses the fifth.
     await deleteTenant(worker, third);
+    // Not within a few seconds of 00:00 UTC, so that the day cannot change under the request.
+    const toMidnight = nextUtcMidnight(Date.now()) - Date.now();
+    if (toMidnight < 5_000) await Bun.sleep(toMidnight + 100);
+    const t0 = Date.now();
     const daily = await create(worker, newRepository());
+    const t1 = Date.now();
     expect(daily.response.status).toBe(429);
     expect(daily.body).toEqual({ error: "quota_exceeded", scope: "daily" });
-    expect(retryAfter(daily.response)).toBe(
-      retryAfterSeconds(nextUtcMidnight(Date.now()), Date.now()),
+    expect(retryAfter(daily.response)).toBeLessThanOrEqual(
+      retryAfterSeconds(nextUtcMidnight(t0), t0),
+    );
+    expect(retryAfter(daily.response)).toBeGreaterThanOrEqual(
+      retryAfterSeconds(nextUtcMidnight(t1), t1),
     );
 
     const after = await metrics(worker);
@@ -293,8 +389,7 @@ describe("the daily and live caps, lowered by test-only settings", () => {
 describe("an expired tenant frees its place", () => {
   test("at once, before any sweep", async () => {
     const worker = await start({
-      TEST_ONLY_LIVE_TENANTS: "1",
-      TEST_ONLY_TENANT_TTL_SECONDS: "2",
+      vars: { TEST_ONLY_LIVE_TENANTS: "1", TEST_ONLY_TENANT_TTL_SECONDS: "2" },
     });
     const tenant = await created(worker);
     expect((await create(worker, newRepository())).body).toEqual({
@@ -308,26 +403,44 @@ describe("an expired tenant frees its place", () => {
 });
 
 describe("the burst guards", () => {
-  test("the creation guard answers 429 rate_limited before the token is checked", async () => {
-    const worker = await start({}, { CREATION_BURST: 2 });
+  test("the creation guard counts verified creators only, and answers 429 rate_limited", async () => {
+    const worker = await start({ limits: { CREATION_BURST: 2 } });
     const before = await metrics(worker);
-    for (let i = 0; i < 2; i++) {
-      expect((await worker.fetch("/tenants", { method: "POST" })).status).toBe(401);
+    await freshMinute();
+    // No token, a value that is not a token, and a token that fails verification: each answers
+    // 401 and spends nothing of the guard (the lead's ruling lead-c3-1).
+    const unverified: Array<Record<string, string>> = [
+      {},
+      bearer("not-a-token"),
+      bearer("a.b.c"),
+      bearer(await issuer.hs256Token("a-shared-secret-that-the-issuer-never-publishes")),
+    ];
+    for (let round = 0; round < 3; round++) {
+      for (const headers of unverified) {
+        expect((await worker.fetch("/tenants", { method: "POST", headers })).status).toBe(401);
+      }
     }
-    const refused = await worker.fetch("/tenants", { method: "POST" });
-    expect(refused.status).toBe(429);
-    expect(await refused.json()).toEqual({ error: "rate_limited" });
-    expect(retryAfter(refused)).toBe(60);
+    await created(worker);
+    await created(worker);
+    const refused = await create(worker, newRepository());
+    expect(refused.response.status).toBe(429);
+    expect(refused.body).toEqual({ error: "rate_limited" });
+    expect(retryAfter(refused.response)).toBe(60);
     const after = await metrics(worker);
     expect(after.refusals_today["rate_limited:creation"]).toBe(
       (before.refusals_today["rate_limited:creation"] ?? 0) + 1,
     );
+    // Only the values shaped like a token reach the count of invalid ones.
+    expect(after.refusals_today.invalid_token ?? 0).toBe(
+      (before.refusals_today.invalid_token ?? 0) + 6,
+    );
   });
 
   test("the tenant guard answers 429 rate_limited per tenant, before the object", async () => {
-    const worker = await start({}, { TENANT_BURST: 3 });
+    const worker = await start({ limits: { TENANT_BURST: 3 } });
     const first = await created(worker);
     const second = await created(worker);
+    await freshMinute();
     for (let i = 0; i < 3; i++) expect((await health(worker, first)).status).toBe(200);
     const refused = await health(worker, first);
     expect(refused.status).toBe(429);
@@ -335,22 +448,28 @@ describe("the burst guards", () => {
     expect(retryAfter(refused)).toBe(60);
     // The object never saw it: it counted three requests.
     expect((await budgetOf(worker, first))?.used).toBe(3);
+    // A renewal is not exempt from the burst guard (lead-c3-1).
+    const renewal = await renew(worker, first);
+    expect(renewal.status).toBe(429);
+    expect(await renewal.json()).toEqual({ error: "rate_limited" });
     // The guard is keyed by the tenant: another tenant still answers.
     expect((await health(worker, second)).status).toBe(200);
-    expect((await metrics(worker)).refusals_today["rate_limited:tenant"]).toBe(1);
+    expect((await metrics(worker)).refusals_today["rate_limited:tenant"]).toBe(2);
   });
 });
 
-describe("a tenant's budget, lowered to 50 requests a window of 6 seconds", () => {
+describe("a tenant's budget, lowered to 50 requests a window of 15 seconds", () => {
   const BUDGET = 50;
-  const WINDOW_SECONDS = 6;
+  const WINDOW_SECONDS = 15;
   let worker: RunningWorker;
   beforeAll(async () => {
     // TENANT_BURST stays at its shipped 1,200 a minute, above the budget, so the budget answers
     // first (review of PR #147, finding 3).
     worker = await start({
-      TEST_ONLY_TENANT_DAILY_REQUESTS: String(BUDGET),
-      TEST_ONLY_BUDGET_WINDOW_SECONDS: String(WINDOW_SECONDS),
+      vars: {
+        TEST_ONLY_TENANT_DAILY_REQUESTS: String(BUDGET),
+        TEST_ONLY_BUDGET_WINDOW_SECONDS: String(WINDOW_SECONDS),
+      },
     });
   });
 
@@ -381,6 +500,11 @@ describe("a tenant's budget, lowered to 50 requests a window of 6 seconds", () =
     }
     expect(await budgetOf(worker, tenant)).toEqual({ window: 0, used: BUDGET, refused: 1 });
     expect((await metrics(worker)).refusals_today.budget_exceeded).toBe(6);
+
+    // A renewal is exempt from the budget and from the isolate's memory of its refusal, and costs
+    // none of it (lead-c3-1).
+    for (let i = 0; i < 2; i++) expect((await renew(worker, tenant)).status).toBe(200);
+    expect(await budgetOf(worker, tenant)).toEqual({ window: 0, used: BUDGET, refused: 1 });
     // Another tenant has a budget of its own.
     expect((await health(worker, other)).status).toBe(200);
 
@@ -399,5 +523,128 @@ describe("a tenant's budget, lowered to 50 requests a window of 6 seconds", () =
       expect(line).toContain('"reason":"budget_exceeded"');
       expect(line).toMatch(/"tenant":"[0-9a-f]{64}"/);
     }
+  });
+});
+
+describe("the budget's count across a restart", () => {
+  test("is written every 100 requests, so a new instance starts from the last write", async () => {
+    const persistDir = join(workDir, "budget-persist");
+    const vars = { TEST_ONLY_TENANT_DAILY_REQUESTS: "250" };
+    const first = await start({ vars, persistDir });
+    const tenant = await created(first);
+    for (let i = 0; i < 120; i++) expect((await health(first, tenant)).status).toBe(200);
+    await first.stop();
+    workers.splice(workers.indexOf(first), 1);
+
+    // The 20 requests after the last write are lost, as ADR 0015 accepts: 100 remain.
+    const second = await start({ vars, persistDir });
+    expect(await budgetOf(second, tenant)).toEqual({ window: 0, used: 100, refused: 0 });
+    for (let i = 0; i < 150; i++) expect((await health(second, tenant)).status).toBe(200);
+    const refused = await health(second, tenant);
+    expect(refused.status).toBe(429);
+    expect(await refused.json()).toEqual({ error: "budget_exceeded" });
+  });
+});
+
+describe("the creator's quota window, lowered to 3 seconds", () => {
+  test("refuses an 11th creation, takes it once the window passes, then clears its storage", async () => {
+    const persistDir = join(workDir, "limiter");
+    const worker = await start({ vars: { TEST_ONLY_CREATOR_WINDOW_SECONDS: "3" }, persistDir });
+    const repository = newRepository();
+    for (let i = 0; i < CREATOR_HOURLY_CREATIONS; i++) await created(worker, repository);
+    const refused = await create(worker, repository);
+    expect(refused.response.status).toBe(429);
+    expect(refused.body).toEqual({ error: "quota_exceeded", scope: "creator" });
+    expect(retryAfter(refused.response)).toBeLessThanOrEqual(3);
+    await Bun.sleep(retryAfter(refused.response) * 1000 + 100);
+    await created(worker, repository);
+
+    // The limiter's alarm empties its storage once the last creation has left the window.
+    const creator = await creatorPseudonym(await deriveTenantKeys(TENANT_ID_KEY), repository);
+    const objectId = await worker.objectId("LIMITER", creator);
+    const file = join(persistDir, `${wrangler.name}-OrcidMockLimiter`, `${objectId}.sqlite`);
+    expect(tablesOf(file)).toEqual(["creations"]);
+    // workerd may hold the file's lock while the alarm deletes, so a busy read just tries again.
+    const emptied = async () => {
+      try {
+        return tablesOf(file).length === 0;
+      } catch (error) {
+        if ((error as { code?: string }).code === "SQLITE_BUSY") return false;
+        throw error;
+      }
+    };
+    await waitFor(emptied, 10_000);
+  });
+});
+
+describe("pending registrations", () => {
+  test("hold a place under the caps for 5 minutes only", async () => {
+    const worker = await start();
+    const directory = (await worker.objectStub("DIRECTORY", "directory")) as {
+      register(
+        row: Record<string, unknown>,
+        caps: { daily: number; live: number },
+      ): Promise<{ ok: boolean; scope?: string; retryAtMs?: number }>;
+    };
+    const row = (char: string, createdMs: number) => ({
+      digest: char.repeat(64),
+      objectId: char.repeat(64),
+      creator: char.repeat(64),
+      createdMs,
+      expiresMs: createdMs + DAY_MS,
+    });
+    const caps = { daily: 300, live: 1 };
+    const now = Date.now();
+    // A creation that died 6 minutes ago, between registering and confirming: no place.
+    expect((await directory.register(row("a", now - 6 * 60 * 1000), caps)).ok).toBe(true);
+    // One still under way holds the only live place.
+    expect((await directory.register(row("b", now), caps)).ok).toBe(true);
+    expect(await directory.register(row("c", now), caps)).toEqual({
+      ok: false,
+      scope: "live",
+      retryAtMs: now + DAY_MS,
+    });
+  });
+});
+
+describe("a missing binding", () => {
+  for (const name of ["LIMITER", "CREATION_BURST", "TENANT_BURST"]) {
+    test(`${name} answers 500 misconfigured naming it, and reaches no object`, async () => {
+      const persistDir = join(workDir, `missing-${name}`);
+      const worker = await start({ omit: [name], persistDir });
+      const response = await worker.fetch("/tenants", {
+        method: "POST",
+        headers: bearer(await issuer.token({ repositoryId: newRepository() })),
+      });
+      expect(response.status).toBe(500);
+      const body = (await response.json()) as { error: string; message: string };
+      expect(body.error).toBe("misconfigured");
+      expect(body.message).toContain(name);
+      const stored = await readdir(persistDir).catch(() => [] as string[]);
+      for (const entry of stored) {
+        const files = await readdir(join(persistDir, entry)).catch(() => [] as string[]);
+        // An object's file is named by its 64-hexadecimal id; workerd keeps metadata.sqlite too.
+        expect(files.filter((file) => /^[0-9a-f]{64}\.sqlite$/.test(file))).toEqual([]);
+      }
+    });
+  }
+});
+
+describe("internal headers", () => {
+  test("a forged x-orcid-mock- header never reaches the tenant's object", async () => {
+    const worker = await start({ vars: { TEST_ONLY_TENANT_DAILY_REQUESTS: "50" } });
+    const tenant = await created(worker);
+    const forged = await worker.fetch(`${tenant.path}/__admin/health`, {
+      headers: {
+        "x-orcid-mock-budget-until": String(Number.MAX_SAFE_INTEGER),
+        "X-Orcid-Mock-Anything": "1",
+      },
+    });
+    expect(forged.status).toBe(200);
+    expect((await health(worker, tenant)).status).toBe(200);
+    await Bun.sleep(200);
+    expect(worker.logs.some((line) => line.includes('"event":"internal_header_received"'))).toBe(
+      false,
+    );
   });
 });

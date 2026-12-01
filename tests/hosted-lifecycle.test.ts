@@ -76,8 +76,9 @@ const start = (persistDir: string, changes: Record<string, Json | undefined> = {
       DIRECTORY: "OrcidMockDirectory",
       LIMITER: "OrcidMockLimiter",
     },
-    // The renewal race below sends one tenant more than the tenant burst guard's 1,200 a minute;
-    // tests/hosted-quotas.test.ts tests the guards, so here it is out of the way.
+    // For every Worker of this file: the renewal race sends one tenant more than the tenant burst
+    // guard's 1,200 a minute, and tests/hosted-quotas.test.ts tests the guards, so here the guard
+    // is out of the way.
     ratelimits: rateLimitsOf(wrangler, { TENANT_BURST: 1_000_000 }),
     bindings: bindings(changes),
     persistDir,
