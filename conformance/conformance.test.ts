@@ -158,12 +158,14 @@ const READS: ReadonlyArray<{
     shape: shapes.record,
     also: (json) => {
       // ORCID writes https://orcid.org/<iD> and orcid-mock writes PUBLIC_BASE_URL/<iD>, so the
-      // identifier is held to agreeing with itself.
+      // identifier is held to agreeing with itself, under the record API base's own path: none
+      // on the sandbox or a mock at the root, and `/t/{id}` on a hosted tenant (ADR 0013).
       const identifier = json["orcid-identifier"] as { uri: string; path: string; host: string };
       const uri = new URL(identifier.uri);
+      const basePath = new URL(target.pubApiBase).pathname.replace(/\/+$/, "");
       expect(identifier.path).toBe(target.publicId);
       expect(uri.host).toBe(identifier.host);
-      expect(uri.pathname).toBe(`/${target.publicId}`);
+      expect(uri.pathname).toBe(`${basePath}/${target.publicId}`);
     },
   },
   { section: "works", shape: shapes.works },
