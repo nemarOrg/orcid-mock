@@ -8,6 +8,7 @@
 import type { Context } from "hono";
 import type { AppEnv } from "../app";
 import { JSON_LATIN1, oauthError } from "../errors";
+import { STRICT_PAGE_CSP } from "../html";
 import { requestTarget } from "../request-target";
 import type { ScopeName, StoredClient, StoredUser } from "../store/types";
 import { accountState } from "./account-state";
@@ -296,7 +297,7 @@ export async function authorizeGet(c: Ctx): Promise<Response> {
     "X-Frame-Options": "DENY",
     // No script and no external asset; a form's own redirect target is left unrestricted, since
     // some browsers apply `form-action` to the redirect that follows a submission.
-    "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'",
+    "Content-Security-Policy": STRICT_PAGE_CSP,
   });
 }
 
