@@ -639,6 +639,47 @@ describe("kill switches and secrets, over one tenant's storage", () => {
       await worker.stop();
     }
   });
+
+  test("a test issuer must be on a test host too", async () => {
+    const worker = await start(persistDir(), {
+      TEST_ONLY_OIDC_ISSUER: "https://token.actions.githubusercontent.example.com",
+    });
+    try {
+      for (const path of ["/tenants", `${tenant.path}/__admin/health`]) {
+        const response = await worker.fetch(path, { method: path === "/tenants" ? "POST" : "GET" });
+        expect(response.status).toBe(500);
+        const { message } = (await response.json()) as { message: string };
+        expect(message).toContain("TEST_ONLY_OIDC_ISSUER");
+        expect(message).toContain("loopback or .test");
+      }
+    } finally {
+      await worker.stop();
+    }
+  });
+
+  test("with test-only settings, only requests to a test host are served", async () => {
+    const worker = await start(persistDir());
+    // Miniflare sends every request to its own loopback address, so the request's host, which
+    // the Worker reads from its URL as a deployed Worker does, is set with the Host header.
+    const elsewhere = { host: "hosted.example.com" };
+    try {
+      // The same Worker answers on a test host and refuses the same request on any other.
+      expect((await worker.fetch(`${tenant.path}/__admin/health`)).status).toBe(200);
+      for (const [method, path, headers] of [
+        ["GET", `${tenant.path}/__admin/health`, elsewhere],
+        ["GET", "/tenants/metrics", { ...elsewhere, ...bearer(OPERATOR_TOKEN) }],
+        ["POST", "/tenants", { ...elsewhere, ...bearer(await issuer.token()) }],
+      ] as const) {
+        const response = await worker.fetch(path, { method, headers });
+        expect({ path, status: response.status }).toEqual({ path, status: 500 });
+        expect(((await response.json()) as { message: string }).message).toContain(
+          "this request's host",
+        );
+      }
+    } finally {
+      await worker.stop();
+    }
+  });
 });
 
 describe("the staging Worker", () => {

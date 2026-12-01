@@ -149,9 +149,18 @@ function secondsValue(name: string, raw: unknown, max: number): number | string 
   return `The ${name} variable must be a whole number of seconds from 1 to ${max}.`;
 }
 
-/** Whether a base URL's host may carry test-only settings: loopback, or under `.test`. */
-function isTestHost(baseUrl: string): boolean {
-  const { hostname } = new URL(baseUrl);
+/**
+ * Whether a URL names a test host, which alone may go with test-only settings: loopback, or a name
+ * under `.test`, a top-level domain reserved for testing (RFC 6761, section 6.2) that no production
+ * hostname can have. A URL that does not parse names none.
+ */
+export function isTestHost(url: string): boolean {
+  let hostname: string;
+  try {
+    hostname = new URL(url).hostname;
+  } catch {
+    return false;
+  }
   return (
     hostname === "localhost" ||
     hostname === "127.0.0.1" ||
@@ -237,6 +246,14 @@ export function readHostedSettings(env: HostedEnv): SettingsResult {
     try {
       if (typeof raw !== "string") throw new ConfigError("TEST_ONLY_OIDC_ISSUER: not text");
       issuer = parsePublicBaseUrl(raw, "TEST_ONLY_OIDC_ISSUER");
+      // A test issuer lives on the test's own machine; anywhere else, anyone who ran it could
+      // create tenants.
+      if (!isTestHost(issuer)) {
+        throw new ConfigError(
+          "TEST_ONLY_OIDC_ISSUER: must be a loopback or .test address; test-only settings are " +
+            "refused outside tests",
+        );
+      }
     } catch (error) {
       if (error instanceof ConfigError) return { ok: false, message: error.message };
       throw error;

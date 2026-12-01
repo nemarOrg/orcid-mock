@@ -24,7 +24,7 @@ import {
 } from "./ids";
 import { verifyCreationToken } from "./oidc";
 import type { RefusalTally } from "./refusals";
-import { type HostedEnv, type HostedSettings, readHostedSettings } from "./settings";
+import { type HostedEnv, type HostedSettings, isTestHost, readHostedSettings } from "./settings";
 import { tenantNotFound } from "./tenant";
 import type { DirectoryStub } from "./types";
 
@@ -343,7 +343,17 @@ export async function handleHostedRequest(
   const checked = readHostedSettings(env);
   if (!checked.ok) return deps.misconfigured(checked.message);
   const { settings } = checked;
-  if (settings.testOnly) deps.testOnly();
+  if (settings.testOnly) {
+    // Test-only settings serve only requests addressed to a test host, so a production route that
+    // somehow carried them would still serve nothing.
+    if (!isTestHost(request.url)) {
+      return deps.misconfigured(
+        "A TEST_ONLY_ setting is set, and this request's host is not a loopback or .test " +
+          "address; test-only settings are refused outside tests.",
+      );
+    }
+    deps.testOnly();
+  }
   const target = withinBasePath(request.url, settings.baseUrl);
   if (target === null) return tenantNotFound();
   const { path, query } = target;
