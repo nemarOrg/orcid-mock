@@ -19,8 +19,8 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | Manager id | mba-claude-opus |
 | State | running |
 | Cadence | 30m with workers running, 60m waiting on people |
-| Last tick | 2026-11-30T22:50-08:00 |
-| Next tick | 2026-11-30T23:50-08:00 |
+| Last tick | 2026-12-01T00:02-08:00 |
+| Next tick | 2026-12-01T01:02-08:00 |
 | Stop when | every step done, or all remaining work waits on the owner |
 | Created | 2026-11-28T14:33-08:00 |
 
@@ -47,7 +47,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 
 | Item | Limit | Used | Resets | Notes |
 |---|---|---|---|---|
-| Agents today | 60 | 59 | daily | owner raised to 60 on 2026-11-30 19:3x (in session); was 30 (template 40) |
+| Agents today | 60 | 1 | daily | owner raised to 60 on 2026-11-30 19:3x (in session); was 30 (template 40) |
 | Agents this wave | 15 | 0 | wave | template default; no named waves in this plan (D13); applies only if a checkpoint names one |
 | Advisor consults | 10 | 0 | never | whole plan; lead tier, or Fable on the plan's frontier triggers (section 0.6); each also spends Agents today |
 

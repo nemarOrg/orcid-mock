@@ -299,3 +299,6 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-30T22:50-08:00 | B8 done: v1.1.0 at b3d397a, run 46591942457 success (no approval); npm latest=next=1.1.0 both, attestations ok, next moved 2; PyPI 1.1.0; ghcr 1.1.0, 1, latest 200; v1 and v1.1.0 at b3d397a; notes applied (upgrade pointer first; Fidelity corrections ADR 0012 cap; orcid-mock choices store bounds); services smoke on :1.1.0 run 46593451782 green |
 | 2026-11-30T22:50-08:00 | manager miss: checkpoint CP2 (trigger A5.4 done, 2026-11-30 ~21:2x) was not run before B7; its carried pins card (uv, zizmor, BuildKit pins; attest storage-record permission; RELEASING item 4 wording) was meant to merge after v1.0.0 and before B7's release cut, and did not. CP2 and CP4 (trigger B6 done) go to the lead after the daily reset |
 | 2026-11-30T22:50-08:00 | 1.1.0 released; CP2 (missed) and CP4 due; budget 59/60 until midnight |
+| 2026-12-01T00:02-08:00 | budget reset (daily): Agents today was 59 |
+| 2026-12-01T00:02-08:00 | day reset; CP2 and CP4 to the lead |
+| 2026-12-01T00:02-08:00 | owner answered Q7-Q10 (Q9: the existing organization Cloudflare account, not a dedicated one); lead called for CP2 (late) and CP4 |
