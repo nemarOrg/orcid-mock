@@ -291,3 +291,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-30T21:43-08:00 | A5.6 r1: card A5.6 Context says the tag ruleset is the only gate, its Decided design keeps the tag-only deployment policy too; the manager followed the Decided design; patch note for the lead to fix the card text |
 | 2026-11-30T21:48-08:00 | A5.6 merged dd42b42 (#131) after manager verified fix round 1 at 20f43bc (checks green); worktree removed |
 | 2026-11-30T21:59-08:00 | B6.1 running; #130 held |
+| 2026-11-30T22:18-08:00 | B6.1 merged into epic e6fc1d4 (#133) after manager verified fix round at d66a5fc (checks green). Epic sync ba2c9a8 (main dd42b42: ADR 0022 by merge-adr-index ADR-OK), gates 1095 pass, scope grep four lines, pushed. Delta seam review of G3 and G7 next |
