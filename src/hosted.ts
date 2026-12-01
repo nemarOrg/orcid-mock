@@ -18,7 +18,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { Directory } from "./hosted/directory";
 import { createIsolate, directoryOf } from "./hosted/entry";
-import { handleHostedRequest } from "./hosted/router";
+import { type ExecutionContextLike, handleHostedRequest } from "./hosted/router";
 import type { HostedEnv } from "./hosted/settings";
 import { HostedTenant } from "./hosted/tenant";
 import type {
@@ -33,8 +33,8 @@ import type {
 const { log, deps } = createIsolate();
 
 export default {
-  fetch(request: Request, env: HostedEnv): Promise<Response> {
-    return handleHostedRequest(request, env, deps);
+  fetch(request: Request, env: HostedEnv, ctx: ExecutionContextLike): Promise<Response> {
+    return handleHostedRequest(request, env, deps, ctx);
   },
 };
 
@@ -97,8 +97,8 @@ export class OrcidMockDirectory extends DurableObject<HostedEnv> {
     return this.#directory.register(row);
   }
 
-  confirmed(digest: string): boolean {
-    return this.#directory.confirmed(digest);
+  confirmed(digest: string, refusals?: Record<string, number>): boolean {
+    return this.#directory.confirmed(digest, refusals);
   }
 
   list(): ListedTenant[] {
@@ -121,8 +121,8 @@ export class OrcidMockDirectory extends DurableObject<HostedEnv> {
     this.#directory.expired(digest);
   }
 
-  refused(reason: string): void {
-    this.#directory.refused(reason);
+  refused(batch: Record<string, number>): void {
+    this.#directory.refused(batch);
   }
 
   metrics(): DirectoryMetrics {

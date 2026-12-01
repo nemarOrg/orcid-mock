@@ -150,6 +150,8 @@ interface Metrics {
   live_tenants: number;
   creations_today: number;
   refusals_today: Record<string, number>;
+  creation_enabled: boolean;
+  serving_enabled: boolean;
 }
 
 async function metrics(): Promise<Metrics> {
@@ -294,15 +296,24 @@ describe("creation", () => {
         error: token === null ? "unauthorized" : "invalid_token",
       });
     }
+    const refused = await metrics();
+    expect(refused.live_tenants).toBe(before.live_tenants);
+    expect(refused.creations_today).toBe(before.creations_today);
+    // A refusal with a token is counted in the isolate and written in batches: the next confirmed
+    // creation carries what is pending. A refusal without one is only logged.
+    await createTenant();
     const after = await metrics();
-    expect(after.live_tenants).toBe(before.live_tenants);
-    expect(after.creations_today).toBe(before.creations_today);
-    expect(after.refusals_today.missing_token ?? 0).toBe(
-      (before.refusals_today.missing_token ?? 0) + 1,
-    );
+    expect(after.creations_today).toBe(before.creations_today + 1);
+    expect(after.refusals_today.missing_token ?? 0).toBe(before.refusals_today.missing_token ?? 0);
     expect(after.refusals_today.invalid_token ?? 0).toBe(
       (before.refusals_today.invalid_token ?? 0) + cases.length - 1,
     );
+    expect(
+      worker.logs.filter(
+        (line) =>
+          line.includes('"event":"tenant_creation_refused"') && line.includes("missing_token"),
+      ).length,
+    ).toBeGreaterThanOrEqual(1);
   });
 
   test("an issue time 30 seconds ahead or 9 minutes old is still accepted", async () => {
@@ -791,12 +802,16 @@ describe("operations", () => {
     expect(after.live_tenants).toBe(before.live_tenants + 1);
     expect(after.creations_today).toBe(before.creations_today + 1);
     expect(after.live_tenants).toBe(
-      (await listTenants()).filter((row) => Date.parse(row.expires_at) > Date.now()).length,
+      (await listTenants()).filter((row) => row.state === "live").length,
     );
     expect(Object.keys(after).sort()).toEqual([
+      "creation_enabled",
       "creations_today",
       "live_tenants",
       "refusals_today",
+      "serving_enabled",
     ]);
+    expect(after.creation_enabled).toBe(true);
+    expect(after.serving_enabled).toBe(true);
   });
 });

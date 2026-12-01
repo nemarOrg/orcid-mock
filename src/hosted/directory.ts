@@ -12,6 +12,7 @@
 // Every method runs its statements synchronously, so no other call interleaves with it.
 import { createLogger, type Logger } from "../log";
 import type { DurableObjectSqlStorage, SqlStorageValue } from "../store/durable-object";
+import type { RefusalBatch } from "./refusals";
 import type { DirectoryMetrics, HostedStorage, ListedTenant, RegistryRow } from "./types";
 
 type Sql = DurableObjectSqlStorage["sql"];
@@ -125,8 +126,10 @@ export class Directory {
    * A tenant whose object was provisioned: its row counts from now on, and its creation in the UTC
    * day it was made. False when the registry has no such row.
    */
-  confirmed(digest: string): boolean {
+  confirmed(digest: string, refusals: RefusalBatch = {}): boolean {
     return this.#storage.transactionSync(() => {
+      // The isolate's pending refusal counts come along, so a creation writes them for free.
+      this.refused(refusals);
       const [row] = this.#all<TenantRow>(
         "UPDATE tenants SET confirmed = 1 WHERE digest = ? AND confirmed = 0 RETURNING created_ms",
         digest,
@@ -217,9 +220,13 @@ export class Directory {
     this.#log.info("tenant_expired", { tenant: digest, creator: removed?.creator ?? null });
   }
 
-  /** Counts a refusal in today's counts. */
-  refused(reason: string): void {
-    this.#count(utcDay(this.#now()), `${REFUSED_PREFIX}${reason}`);
+  /** Adds an isolate's batch of refusals to today's counts. */
+  refused(batch: RefusalBatch): void {
+    const day = utcDay(this.#now());
+    for (const [reason, count] of Object.entries(batch)) {
+      if (Number.isSafeInteger(count) && count > 0)
+        this.#count(day, `${REFUSED_PREFIX}${reason}`, count);
+    }
   }
 
   metrics(): DirectoryMetrics {
@@ -241,12 +248,13 @@ export class Directory {
     return { liveTenants: live?.count ?? 0, creationsToday, refusalsToday };
   }
 
-  #count(day: string, name: string): void {
+  #count(day: string, name: string, by = 1): void {
     this.#all(
-      "INSERT INTO counts (day, name, count) VALUES (?, ?, 1) " +
-        "ON CONFLICT (day, name) DO UPDATE SET count = count + 1",
+      "INSERT INTO counts (day, name, count) VALUES (?, ?, ?) " +
+        "ON CONFLICT (day, name) DO UPDATE SET count = count + excluded.count",
       day,
       name,
+      by,
     );
   }
 

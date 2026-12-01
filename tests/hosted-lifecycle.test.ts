@@ -515,21 +515,54 @@ describe("kill switches and secrets, over one tenant's storage", () => {
     }
   });
 
-  test("CREATION_ENABLED=false answers every creation 503, counts it, and serving goes on", async () => {
+  test("CREATION_ENABLED=false answers every creation 503, writes nothing, and serving goes on", async () => {
     const worker = await start(persistDir(), { CREATION_ENABLED: false });
     try {
-      const response = await worker.fetch("/tenants", {
-        method: "POST",
-        headers: bearer(await issuer.token()),
-      });
-      expect(response.status).toBe(503);
-      expect(await response.json()).toEqual({ error: "disabled" });
+      // The kill switch stops every directory write: refused creations are only logged.
+      const before = await snapshot(persistDir());
+      for (let i = 0; i < 5; i++) {
+        const response = await worker.fetch("/tenants", {
+          method: "POST",
+          headers: bearer(await issuer.token()),
+        });
+        expect(response.status).toBe(503);
+        expect(await response.json()).toEqual({ error: "disabled" });
+      }
+      expect(await snapshot(persistDir())).toEqual(before);
       const metrics = (await (
         await worker.fetch("/tenants/metrics", { headers: bearer(OPERATOR_TOKEN) })
-      ).json()) as { live_tenants: number; refusals_today: Record<string, number> };
-      expect(metrics.refusals_today.creation_disabled).toBe(1);
+      ).json()) as {
+        live_tenants: number;
+        refusals_today: Record<string, number>;
+        creation_enabled: boolean;
+        serving_enabled: boolean;
+      };
+      expect(metrics.creation_enabled).toBe(false);
+      expect(metrics.serving_enabled).toBe(true);
+      expect(metrics.refusals_today.creation_disabled).toBeUndefined();
       expect(metrics.live_tenants).toBe(1);
       expect((await worker.fetch(`${tenant.path}/__admin/health`)).status).toBe(200);
+      const lines = await loggedLines(
+        worker,
+        (line) => line.includes('"event":"tenant_creation_refused"'),
+        5,
+      );
+      expect(lines.filter((line) => line.includes("creation_disabled"))).toHaveLength(5);
+    } finally {
+      await worker.stop();
+    }
+  });
+
+  test("a creation without a token is refused without reaching the directory", async () => {
+    const worker = await start(persistDir());
+    try {
+      const before = await snapshot(persistDir());
+      for (let i = 0; i < 5; i++) {
+        const response = await worker.fetch("/tenants", { method: "POST" });
+        expect(response.status).toBe(401);
+        await response.text();
+      }
+      expect(await snapshot(persistDir())).toEqual(before);
     } finally {
       await worker.stop();
     }

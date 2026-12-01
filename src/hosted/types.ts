@@ -83,8 +83,11 @@ export interface DirectoryMetrics {
 export interface DirectoryStub {
   /** Records a tenant about to be provisioned; it counts only once confirmed. */
   register(row: RegistryRow): Promise<void>;
-  /** A tenant whose object was provisioned; false when the registry has no such pending row. */
-  confirmed(digest: string): Promise<boolean>;
+  /**
+   * A tenant whose object was provisioned, with the isolate's pending refusal counts; false when
+   * the registry has no such pending row.
+   */
+  confirmed(digest: string, refusals?: Record<string, number>): Promise<boolean>;
   list(): Promise<ListedTenant[]>;
   lookup(digest: string): Promise<{ objectId: string; creator: string } | null>;
   /** Removes a row; the creator it held, or null when there was none. */
@@ -93,7 +96,8 @@ export interface DirectoryStub {
   renewed(digest: string, expiresMs: number): Promise<boolean>;
   /** A tenant's expiry, from its alarm: the row goes. */
   expired(digest: string): Promise<void>;
-  refused(reason: string): Promise<void>;
+  /** Adds an isolate's batch of refusal counts, by reason, to today's. */
+  refused(batch: Record<string, number>): Promise<void>;
   metrics(): Promise<DirectoryMetrics>;
   /** Removes rows long past their expiry; how many. */
   sweep(): Promise<number>;

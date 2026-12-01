@@ -23,6 +23,7 @@ import {
   verifyTenantId,
 } from "./ids";
 import { verifyCreationToken } from "./oidc";
+import type { RefusalTally } from "./refusals";
 import { type HostedEnv, type HostedSettings, readHostedSettings } from "./settings";
 import { tenantNotFound } from "./tenant";
 import type { DirectoryStub } from "./types";
@@ -40,10 +41,17 @@ export interface RouterDeps {
   /** The keys derived from `TENANT_ID_KEY`, kept per isolate and derived again when it changes. */
   keys(tenantIdKey: string): Promise<TenantKeys>;
   log: Logger;
+  /** Refused creations not yet written to the directory, kept per isolate. */
+  refusals: RefusalTally;
   /** The 500 for a setting that is missing or refused; the entry logs each message once. */
   misconfigured(message: string): Response;
   /** Called on every request that runs with a test-only setting; the entry warns once. */
   testOnly(): void;
+}
+
+/** What the router uses of the Worker's execution context. */
+export interface ExecutionContextLike {
+  waitUntil(promise: Promise<unknown>): void;
 }
 
 const json = (body: unknown, status: number, headers?: Record<string, string>) =>
@@ -83,21 +91,34 @@ function directoryOf(settings: HostedSettings): DirectoryStub {
   return settings.directory.get(settings.directory.idFromName(DIRECTORY_NAME));
 }
 
-/** Logs and counts a refused creation, then answers it; a failed count is only logged. */
-async function refuseCreation(
+/**
+ * Logs a refused creation and answers it. A refusal with a token (an invalid one, or one whose
+ * issuer's keys could not be had) is also counted in the isolate, and the counts reach the
+ * directory in batches: with the next confirmed creation, or at most once a minute through
+ * `waitUntil`. A refusal while creation is off, or without a token, is only logged, so neither the
+ * kill switch nor a flood of empty requests ever writes to the directory.
+ */
+function refuseCreation(
   settings: HostedSettings,
   deps: RouterDeps,
-  reason: string,
+  ctx: ExecutionContextLike | undefined,
+  reason: "creation_disabled" | "missing_token" | "invalid_token" | "issuer_unavailable",
   response: Response,
-): Promise<Response> {
+): Response {
   deps.log.info("tenant_creation_refused", { reason });
-  try {
-    await directoryOf(settings).refused(reason);
-  } catch (error) {
-    deps.log.error("refusal_count_failed", {
-      reason,
-      message: error instanceof Error ? error.message : String(error),
-    });
+  if (reason === "creation_disabled" || reason === "missing_token") return response;
+  deps.refusals.add(reason);
+  if (ctx === undefined || !deps.refusals.due(Date.now())) return response;
+  const batch = deps.refusals.take();
+  if (batch !== undefined) {
+    ctx.waitUntil(
+      directoryOf(settings)
+        .refused(batch)
+        .catch((error: unknown) => {
+          deps.refusals.restore(batch);
+          deps.log.error("refusal_count_failed", describe(error));
+        }),
+    );
   }
   return response;
 }
@@ -105,12 +126,19 @@ async function refuseCreation(
 async function createTenant(
   request: Request,
   settings: HostedSettings,
-  keys: TenantKeys,
   deps: RouterDeps,
+  ctx: ExecutionContextLike | undefined,
 ): Promise<Response> {
   if (!settings.creationEnabled) {
-    return refuseCreation(settings, deps, "creation_disabled", json({ error: "disabled" }, 503));
+    return refuseCreation(
+      settings,
+      deps,
+      ctx,
+      "creation_disabled",
+      json({ error: "disabled" }, 503),
+    );
   }
+  const keys = await deps.keys(settings.tenantIdKey);
   const checked = await verifyCreationToken(request.headers.get("authorization"), {
     issuer: settings.issuer,
     audience: settings.audience,
@@ -126,6 +154,7 @@ async function createTenant(
       return refuseCreation(
         settings,
         deps,
+        ctx,
         "issuer_unavailable",
         json({ error: "issuer_unavailable" }, 503),
       );
@@ -134,6 +163,7 @@ async function createTenant(
     return refuseCreation(
       settings,
       deps,
+      ctx,
       checked.reason,
       json({ error: presented ? "invalid_token" : "unauthorized" }, 401, {
         "WWW-Authenticate": presented ? `${CREATION_REALM}, error="invalid_token"` : CREATION_REALM,
@@ -172,9 +202,15 @@ async function createTenant(
       maxExpiresMs: createdMs + settings.maxLifetimeMs,
     });
     provisioned = true;
-    if (!(await directory.confirmed(digest))) {
-      throw new Error("The registry lost the row of a tenant being created.");
+    const refusals = deps.refusals.take();
+    let confirmed: boolean;
+    try {
+      confirmed = await directory.confirmed(digest, refusals);
+    } catch (error) {
+      if (refusals !== undefined) deps.refusals.restore(refusals);
+      throw error;
     }
+    if (!confirmed) throw new Error("The registry lost the row of a tenant being created.");
   } catch (error) {
     deps.log.error("tenant_creation_failed", {
       tenant: digest,
@@ -252,7 +288,11 @@ async function operate(
       {
         live_tenants: metrics.liveTenants,
         creations_today: metrics.creationsToday,
+        // Counted per isolate and written in batches, so approximate.
         refusals_today: metrics.refusalsToday,
+        // The kill switches as this Worker reads them, so an operator sees a change took effect.
+        creation_enabled: settings.creationEnabled,
+        serving_enabled: settings.servingEnabled,
       },
       200,
     );
@@ -298,6 +338,7 @@ export async function handleHostedRequest(
   request: Request,
   env: HostedEnv,
   deps: RouterDeps,
+  ctx?: ExecutionContextLike,
 ): Promise<Response> {
   const checked = readHostedSettings(env);
   if (!checked.ok) return deps.misconfigured(checked.message);
@@ -308,7 +349,7 @@ export async function handleHostedRequest(
   const { path, query } = target;
   try {
     if (path === "/tenants" && request.method === "POST") {
-      return await createTenant(request, settings, await deps.keys(settings.tenantIdKey), deps);
+      return await createTenant(request, settings, deps, ctx);
     }
     if (path === "/tenants" || path.startsWith("/tenants/")) {
       return await operate(request, path, settings, deps);
