@@ -1,0 +1,319 @@
+name: Deploy hosted
+
+# The hosted service (path 4, from 1.2.0) is deployed only from here; the one deploy by hand is the
+# owner's creation of each hosted Worker, once (Architecture Decision Record (ADR) 0015;
+# RELEASING.md, "The hosted service").
+#
+#   staging      a hand dispatch with environment=staging, from main or the Epic C branch, through
+#                the hosted-staging environment, to the Worker orcid-mock-hosted-staging
+#   production   a pushed release tag v*.*.*, or a hand dispatch with environment=production on such
+#                a tag, through the hosted-production environment, to the Worker orcid-mock-hosted
+#   dry run      a hand dispatch with dry-run on, from any branch: the same arguments with a
+#                placeholder hostname and --dry-run, so nothing is uploaded; no environment, no
+#                Cloudflare token, no account id
+#
+# Each environment requires a reviewer and holds its own Cloudflare token, which can deploy only its
+# own Worker and routes on the dedicated zone, because the account is shared with other projects.
+# The kill switches CREATION_ENABLED and SERVING_ENABLED are inputs, true unless set false; a pushed
+# tag sets both true. --durable-objects-code-update-mode immediate restarts every Durable Object on
+# the new version, so a switch takes effect at once (the lead's ruling lead-b4-3). A deploy never
+# sets a TEST_ONLY_ setting, with which the Worker answers 500.
+#
+# The deploy's Wrangler is the exact version in deploy/package.json and deploy/bun.lock, apart from
+# the repository's own test pin (ADR 0011); its install step holds no token.
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Which hosted Worker. Production deploys only from a release tag (Use workflow from, Tags).
+        type: choice
+        options:
+          - staging
+          - production
+        default: staging
+      creation:
+        description: CREATION_ENABLED, the kill switch for creating tenants
+        type: boolean
+        default: true
+      serving:
+        description: SERVING_ENABLED, the kill switch for every tenant request
+        type: boolean
+        default: true
+      dry-run:
+        description: Build with the same arguments and upload nothing; uses no environment and no secret
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# One run per ref and environment at a time, and never one cancelled half done; each deploy job
+# also holds its environment's group, whatever the ref.
+concurrency:
+  group: deploy-hosted-${{ github.ref }}-${{ inputs.environment || 'production' }}
+  cancel-in-progress: false
+
+env:
+  WRANGLER_SEND_METRICS: "false"
+
+jobs:
+  dry-run:
+    name: Dry run (no environment)
+    if: github.event_name == 'workflow_dispatch' && inputs.dry-run
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+          no-cache: true
+      # Wrangler runs on Node; the Node 24 that ci.yml pins.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24.22.3"
+          package-manager-cache: false
+      - name: Check the target and the Worker it names
+        id: target
+        env:
+          TARGET: ${{ inputs.environment }}
+          CREATION: ${{ inputs.creation }}
+          SERVING: ${{ inputs.serving }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error title=Dry run refused::$1"; exit 1; }
+          case "${TARGET}" in
+            staging) worker=orcid-mock-hosted-staging wrangler_env=staging ;;
+            production) worker=orcid-mock-hosted wrangler_env="" ;;
+            *) fail "Unknown environment '${TARGET}'." ;;
+          esac
+          named="$(WRANGLER_ENV="${wrangler_env}" bun -e '
+            const config = Bun.TOML.parse(await Bun.file("wrangler.hosted.toml").text());
+            const env = process.env.WRANGLER_ENV;
+            console.log((env ? config.env?.[env]?.name : config.name) ?? "");
+          ')"
+          [ "${named}" = "${worker}" ] ||
+            fail "wrangler.hosted.toml names the Worker '${named}' for ${TARGET}, not ${worker}."
+          for value in "${CREATION:-true}" "${SERVING:-true}"; do
+            [ "${value}" = true ] || [ "${value}" = false ] || fail "A switch must be true or false."
+          done
+          {
+            echo "worker=${worker}"
+            echo "wrangler-env=${wrangler_env}"
+            echo "creation=${CREATION:-true}"
+            echo "serving=${SERVING:-true}"
+          } >> "${GITHUB_OUTPUT}"
+      - name: Install the deploy's Wrangler
+        working-directory: deploy
+        run: bun install --frozen-lockfile
+      - name: Bundle the Worker with the deploy's arguments, and upload nothing
+        env:
+          WORKER: ${{ steps.target.outputs.worker }}
+          WRANGLER_ENV: ${{ steps.target.outputs.wrangler-env }}
+          CREATION: ${{ steps.target.outputs.creation }}
+          SERVING: ${{ steps.target.outputs.serving }}
+          # A placeholder under .invalid, a top-level domain that can never resolve (RFC 6761).
+          HOSTED_HOSTNAME: hosted.orcid-mock.invalid
+        run: |
+          set -euo pipefail
+          deploy/node_modules/.bin/wrangler --version
+          deploy/node_modules/.bin/wrangler deploy --dry-run --outdir dist/hosted \
+            --config wrangler.hosted.toml --env "${WRANGLER_ENV}" --name "${WORKER}" \
+            --route "${HOSTED_HOSTNAME}/*" \
+            --var "PUBLIC_BASE_URL:https://${HOSTED_HOSTNAME}" \
+            --var "CREATION_ENABLED:${CREATION}" --var "SERVING_ENABLED:${SERVING}" \
+            --durable-objects-code-update-mode immediate
+          test -s dist/hosted/hosted.js
+
+  staging:
+    name: Deploy staging
+    # Only by hand, only from the deployment branches that hosted-staging allows, and never from a
+    # fork; GitHub does not start this workflow for a pull request.
+    if: >-
+      github.repository == 'nemarOrg/orcid-mock' && github.event_name == 'workflow_dispatch' &&
+      !inputs.dry-run && inputs.environment == 'staging' &&
+      (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/issue-137-epic-hosted')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: hosted-staging
+    permissions:
+      contents: read
+    concurrency:
+      group: deploy-hosted-staging
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+          no-cache: true
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24.22.3"
+          package-manager-cache: false
+      - name: Check the target, its hostname, and the Worker it names
+        id: target
+        env:
+          HOSTED_HOSTNAME: ${{ vars.HOSTED_HOSTNAME }}
+          CREATION: ${{ inputs.creation }}
+          SERVING: ${{ inputs.serving }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error title=Deploy refused::$1"; exit 1; }
+          worker=orcid-mock-hosted-staging
+          named="$(bun -e '
+            const config = Bun.TOML.parse(await Bun.file("wrangler.hosted.toml").text());
+            console.log(config.env?.staging?.name ?? "");
+          ')"
+          [ "${named}" = "${worker}" ] ||
+            fail "wrangler.hosted.toml names the Worker '${named}' for staging, not ${worker}."
+          [ -n "${HOSTED_HOSTNAME}" ] || fail "The hosted-staging environment has no variable HOSTED_HOSTNAME."
+          [[ "${HOSTED_HOSTNAME}" =~ ^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$ ]] ||
+            fail "HOSTED_HOSTNAME must be a lowercase hostname, with no scheme, port, or path."
+          for value in "${CREATION:-true}" "${SERVING:-true}"; do
+            [ "${value}" = true ] || [ "${value}" = false ] || fail "A switch must be true or false."
+          done
+          {
+            echo "worker=${worker}"
+            echo "creation=${CREATION:-true}"
+            echo "serving=${SERVING:-true}"
+          } >> "${GITHUB_OUTPUT}"
+      - name: Install the deploy's Wrangler
+        working-directory: deploy
+        run: bun install --frozen-lockfile
+      # The only step that holds the token and the account id; neither is ever echoed.
+      - name: Deploy orcid-mock-hosted-staging
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          HOSTED_HOSTNAME: ${{ vars.HOSTED_HOSTNAME }}
+          WORKER: ${{ steps.target.outputs.worker }}
+          CREATION: ${{ steps.target.outputs.creation }}
+          SERVING: ${{ steps.target.outputs.serving }}
+        run: |
+          set -euo pipefail
+          if [ -z "${CLOUDFLARE_API_TOKEN}" ] || [ -z "${CLOUDFLARE_ACCOUNT_ID}" ]; then
+            echo "::error title=Deploy refused::The hosted-staging environment lacks the secret CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID."
+            exit 1
+          fi
+          echo "CREATION_ENABLED=${CREATION} SERVING_ENABLED=${SERVING}"
+          deploy/node_modules/.bin/wrangler deploy \
+            --config wrangler.hosted.toml --env staging --name "${WORKER}" \
+            --route "${HOSTED_HOSTNAME}/*" \
+            --var "PUBLIC_BASE_URL:https://${HOSTED_HOSTNAME}" \
+            --var "CREATION_ENABLED:${CREATION}" --var "SERVING_ENABLED:${SERVING}" \
+            --durable-objects-code-update-mode immediate
+
+  production:
+    name: Deploy production
+    # From a release tag only: its push, or a hand dispatch on it (a kill switch on production is a
+    # dispatch on the current release tag); never from a fork, and never for a pull request.
+    if: >-
+      github.repository == 'nemarOrg/orcid-mock' && startsWith(github.ref, 'refs/tags/v') &&
+      (github.event_name == 'push' ||
+      (github.event_name == 'workflow_dispatch' && !inputs.dry-run && inputs.environment == 'production'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: hosted-production
+    permissions:
+      contents: read
+    concurrency:
+      group: deploy-hosted-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+          no-cache: true
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24.22.3"
+          package-manager-cache: false
+      - name: Check the tag, the hostname, and the Worker named
+        id: target
+        env:
+          HOSTED_HOSTNAME: ${{ vars.HOSTED_HOSTNAME }}
+          CREATION: ${{ inputs.creation }}
+          SERVING: ${{ inputs.serving }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error title=Deploy refused::$1"; exit 1; }
+          [[ "${GITHUB_REF}" =~ ^refs/tags/v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] ||
+            fail "Production deploys only from a release tag vX.Y.Z, not from ${GITHUB_REF}."
+          worker=orcid-mock-hosted
+          named="$(bun -e '
+            const config = Bun.TOML.parse(await Bun.file("wrangler.hosted.toml").text());
+            console.log(config.name ?? "");
+          ')"
+          [ "${named}" = "${worker}" ] ||
+            fail "wrangler.hosted.toml names the Worker '${named}' for production, not ${worker}."
+          [ -n "${HOSTED_HOSTNAME}" ] || fail "The hosted-production environment has no variable HOSTED_HOSTNAME."
+          [[ "${HOSTED_HOSTNAME}" =~ ^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$ ]] ||
+            fail "HOSTED_HOSTNAME must be a lowercase hostname, with no scheme, port, or path."
+          # A pushed tag has no inputs, so both switches are on.
+          for value in "${CREATION:-true}" "${SERVING:-true}"; do
+            [ "${value}" = true ] || [ "${value}" = false ] || fail "A switch must be true or false."
+          done
+          {
+            echo "worker=${worker}"
+            echo "creation=${CREATION:-true}"
+            echo "serving=${SERVING:-true}"
+          } >> "${GITHUB_OUTPUT}"
+      - name: Install the deploy's Wrangler
+        working-directory: deploy
+        run: bun install --frozen-lockfile
+      # The only step that holds the token and the account id; neither is ever echoed.
+      # Production is Wrangler's top-level environment, `--env ""`.
+      - name: Deploy orcid-mock-hosted
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          HOSTED_HOSTNAME: ${{ vars.HOSTED_HOSTNAME }}
+          WORKER: ${{ steps.target.outputs.worker }}
+          CREATION: ${{ steps.target.outputs.creation }}
+          SERVING: ${{ steps.target.outputs.serving }}
+        run: |
+          set -euo pipefail
+          if [ -z "${CLOUDFLARE_API_TOKEN}" ] || [ -z "${CLOUDFLARE_ACCOUNT_ID}" ]; then
+            echo "::error title=Deploy refused::The hosted-production environment lacks the secret CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID."
+            exit 1
+          fi
+          echo "CREATION_ENABLED=${CREATION} SERVING_ENABLED=${SERVING}"
+          deploy/node_modules/.bin/wrangler deploy \
+            --config wrangler.hosted.toml --env "" --name "${WORKER}" \
+            --route "${HOSTED_HOSTNAME}/*" \
+            --var "PUBLIC_BASE_URL:https://${HOSTED_HOSTNAME}" \
+            --var "CREATION_ENABLED:${CREATION}" --var "SERVING_ENABLED:${SERVING}" \
+            --durable-objects-code-update-mode immediate
+
+  # A hand dispatch that is not a dry run and whose ref does not fit its environment would otherwise
+  # skip every job and look green.
+  refused:
+    name: Refuse a dispatch on the wrong ref
+    if: >-
+      github.event_name == 'workflow_dispatch' && !inputs.dry-run &&
+      !(inputs.environment == 'staging' &&
+      (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/issue-137-epic-hosted')) &&
+      !(inputs.environment == 'production' && startsWith(github.ref, 'refs/tags/v'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Say why nothing was deployed
+        env:
+          TARGET: ${{ inputs.environment }}
+        run: |
+          echo "::error title=Deploy refused::${TARGET} does not deploy from ${GITHUB_REF}: staging deploys from main or the Epic C branch, production from a release tag, and a dry run (dry-run=true) from anywhere."
+          exit 1
