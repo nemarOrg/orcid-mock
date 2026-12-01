@@ -22,7 +22,6 @@ import { DurableObject } from "cloudflare:workers";
 import { Directory } from "./hosted/directory";
 import { createIsolate, directoryOf, tenantDestroyerOf } from "./hosted/entry";
 import { type Acquired, CreatorLimiter } from "./hosted/limiter";
-import { CREATOR_QUOTA_WINDOW_MS } from "./hosted/quotas";
 import { type ExecutionContextLike, handleHostedRequest } from "./hosted/router";
 import type { HostedEnv } from "./hosted/settings";
 import { HostedTenant } from "./hosted/tenant";
@@ -171,6 +170,6 @@ export class OrcidMockLimiter extends DurableObject<HostedEnv> {
 
   /** Clears the storage once the creator's last creation has left the hour. */
   alarm(): Promise<void> {
-    return this.#limiter.alarm(CREATOR_QUOTA_WINDOW_MS);
+    return this.#limiter.alarm();
   }
 }

@@ -8,6 +8,7 @@ import { ConfigError, parseAdminToken, parsePublicBaseUrl } from "../config";
 import { isTenantIdKey } from "./ids";
 import {
   BUDGET_WINDOW_MS,
+  CREATOR_QUOTA_WINDOW_MS,
   DAILY_CREATIONS,
   LIVE_TENANTS,
   type RateLimiterLike,
@@ -47,12 +48,14 @@ export interface HostedEnv {
   TEST_ONLY_TENANT_MAX_LIFETIME_SECONDS?: unknown;
   /**
    * Test-only settings that lower ADR 0015's caps and budget, never raise them: the creations a
-   * UTC day, the live tenants, a tenant's requests per budget window, and that window's length.
+   * UTC day, the live tenants, a tenant's requests per budget window, that window's length, and
+   * the length of the creator's quota window.
    */
   TEST_ONLY_DAILY_CREATIONS?: unknown;
   TEST_ONLY_LIVE_TENANTS?: unknown;
   TEST_ONLY_TENANT_DAILY_REQUESTS?: unknown;
   TEST_ONLY_BUDGET_WINDOW_SECONDS?: unknown;
+  TEST_ONLY_CREATOR_WINDOW_SECONDS?: unknown;
   /** The namespace of `OrcidMockHostedTenant`, one object per tenant. */
   HOSTED_TENANT?: DurableObjectNamespaceLike<HostedTenantStub>;
   /** The namespace of `OrcidMockDirectory`, whose one object is named `directory`. */
@@ -80,6 +83,7 @@ const TEST_ONLY_SETTINGS = [
   "TEST_ONLY_LIVE_TENANTS",
   "TEST_ONLY_TENANT_DAILY_REQUESTS",
   "TEST_ONLY_BUDGET_WINDOW_SECONDS",
+  "TEST_ONLY_CREATOR_WINDOW_SECONDS",
 ] as const;
 
 export interface HostedSettings {
@@ -101,6 +105,8 @@ export interface HostedSettings {
   /** A tenant's requests per budget window, and the window (ADR 0015). */
   requestBudget: number;
   budgetWindowMs: number;
+  /** The window of the creator's hourly quota: an hour (ADR 0015). */
+  creatorWindowMs: number;
   /** Whether any test-only setting is in use. */
   testOnly: boolean;
   tenants: DurableObjectNamespaceLike<HostedTenantStub>;
@@ -366,6 +372,15 @@ export function readHostedSettings(env: HostedEnv): SettingsResult {
     "seconds",
   );
   if (typeof budgetWindowSeconds === "string") return { ok: false, message: budgetWindowSeconds };
+  const creatorWindowSeconds = lowered(
+    "TEST_ONLY_CREATOR_WINDOW_SECONDS",
+    env.TEST_ONLY_CREATOR_WINDOW_SECONDS,
+    CREATOR_QUOTA_WINDOW_MS / 1000,
+    "seconds",
+  );
+  if (typeof creatorWindowSeconds === "string") {
+    return { ok: false, message: creatorWindowSeconds };
+  }
 
   const tenants = env.HOSTED_TENANT;
   if (!isNamespace(tenants) || tenants === undefined) {
@@ -421,6 +436,7 @@ export function readHostedSettings(env: HostedEnv): SettingsResult {
       caps: { daily, live },
       requestBudget,
       budgetWindowMs: budgetWindowSeconds * 1000,
+      creatorWindowMs: creatorWindowSeconds * 1000,
       testOnly: testOnly.length > 0,
       tenants,
       directory,

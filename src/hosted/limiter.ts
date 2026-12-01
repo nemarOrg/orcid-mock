@@ -30,7 +30,9 @@ export class CreatorLimiter {
 
   /**
    * Takes a place for a creation now, unless `limit` creations already fall in the past
-   * `windowMs`; then the time at which the oldest of them leaves it.
+   * `windowMs`; then the time at which the oldest of them leaves it. The alarm is set for when
+   * this creation leaves the window; if it cannot be set, the place is given back before the call
+   * fails, so a failed call never holds one.
    */
   async acquire(limit: number, windowMs: number): Promise<Acquired> {
     const now = this.#now();
@@ -42,11 +44,16 @@ export class CreatorLimiter {
       if (times.length >= limit && oldest !== undefined) {
         return { ok: false, retryAtMs: oldest.at_ms + windowMs };
       }
-      this.#all(`INSERT INTO ${TABLE} (at_ms) VALUES (?)`, now);
+      this.#all(`INSERT INTO ${TABLE} (at_ms, until_ms) VALUES (?, ?)`, now, now + windowMs);
       return { ok: true, atMs: now };
     });
-    if (acquired.ok && (await this.#storage.getAlarm()) === null) {
+    if (!acquired.ok) return acquired;
+    try {
+      // The newest creation leaves the window last, so its time is always the right alarm.
       await this.#storage.setAlarm(now + windowMs);
+    } catch (error) {
+      this.release(now);
+      throw error;
     }
     return acquired;
   }
@@ -61,21 +68,21 @@ export class CreatorLimiter {
   }
 
   /**
-   * Clears the storage once no creation is left in the window, or sets itself again for when the
-   * newest one leaves it.
+   * Clears the storage once no creation is left in its window, or sets itself again for when the
+   * last one leaves it. Each row keeps the end of its own window, so the alarm needs no window.
    */
-  async alarm(windowMs: number): Promise<void> {
+  async alarm(): Promise<void> {
     if (!this.#hasTable()) return;
     const now = this.#now();
-    const [newest] = this.#all<{ at_ms: number | null }>(
-      `SELECT MAX(at_ms) AS at_ms FROM ${TABLE}`,
+    const [last] = this.#all<{ until_ms: number | null }>(
+      `SELECT MAX(until_ms) AS until_ms FROM ${TABLE}`,
     );
-    const latest = newest?.at_ms ?? null;
-    if (latest === null || latest + windowMs <= now) {
+    const until = last?.until_ms ?? null;
+    if (until === null || until <= now) {
       await this.#storage.deleteAll();
       return;
     }
-    await this.#storage.setAlarm(latest + windowMs);
+    await this.#storage.setAlarm(until);
   }
 
   #hasTable(): boolean {
@@ -86,7 +93,8 @@ export class CreatorLimiter {
   }
 
   #ensureTable(): void {
-    if (!this.#hasTable()) this.#all(`CREATE TABLE ${TABLE} (at_ms INTEGER NOT NULL)`);
+    if (!this.#hasTable())
+      this.#all(`CREATE TABLE ${TABLE} (at_ms INTEGER NOT NULL, until_ms INTEGER NOT NULL)`);
   }
 
   #all<T extends Record<string, SqlStorageValue>>(
