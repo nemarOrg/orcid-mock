@@ -43,6 +43,20 @@ export interface ProvisionRequest {
   ttlMs: number;
   /** The latest expiry a renewal may set: 7 days from creation (ADR 0015). */
   maxExpiresMs: number;
+  /** The requests the tenant may serve in each budget window: 10,000 (ADR 0015). */
+  requestBudget: number;
+  /** The budget window, counted from the creation: 24 hours (the lead's ruling lead-c1-3). */
+  budgetWindowMs: number;
+}
+
+/** A tenant's budget as its object counts it, for the hosted entry and the tests. */
+export interface BudgetUsage {
+  /** The window, counted from 0 at the creation. */
+  window: number;
+  /** The requests served in it. */
+  used: number;
+  /** The requests this object itself refused in it, since it was last loaded. */
+  refused: number;
 }
 
 /** The RPC surface of `OrcidMockHostedTenant`, and its `fetch` for forwarded requests. */
@@ -51,6 +65,33 @@ export interface HostedTenantStub {
   provision(request: ProvisionRequest): Promise<void>;
   /** Deletes the tenant's storage at once; whether it held a tenant. */
   destroy(): Promise<boolean>;
+  /** The tenant's budget in its current window; null when the object holds no tenant. */
+  budget(): Promise<BudgetUsage | null>;
+}
+
+/** What a creation tells the directory's caps: the caps themselves, so a test may lower them. */
+export interface CreationCaps {
+  /** Confirmed and pending creations per UTC day: 300 (ADR 0015). */
+  daily: number;
+  /** Live and pending tenants: 100 (ADR 0015). */
+  live: number;
+}
+
+/** A registration: taken, or refused by a cap with the time at which a place frees. */
+export type Registration = { ok: true } | { ok: false; scope: "daily" | "live"; retryAtMs: number };
+
+/** The RPC surface of `OrcidMockLimiter`, one object per creator pseudonym. */
+export interface LimiterStub {
+  /**
+   * Takes a place for a creation, unless `limit` fall in the past `windowMs`; then the time at
+   * which the oldest leaves it.
+   */
+  acquire(
+    limit: number,
+    windowMs: number,
+  ): Promise<{ ok: true; atMs: number } | { ok: false; retryAtMs: number }>;
+  /** Gives back the place taken at `atMs`. */
+  release(atMs: number): Promise<void>;
 }
 
 /** One row of the registry: never the tenant id, only its digest (ADR 0015). */
@@ -81,8 +122,11 @@ export interface DirectoryMetrics {
 
 /** The RPC surface of `OrcidMockDirectory`. */
 export interface DirectoryStub {
-  /** Records a tenant about to be provisioned; it counts only once confirmed. */
-  register(row: RegistryRow): Promise<void>;
+  /**
+   * Records a tenant about to be provisioned, unless a cap refuses it; it counts as a creation only
+   * once confirmed, but takes its place under the caps at once.
+   */
+  register(row: RegistryRow, caps?: CreationCaps): Promise<Registration>;
   /**
    * A tenant whose object was provisioned, with the isolate's pending refusal counts; false when
    * the registry has no such pending row.

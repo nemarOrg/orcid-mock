@@ -6,6 +6,7 @@ import { createRemoteJWKSet, type JWTVerifyGetKey } from "jose";
 import { createLogger, type Logger } from "../log";
 import { DIRECTORY_NAME } from "./directory";
 import { deriveTenantKeys, type TenantKeys } from "./ids";
+import { BudgetRefusals } from "./quotas";
 import { RefusalTally } from "./refusals";
 import type { RouterDeps } from "./router";
 import type { HostedEnv } from "./settings";
@@ -37,8 +38,8 @@ export interface Isolate {
 
 /**
  * The isolate's state: the issuer's key sets, which `jose` caches after its first fetch; the keys
- * derived from `TENANT_ID_KEY`, derived once and again only when the secret changes; the refused
- * creations not yet written to the directory; and the messages already logged, so that each is
+ * derived from `TENANT_ID_KEY`, derived once and again only when the secret changes; the refusals
+ * not yet written to the directory; the tenants seen refused for their budget; and the messages already logged, so that each is
  * logged once. None holds a tenant's state.
  */
 export function createIsolate(): Isolate {
@@ -73,6 +74,7 @@ export function createIsolate(): Isolate {
     },
     log,
     refusals: new RefusalTally(),
+    budgetRefusals: new BudgetRefusals(),
     misconfigured(message) {
       logOnce(`misconfigured:${message}`, () => log.error("misconfigured", { message }));
       return Response.json({ error: "misconfigured", message }, { status: 500 });

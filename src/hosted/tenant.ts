@@ -11,18 +11,28 @@
 // directory's sweep removes once it is an hour past its expiry;
 // `POST {base URL}/__admin/renew`, with the tenant's admin token, moves the expiry and the alarm.
 // While the storage is being deleted, every request answers 404 and no renewal is taken.
-import { withAdminGate } from "../admin-gate";
+// Each live request but a renewal counts against the tenant's budget, 10,000 in each 24-hour window
+// from its creation, past which it answers 429 until the window ends (ADR 0015, step C3).
+import { adminRefusal, withAdminGate } from "../admin-gate";
 import type { FetchHandler } from "../app";
 import { createMockApp } from "../bootstrap";
 import type { CoreConfig } from "../config";
 import { FixtureError, parseUsersFile } from "../fixtures/load";
 import { STARTER_USERS_FILE } from "../fixtures/starter";
 import { createLogger, type LogFields, type Logger } from "../log";
+import { requestTarget } from "../request-target";
 import { DurableObjectStore, type SqlStorageValue } from "../store/durable-object";
 import type { Snapshot } from "../store/types";
 import { isoTime } from "./directory";
 import { fromHex, isTenantDigest } from "./ids";
-import type { DirectoryStub, HostedStorage, ProvisionRequest } from "./types";
+import {
+  BUDGET_WINDOW_MS,
+  BUDGET_WRITE_EVERY,
+  budgetWindow,
+  retryAfterSeconds,
+  TENANT_DAILY_REQUESTS,
+} from "./quotas";
+import type { BudgetUsage, DirectoryStub, HostedStorage, ProvisionRequest } from "./types";
 
 /** A hosted tenant's request-body cap, 256 KiB, under path 3's 2 MiB (ADR 0015). */
 export const HOSTED_MAX_REQUEST_BODY_BYTES = 256 * 1024;
@@ -36,6 +46,16 @@ export const RENEW_PATH = "/__admin/renew";
 /** The table that holds what the creation stored; the store's own tables are ADR 0012's. */
 const TENANT_TABLE = "hosted_tenant";
 const TENANT_KEY = "tenant";
+/** The row, in the same table, that holds the budget count as last written. */
+const USAGE_KEY = "usage";
+
+/**
+ * The header with which the object tells the hosted entry, and no one else, when a refused tenant's
+ * window ends, in epoch milliseconds; the entry removes it from the answer (src/hosted/router.ts).
+ */
+export const BUDGET_UNTIL_HEADER = "x-orcid-mock-budget-until";
+/** The prefix of the entry's internal headers, which it deletes from every incoming request. */
+export const INTERNAL_HEADER_PREFIX = "x-orcid-mock-";
 
 /** What a tenant's creation stored, beside its store. */
 interface TenantRecord {
@@ -47,7 +67,24 @@ interface TenantRecord {
   expires_ms: number;
   ttl_ms: number;
   max_expires_ms: number;
+  /** The requests the tenant may serve in each budget window (ADR 0015). */
+  request_budget: number;
+  budget_window_ms: number;
 }
+
+/** What the tenant has served in a budget window, as kept in memory and written now and then. */
+interface Usage {
+  window: number;
+  used: number;
+  /** `used` as last written. */
+  written: number;
+  /** The requests this object refused in the window, in memory only. */
+  refused: number;
+}
+
+/** A positive whole number. */
+const isCount = (value: unknown): value is number =>
+  typeof value === "number" && Number.isSafeInteger(value) && value > 0;
 
 const isTime = (value: unknown): value is number =>
   typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
@@ -65,7 +102,9 @@ function checkRecord(value: unknown): TenantRecord | null {
     isTime(r.created_ms) &&
     isTime(r.expires_ms) &&
     isTime(r.ttl_ms) &&
-    isTime(r.max_expires_ms)
+    isTime(r.max_expires_ms) &&
+    (r.request_budget === undefined || isCount(r.request_budget)) &&
+    (r.budget_window_ms === undefined || isCount(r.budget_window_ms))
   ) {
     return {
       digest: r.digest,
@@ -75,6 +114,9 @@ function checkRecord(value: unknown): TenantRecord | null {
       expires_ms: r.expires_ms,
       ttl_ms: r.ttl_ms,
       max_expires_ms: r.max_expires_ms,
+      // A record from before step C3 has neither, and reads as ADR 0015's values (lead-c3-1).
+      request_budget: r.request_budget ?? TENANT_DAILY_REQUESTS,
+      budget_window_ms: r.budget_window_ms ?? BUDGET_WINDOW_MS,
     };
   }
   return null;
@@ -158,6 +200,8 @@ export class HostedTenant {
    * since it is not stored, and the directory's sweep covers what it misses.
    */
   #unreported: string | null = null;
+  /** The budget count; undefined until read with the record. */
+  #usage: Usage | undefined;
   /** Renewals run one after another, so that each starts from the expiry the last one set. */
   #renewals: Promise<unknown> = Promise.resolve();
 
@@ -175,8 +219,24 @@ export class HostedTenant {
     let route = "app";
     try {
       const record = this.#stored();
-      if (record === null || this.#ending || Date.now() >= record.expires_ms) {
+      const now = Date.now();
+      // The entry deletes every `x-orcid-mock-` header it did not set (lead-c3-1); one that
+      // arrives here says that guard failed, so it is logged, by its name only.
+      for (const name of request.headers.keys()) {
+        if (name.toLowerCase().startsWith(INTERNAL_HEADER_PREFIX)) {
+          this.#log.warn("internal_header_received", { tenant: record?.digest ?? null, name });
+        }
+      }
+      if (record === null || this.#ending || now >= record.expires_ms) {
         return tenantNotFound();
+      }
+      // The raw path, as the entry compares it, so no request has to build the app to learn it.
+      const renewal = request.method === "POST" && requestTarget(request.url).path === RENEW_PATH;
+      // Only an authorized renewal is exempt from the budget (lead-c3-1); every other request,
+      // an unauthorized renewal included, spends it, or is refused before the app is built.
+      if (!renewal || !(await this.#renewalAuthorized(request, record))) {
+        const refused = this.#spend(record, now);
+        if (refused !== null) return refused;
       }
       this.#served ??= this.#build(record);
       const building = this.#served;
@@ -189,7 +249,7 @@ export class HostedTenant {
         route = "build";
         throw error;
       }
-      if (request.method === "POST" && served.getPath(request) === RENEW_PATH) {
+      if (renewal) {
         route = "renew";
         return await served.renew(request);
       }
@@ -216,6 +276,8 @@ export class HostedTenant {
       expires_ms: request.expiresMs,
       ttl_ms: request.ttlMs,
       max_expires_ms: request.maxExpiresMs,
+      request_budget: request.requestBudget,
+      budget_window_ms: request.budgetWindowMs,
     });
     if (record === null) throw new TypeError("A tenant's provisioning request is incomplete.");
     if (DurableObjectStore.exists(this.#storage) || this.#stored() !== null) {
@@ -237,6 +299,7 @@ export class HostedTenant {
       // The id was never handed out, so the storage goes back to empty.
       this.#record = undefined;
       this.#served = undefined;
+      this.#usage = undefined;
       try {
         await this.#storage.deleteAll();
         this.#forget();
@@ -269,6 +332,8 @@ export class HostedTenant {
     const record = this.#stored();
     if (record === null) return;
     if (Date.now() < record.expires_ms) {
+      // The tenant lives on (a renewal moved its expiry), so its count is written now too.
+      this.#writeUsage();
       await this.#storage.setAlarm(record.expires_ms);
       return;
     }
@@ -296,6 +361,7 @@ export class HostedTenant {
       this.#log.error(failure, { tenant: digest, step: "delete_storage", ...describe(error) });
       this.#record = undefined;
       this.#served = undefined;
+      this.#usage = undefined;
       throw error;
     } finally {
       this.#ending = false;
@@ -315,6 +381,103 @@ export class HostedTenant {
       throw error;
     }
     this.#unreported = null;
+  }
+
+  /**
+   * The tenant's budget in its current window, through RPC: a surface for the tests to inspect,
+   * which the Worker never calls; null when the object holds no tenant. It writes nothing, but it
+   * moves the in-memory count to the current window when the last one has ended.
+   */
+  budget(): BudgetUsage | null {
+    const record = this.#stored();
+    if (record === null || this.#ending) return null;
+    const usage = this.#currentUsage(record, Date.now());
+    return { window: usage.window, used: usage.used, refused: usage.refused };
+  }
+
+  /**
+   * Whether a renewal passes the admin gate that will answer it (ADR 0014): the same Origin, Host,
+   * and token checks, made here before the budget, so that only the tenant's own admin can renew
+   * past it. A renewal that fails them spends the budget like any request, and the gate refuses it.
+   */
+  async #renewalAuthorized(request: Request, record: TenantRecord): Promise<boolean> {
+    const refusal = await adminRefusal(
+      { method: request.method, path: RENEW_PATH, headers: request.headers },
+      record.base_url,
+      fromHex(record.admin_token_digest),
+    );
+    return refusal === null;
+  }
+
+  /**
+   * Counts a request against the tenant's budget, or refuses it once the budget of its window is
+   * spent: 429 with `Retry-After` until the window ends (ADR 0015). The count is kept in memory and
+   * written every 100 requests and at the alarm, so an eviction loses at most 99 (ADR 0015); a
+   * refused request is not counted and writes nothing.
+   */
+  #spend(record: TenantRecord, now: number): Response | null {
+    const usage = this.#currentUsage(record, now);
+    if (usage.used >= record.request_budget) {
+      usage.refused++;
+      const { endsMs } = budgetWindow(record.created_ms, now, record.budget_window_ms);
+      this.#log.info("tenant_request_refused", {
+        tenant: record.digest,
+        reason: "budget_exceeded",
+        window: usage.window,
+      });
+      return Response.json(
+        { error: "budget_exceeded" },
+        {
+          status: 429,
+          headers: {
+            "Retry-After": String(retryAfterSeconds(endsMs, now)),
+            [BUDGET_UNTIL_HEADER]: String(endsMs),
+          },
+        },
+      );
+    }
+    usage.used++;
+    if (usage.used - usage.written >= BUDGET_WRITE_EVERY) this.#writeUsage();
+    return null;
+  }
+
+  /** The count of the window `now` falls in, read from storage once and then kept in memory. */
+  #currentUsage(record: TenantRecord, now: number): Usage {
+    const { index } = budgetWindow(record.created_ms, now, record.budget_window_ms);
+    if (this.#usage === undefined) {
+      const [row] = this.#sql<{ value: string }>(
+        `SELECT value FROM ${TENANT_TABLE} WHERE key = ?`,
+        USAGE_KEY,
+      );
+      let stored: { window?: unknown; used?: unknown } = {};
+      try {
+        stored = row === undefined ? {} : JSON.parse(row.value);
+      } catch {
+        // An unreadable count starts again from zero, the same as an eviction before a write.
+        this.#log.warn("budget_unreadable", { tenant: record.digest });
+      }
+      const window = Number.isSafeInteger(stored.window) ? (stored.window as number) : index;
+      const used = Number.isSafeInteger(stored.used) ? (stored.used as number) : 0;
+      this.#usage = { window, used, written: used, refused: 0 };
+    }
+    if (this.#usage.window !== index) {
+      this.#usage = { window: index, used: 0, written: 0, refused: 0 };
+    }
+    return this.#usage;
+  }
+
+  /** Writes the count when it changed since it was last written. */
+  #writeUsage(): void {
+    const usage = this.#usage;
+    if (usage === undefined || usage.used === usage.written || this.#ending) return;
+    if (this.#stored() === null) return;
+    this.#sql(
+      `INSERT INTO ${TENANT_TABLE} (key, value) VALUES (?, ?) ` +
+        "ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+      USAGE_KEY,
+      JSON.stringify({ window: usage.window, used: usage.used }),
+    );
+    usage.written = usage.used;
   }
 
   /** A renewal, after the ones before it. */
@@ -432,6 +595,7 @@ export class HostedTenant {
   #forget(): void {
     this.#record = null;
     this.#served = undefined;
+    this.#usage = undefined;
   }
 
   #sql<T extends Record<string, SqlStorageValue>>(
