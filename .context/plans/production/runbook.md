@@ -203,12 +203,14 @@ Exactly the skill's tick ("The tick", steps 1 to 9), with these project rules:
   | A4.1 | Q3 is closed "yes" (met) |
   | A4.2 | the board log has the lead's decision row for CP1 |
   | A2.4 | Q13 is answered (the line its command prints becomes the live fact `ORCID_VALUE`), or 2026-12-01 has passed with no answer (then `ORCID_VALUE` is `unknown`, and A2.4 starts with its observe round) |
+  | C1 | Q15 is closed "Workers Paid" (asked at CP4 on 2026-12-01; any other answer goes to the lead, who re-plans path 4, ADR 0015 and risk R17) |
   | A5.1 | Q5 is closed with the recommended option (met: "minor for fixes") |
   | B1 | Q4 is closed "Cloudflare, start now" (met; its CPU-time revisit trigger is read at CP2) |
 
   Q6 (sandbox fallback) is asked on 2026-12-08 only if the sandbox client is still not registered (A2.2's first Acceptance command does not print both secret names; a registered client whose run fails is CP-S, not Q6); an answer other than the recommended goes to the lead, who edits A2.2's acceptance before A2.2 can be `done`.
   Q7 to Q10 are asked at CP2 and settled into Epic C's cards at CP4.
   Only Q0 to Q5 are on the board from the start; record Q6 to Q10 with `MB ask` when you ask them, with the question, options, and needed-by date of plan section 6, `--default none`.
+  Record Q15 with `MB ask` at CP4 (2026-12-01), with its question, options, and needed-by of plan section 6, `--default none`; its answer is a plan, never an account's name or id.
   Q13 has been on the board since 2026-11-30, needed by 2026-12-01; when it is answered, close it with the printed line, and send an answer other than `the client id` or `iD: 0009-0007-4764-972X` to the lead before A2.4 is dispatched.
   Q13 was answered on 2026-11-30 with `another string (not printed)`, and the lead's ruling lead-a24-2 sends A2.4 to its observe round only (`ORCID_VALUE` is that answer); after that round merges, send the lead the `T1 orcid:` line of the sandbox run, and dispatch the fix round only after the lead has added its branch to the card.
 - **Merging:** only within plan section 0.4 (the owner's rule of 2026-11-28), after the skill's merge gate; Track A, release-cut, and phase PRs with `gh pr merge N --repo nemarOrg/orcid-mock --squash --delete-branch`; checkpoint PRs and an epic's final PR with `gh pr merge N --repo nemarOrg/orcid-mock --merge`.
