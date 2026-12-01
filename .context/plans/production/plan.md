@@ -497,9 +497,9 @@ Goal and gate as A3.1, for `1.1.0`.
 Goal: `1.1.0` is public, moves `latest`, `1`, and `1.1`, and its release notes point to the README's upgrade note.
 Gate: the registry checks for `1.1.0`, and `git ls-remote https://github.com/nemarOrg/orcid-mock refs/tags/v1 'refs/tags/v1.1.0^{}'` shows one commit.
 
-### Epic C: hosted service (path 4), 1.2.0 (phases into `feature/issue-N-epic-hosted`; outline until CP4)
+### Epic C: hosted service (path 4), 1.2.0 (phases into `feature/issue-N-epic-hosted`; completed at CP4 on 2026-12-01)
 
-The gates below are provisional; the lead fixes them at CP4 with the owner's answers to Q7 to Q10.
+The lead fixed the gates below at CP4 on 2026-12-01, with the owner's answers to Q7 to Q10 and Q15's pending answer (section 6).
 CP4 triggers when B6 is done (Epic B is on `main`, so Epic C's branch can start from it), in parallel with the `1.1.0` release.
 
 **C1 Hosted policy (ADR 0015) and threat model draft** · host `claude` · tier lead · depends B6, Q15 · [card](cards/C1.md)
@@ -549,10 +549,10 @@ Targets, not deadlines; the risks in [`risks.md`](risks.md) carry the dates on w
 | `v1.0.0-rc.1` public | A2.1, A3.1, A1.5, A1.7, A3.2 | 2026-12-07; met 2026-11-30 |
 | Sandbox green | A2.2 (and A2.3 and A2.4 if needed) | 2026-12-03 (2026-12-10 before CP1) |
 | `v1.0.0-rc.2` on trusted publishing | A1.6, A4.2, A4.3 | 2026-12-04 (2026-12-11 before CP1) |
-| `v1.0.0` public | A1.3, A5.1 to A5.5 | 2026-12-11 (2026-12-18 before CP1) |
-| Epic B verified on a real account | B1 to B5 | 2026-12-18 |
-| Epic B on `main`, CP4 | B6 | 2026-12-21 |
-| `v1.1.0` public | B7, B8 | 2027-01-08 |
+| `v1.0.0` public | A1.3, A5.1 to A5.5 | met 2026-11-30 (target 2026-12-11) |
+| Epic B verified on a real account | B1 to B5 | met 2026-11-30 (target 2026-12-18) |
+| Epic B on `main`, CP4 | B6 | met 2026-11-30, CP4 on 2026-12-01 (target 2026-12-21) |
+| `v1.1.0` public | B7, B8 | met 2026-11-30 (target 2027-01-08) |
 | `v1.2.0` live | C1 to C9 | 2027-02-12 |
 
 Read at CP-W on 2026-11-30: the first three milestones were met on 2026-11-28 and 2026-11-29, ahead of their targets (P0 #69, A1.1 #95, A1.4 #100, A1.2 #99, A4.1 #102), and rc.1 waits only on the owner's A3.2; no target moved (risk R10).
