@@ -327,6 +327,14 @@ export function runStoreContract(name: string, makeStore: () => Store | Promise<
         expect((await store.consumeCode("fresh0"))?.code).toBe("fresh0");
       });
 
+      test("putCode keeps the code it writes, even one that has already expired", async () => {
+        const store = await fresh();
+        const now = Date.now();
+        await store.advanceClock(120);
+        await store.putCode(code("late00", { expires_at_ms: now + 60_000 }));
+        expect((await store.consumeCode("late00"))?.code).toBe("late00");
+      });
+
       test("putCode deletes at most 100 expired codes at a time", async () => {
         const store = await fresh();
         const now = Date.now();
@@ -541,6 +549,14 @@ export function runStoreContract(name: string, makeStore: () => Store | Promise<
         expect(await store.getSession("s-soon")).toBeNull();
         expect((await store.getSession("s-later"))?.id).toBe("s-later");
         expect((await store.getSession("s-new"))?.id).toBe("s-new");
+      });
+
+      test("putSession keeps the session it writes, even one that has already expired", async () => {
+        const store = await fresh();
+        const now = Date.now();
+        await store.advanceClock(120);
+        await store.putSession({ ...session("s-late"), expires_at_ms: now + 60_000 });
+        expect((await store.getSession("s-late"))?.id).toBe("s-late");
       });
 
       test("putSession deletes at most 100 expired sessions at a time", async () => {
