@@ -354,3 +354,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-01T11:30-08:00 | C4 reports High H1 (any GitHub repository can exhaust the global creation caps; deletion does not free the daily count; live slots retaken), touching creation authorization: advisor consult 3 before any fix; C4 continues non-fix parts as a draft PR |
 | 2026-12-01T11:56-08:00 | C4 fix round, C10, C11, A5.9 running; C6 with owner |
 | 2026-12-01T12:02-08:00 | C11 PR #160; worker question for the lead: README Hosted service should mention the interstitial (docs card?); patch notes: C4 delta review closes M2/R18 via ADR 0025; C10 expects small conflicts in the ADR index, SECURITY.md, tenant.ts #build |
+| 2026-12-01T12:03-08:00 | C4 merged into the Epic C branch c7916a9 (#154) after the manager verified the fix round at 089d72c (CI green, CLEAN); H1, M1, M2, L2, L3 and A1-A7 remain open with C10-C13 and A5.9 |
