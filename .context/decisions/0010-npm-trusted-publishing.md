@@ -1,6 +1,6 @@
 # Architecture Decision Record (ADR) 0010: npm trusted publishing through the npm command line
 
-**Status:** accepted; amends [ADR 0005](0005-distribution-and-release.md); amended by [ADR 0017](0017-npm-scope.md), which publishes both packages under the `@nemar-org` scope; amended by [ADR 0018](0018-unscoped-npm-names.md), which publishes both packages unscoped
+**Status:** accepted; amends [ADR 0005](0005-distribution-and-release.md); amended by [ADR 0017](0017-npm-scope.md), which publishes both packages under the `@nemar-org` scope; amended by [ADR 0018](0018-unscoped-npm-names.md), which publishes both packages unscoped; amended by [ADR 0021](0021-npm-hand-publish.md), which lets the owner run the npm command line once by hand for a package's first version
 **Date:** 2026-11-28
 **Owner:** Seyed Yahya Shirazi
 
