@@ -244,6 +244,7 @@ Fixed now, because the pack review showed the advisor's proposal could not be bu
 - **Environments.** Two GitHub environments, two Workers, two scoped Cloudflare tokens: `hosted-staging` (dispatched by hand from the epic branch or `main`) and `hosted-production` (release tags only, a required reviewer).
 Settled at CP4 on 2026-12-01 with the owner's answers (section 6) and recorded in ADR 0015 by C1 (ruling lead-cp4-1): the advisor's values stand except 5 clients and a 10,000-request daily budget per tenant, 10 creations an hour per repository, 300 a day, and 100 live tenants; both hosted environments keep a required reviewer, unlike the release environment (decision D19), because Q9 put the hosted Workers on an account that other projects share.
 After the advisor's verdict on C1 (ruling lead-c1-3, with the owner's answers QA and QB of 2026-12-01): each hosted Worker has its own account-owned token (Editor on that Worker and Workers Routes on the dedicated zone, expiring within 90 days), the owner creates each Worker once by hand, the tag and creator keys are derived from `TENANT_ID_KEY` with separate labels, a tenant object is provisioned only by a remote procedure call, and a tenant's budget counts per 24-hour window from its creation.
+After C4's finding H1 and advisor consult 3 (ruling lead-c4-1, with the owner's answers QH1 and QH2 of 2026-12-01): only allowlisted GitHub owners create (ADR 0024 amends ADR 0015's "any repository may create"), each owner within its own caps, with a reserved pool for the probe; and the hosted mode shows an interstitial before redirecting to a host that is not the caller's own machine (ADR 0025).
 
 **D12. The hosted service does not live under `nemar.org`.**
 NEMAR's hosts-and-routes page (docs.nemar.org, read 2026-11-28) says the backend's global Cross-Origin Resource Sharing (CORS) policy "allows `*.nemar.org` broadly";
@@ -528,7 +529,19 @@ Gate: actionlint and zizmor; a dispatched dry run with no environment; `SERVER_G
 Goal: the dedicated domain's zone on the shared account, two narrow tokens, both environments with reviewers, staging deployed and its secrets set, a billing notification, a green staging probe, and a kill-switch drill.
 Gate: the card's `gh api` and `curl` checks, never printing a value.
 
-**C7 Epic C final PR: seam review, then a regular merge** · host `claude` · tier reviewer · depends C4, C6 · [card](cards/C7.md)
+**C10 Creation authorization by owner allowlist, ADR 0024** · host `claude` · tier worker-hard · depends C3, C5 · [card](cards/C10.md)
+Goal: only listed GitHub owners create tenants (`nemarOrg` at launch, others on request), each within 20 live and 60 a day, the burst guard keyed by owner, renewal rechecks the owner, a reserved probe pool (2 live, 8 a day) matched on the repository and the probe's exact workflow on `main`, and operator bulk deletion; fixes C4's H1, M1, and L2 (ruling lead-c4-1).
+Gate: `SERVER_GATES`; the card's workerd cases; both hosted dry runs.
+
+**C11 Redirect interstitial in the hosted mode, ADR 0025** · host `claude` · tier worker-hard · depends C2 · [card](cards/C11.md)
+Goal: in the hosted mode a redirect to a host that is not loopback, `.localhost`, or `.test` shows a page with no script that names the target; paths 1 to 3 keep ORCID's direct redirect; fixes C4's M2 and risk R18 (ruling lead-c4-1, QH2).
+Gate: `SERVER_GATES` with every existing test unchanged; the conformance suite against a local mock and a hosted tenant; the sandbox run after Epic C reaches `main`.
+
+**C12 A tenant deletes itself** · host `claude` · tier worker-light · depends C10 · [card](cards/C12.md)
+Goal: `DELETE {tenant}/__admin/tenant` with the tenant's token frees its live place at once, and the probe deletes its tenant after every run; fixes C4's L3.
+Gate: `SERVER_GATES`; the card's workerd cases; the probe's dry run.
+
+**C7 Epic C final PR: seam review, then a regular merge** · host `claude` · tier reviewer · depends C4, C6, C10, C11, C12 · [card](cards/C7.md)
 Goal: the epic branch merges into `main` after a seam review finds every Epic C goal met.
 
 **C8 Release cut `1.2.0`** · host `claude` · tier worker-light · depends C7, A5.7 · [card](cards/C8.md)
@@ -633,6 +646,8 @@ Recorded in the board log's Decisions; read by the lead at CP2 and CP4 (rulings 
 | Q8 | The recommended option: a dedicated registrable domain outside `nemar.org` | A zone on the shared account (C6); both hosted Workers keep `workers_dev = false` |
 | Q9 | Neither dedicated option: the lab organization's existing Cloudflare account, which already hosts NEMAR and several other projects | Q15 asks its plan; ADR 0015 gives the hosted Workers their own names, namespaces, and narrow, expiring tokens, required reviewers on both hosted environments, a request bound, a billing notification, and kill switches, and records the residual risk that a deploy token reaches every Worker on the account (risk R17) |
 | Q10 | The recommended option: the owner approves the policy text from C4's draft | C4 records the approval with `MB decide --by owner` |
+| QH1 | Listed owners only: an allowlist of GitHub owners, `nemarOrg` at launch, others added on request by a GitHub issue; per-owner caps and a reserved probe pool | C10 (ADR 0024) |
+| QH2 | An interstitial with no script for every redirect target that is not loopback; loopback, `.localhost`, and `.test` redirect directly | C11 (ADR 0025) |
 
 ## Appendix A. Pack review dispositions
 
