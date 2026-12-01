@@ -1,0 +1,692 @@
+// The hosted Worker entry (path 4) in workerd, in one Miniflare instance: tenant ids that
+// authenticate themselves, creation with an OpenID Connect token, isolation between tenants, the
+// operator endpoints, the per-tenant limits, and renewal (Architecture Decision Records (ADRs) 0013
+// to 0015). The entry is bundled with wrangler.hosted.toml exactly as a deploy bundles it, and
+// tokens come from a test issuer whose keys the Worker fetches over HTTP
+// (tests/helpers/oidc-issuer.ts). Whether a request addressed a Durable Object is read from the
+// persist directory, where workerd makes an object's SQLite file the first time it is addressed;
+// making an id addresses nothing.
+// Expiry, the kill switches, missing secrets, and the staging audience are in
+// tests/hosted-lifecycle.test.ts.
+import { Database } from "bun:sqlite";
+import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { deriveTenantKeys, mintTenantId, tenantDigest, toHex } from "../src/hosted/ids";
+import { REDIRECT_URI } from "./helpers/oauth";
+import { startTestIssuer, type TestIssuer } from "./helpers/oidc-issuer";
+import {
+  bundleWorker,
+  type RunningWorker,
+  readWranglerConfig,
+  startWorker,
+  type WorkerRequestInit,
+  type WorkerResponse,
+  type WranglerConfig,
+} from "./helpers/workerd";
+
+setDefaultTimeout(60_000);
+
+const PUBLIC_BASE_URL = "https://hosted.example.test";
+/** Test values, never real secrets. */
+const OPERATOR_TOKEN = "hosted-test-operator-token-0123456789abcdef";
+const TENANT_ID_KEY = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f";
+const PRODUCTION_AUDIENCE = "orcid-mock-hosted";
+const STAGING_AUDIENCE = "orcid-mock-hosted-staging";
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** The hosted request-body cap, 256 KiB (ADR 0015). */
+const HOSTED_CAP = 256 * 1024;
+
+let workDir: string;
+let persistDir: string;
+let wrangler: WranglerConfig;
+let issuer: TestIssuer;
+let worker: RunningWorker;
+
+beforeAll(async () => {
+  workDir = await mkdtemp(join(tmpdir(), "orcid-mock-hosted-"));
+  persistDir = join(workDir, "persist");
+  wrangler = await readWranglerConfig("wrangler.hosted.toml");
+  const bundle = await bundleWorker(join(workDir, "out"), { config: "wrangler.hosted.toml" });
+  issuer = await startTestIssuer(PRODUCTION_AUDIENCE);
+  worker = await startWorker({
+    bundle,
+    compatibilityDate: wrangler.compatibility_date as string,
+    workerName: wrangler.name as string,
+    durableObjects: { HOSTED_TENANT: "OrcidMockHostedTenant", DIRECTORY: "OrcidMockDirectory" },
+    bindings: {
+      ...wrangler.vars,
+      PUBLIC_BASE_URL,
+      ADMIN_TOKEN: OPERATOR_TOKEN,
+      TENANT_ID_KEY,
+      TEST_ONLY_OIDC_ISSUER: issuer.url,
+    },
+    persistDir,
+    quiet: true,
+  });
+});
+
+afterAll(async () => {
+  await worker?.stop();
+  issuer?.stop();
+  await rm(workDir, { recursive: true, force: true });
+});
+
+interface Created {
+  base_url: string;
+  admin_token: string;
+  expires_at: string;
+}
+
+interface Tenant extends Created {
+  /** The tenant id, from the base URL. */
+  id: string;
+  /** The base URL's path, which requests to the tenant start with. */
+  path: string;
+}
+
+const bearer = (token: string) => ({ authorization: `Bearer ${token}` });
+const operator = (path: string, init: WorkerRequestInit = {}) =>
+  worker.fetch(path, { ...init, headers: { ...bearer(OPERATOR_TOKEN), ...init.headers } });
+
+async function createWith(token: string | null): Promise<WorkerResponse> {
+  return worker.fetch("/tenants", {
+    method: "POST",
+    headers: token === null ? {} : bearer(token),
+  });
+}
+
+async function createTenant(repositoryId?: string): Promise<Tenant> {
+  const response = await createWith(
+    await issuer.token(repositoryId === undefined ? {} : { repositoryId }),
+  );
+  expect(response.status).toBe(201);
+  const created = (await response.json()) as Created;
+  const path = new URL(created.base_url).pathname;
+  return { ...created, path, id: path.slice("/t/".length) };
+}
+
+interface Listed {
+  digest: string;
+  creator: string;
+  created_at: string;
+  expires_at: string;
+}
+
+async function listTenants(): Promise<Listed[]> {
+  const response = await operator("/tenants");
+  expect(response.status).toBe(200);
+  return ((await response.json()) as { tenants: Listed[] }).tenants;
+}
+
+interface Metrics {
+  live_tenants: number;
+  creations_today: number;
+  refusals_today: Record<string, number>;
+}
+
+async function metrics(): Promise<Metrics> {
+  const response = await operator("/tenants/metrics");
+  expect(response.status).toBe(200);
+  return (await response.json()) as Metrics;
+}
+
+/** The SQLite file of a tenant's object in the persist directory, by the tenant id. */
+async function tenantFile(id: string): Promise<string> {
+  const objectId = await worker.objectId("HOSTED_TENANT", id);
+  return join(persistDir, `${wrangler.name}-OrcidMockHostedTenant`, `${objectId}.sqlite`);
+}
+
+/**
+ * Sends a request whose body the Worker answers without reading. workerd may then close the
+ * connection with the body still unread, which the client can see as `ECONNRESET` instead of the
+ * answer (tests/worker.test.ts meets the same with large bodies). A reset is sent again, up to
+ * twice; the answer that does arrive is the one the test checks.
+ */
+async function sendRetryingReset(send: () => Promise<WorkerResponse>): Promise<WorkerResponse> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await send();
+    } catch (error) {
+      if ((error as { code?: unknown }).code !== "ECONNRESET" || attempt === 3) throw error;
+    }
+  }
+}
+
+async function exists(file: string): Promise<boolean> {
+  return stat(file).then(
+    () => true,
+    () => false,
+  );
+}
+
+/** The tables of an object's SQLite file, workerd's own `_cf_` tables left out. */
+function tablesOf(file: string): string[] {
+  // Read-write, because SQLite cannot open a database in write-ahead-log mode read-only while
+  // workerd holds it; only SELECT runs.
+  const db = new Database(file, { create: false, readwrite: true });
+  try {
+    return (
+      db.query("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all() as Array<{
+        name: string;
+      }>
+    )
+      .map((row) => row.name)
+      .filter((name) => !name.startsWith("_cf_"));
+  } finally {
+    db.close();
+  }
+}
+
+describe("wrangler.hosted.toml", () => {
+  test("declares both Workers, their bindings and migration, and no route or hostname", async () => {
+    const text = await Bun.file(join(import.meta.dir, "..", "wrangler.hosted.toml")).text();
+    expect(text).not.toMatch(/^\s*routes?\s*=/m);
+    expect(text).not.toMatch(/PUBLIC_BASE_URL\s*=/);
+    expect(text).not.toMatch(/TEST_ONLY_\w+\s*=/);
+    expect(wrangler.main).toBe("src/hosted.ts");
+    expect(wrangler.compatibility_flags ?? []).not.toContain("nodejs_compat");
+    const staging = wrangler.env?.staging;
+    for (const [environment, name, audience] of [
+      [wrangler, "orcid-mock-hosted", PRODUCTION_AUDIENCE],
+      [staging, "orcid-mock-hosted-staging", STAGING_AUDIENCE],
+    ] as const) {
+      expect(environment?.name).toBe(name);
+      expect(environment?.workers_dev).toBe(false);
+      expect(environment?.vars).toEqual({ OIDC_AUDIENCE: audience });
+      expect(environment?.observability).toEqual({
+        enabled: true,
+        logs: { invocation_logs: false },
+      });
+      expect(environment?.durable_objects?.bindings).toEqual([
+        { name: "HOSTED_TENANT", class_name: "OrcidMockHostedTenant" },
+        { name: "DIRECTORY", class_name: "OrcidMockDirectory" },
+      ]);
+      expect(environment?.migrations).toEqual([
+        { tag: "v1", new_sqlite_classes: ["OrcidMockHostedTenant", "OrcidMockDirectory"] },
+      ]);
+    }
+  });
+});
+
+describe("creation", () => {
+  test("POST /tenants answers 201 with a base URL, an admin token, and an expiry, once", async () => {
+    const before = Date.now();
+    const response = await createWith(await issuer.token());
+    expect(response.status).toBe(201);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    const body = (await response.json()) as Created;
+    expect(Object.keys(body).sort()).toEqual(["admin_token", "base_url", "expires_at"]);
+    expect(body.base_url).toMatch(new RegExp(`^${PUBLIC_BASE_URL}/t/[0-9a-f]{64}$`));
+    // 32 random bytes in base64url, without padding.
+    expect(body.admin_token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    const expires = Date.parse(body.expires_at);
+    expect(expires).toBeGreaterThanOrEqual(before + DAY_MS);
+    expect(expires).toBeLessThanOrEqual(Date.now() + DAY_MS);
+
+    // The tenant's issuer and every URL it emits are its base URL's.
+    const path = new URL(body.base_url).pathname;
+    const discovery = await worker.fetch(`${path}/.well-known/openid-configuration`);
+    expect(discovery.status).toBe(200);
+    const document = (await discovery.json()) as { issuer: string; token_endpoint: string };
+    expect(document.issuer).toBe(body.base_url);
+    expect(document.token_endpoint).toBe(`${body.base_url}/oauth/token`);
+    // The tenant starts with the starter users, behind its own token.
+    const users = await worker.fetch(`${path}/__admin/users`, {
+      headers: bearer(body.admin_token),
+    });
+    expect(users.status).toBe(200);
+    expect(((await users.json()) as unknown[]).length).toBe(3);
+  });
+
+  test("a missing or invalid token answers 401 with a Bearer challenge, and creates nothing", async () => {
+    const before = await metrics();
+    const cases: Array<[string, string | null]> = [
+      ["no token", null],
+      ["not a JWT", "not-a-token"],
+      ["HS256", await issuer.hs256Token("a-shared-secret-that-the-issuer-never-publishes")],
+      ["no exp", await issuer.token({ omit: ["exp"] })],
+      ["no iat", await issuer.token({ omit: ["iat"] })],
+      ["expired", await issuer.token({ expiresIn: -1 })],
+      ["iat 2 minutes ahead", await issuer.token({ issuedAt: 120 })],
+      ["iat 11 minutes old", await issuer.token({ issuedAt: -660 })],
+      ["the staging audience", await issuer.token({ audience: STAGING_AUDIENCE })],
+      ["another audience", await issuer.token({ audience: "someone-else" })],
+      [
+        "another issuer",
+        await issuer.token({ claims: { iss: "https://token.actions.githubusercontent.com" } }),
+      ],
+      ["no repository_id", await issuer.token({ omit: ["repository_id"] })],
+      ["a repository_id that is not decimal", await issuer.token({ repositoryId: "12ab" })],
+    ];
+    for (const [name, token] of cases) {
+      const response = await createWith(token);
+      expect({ name, status: response.status }).toEqual({ name, status: 401 });
+      expect(response.headers.get("www-authenticate")).toStartWith("Bearer");
+      expect(await response.json()).toEqual({
+        error: token === null ? "unauthorized" : "invalid_token",
+      });
+    }
+    const after = await metrics();
+    expect(after.live_tenants).toBe(before.live_tenants);
+    expect(after.creations_today).toBe(before.creations_today);
+    expect(after.refusals_today.missing_token ?? 0).toBe(
+      (before.refusals_today.missing_token ?? 0) + 1,
+    );
+    expect(after.refusals_today.invalid_token ?? 0).toBe(
+      (before.refusals_today.invalid_token ?? 0) + cases.length - 1,
+    );
+  });
+
+  test("an issue time 30 seconds ahead or 9 minutes old is still accepted", async () => {
+    for (const issuedAt of [30, -540]) {
+      expect((await createWith(await issuer.token({ issuedAt }))).status).toBe(201);
+    }
+  });
+});
+
+describe("tenant isolation", () => {
+  let a: Tenant;
+  let b: Tenant;
+
+  beforeAll(async () => {
+    a = await createTenant();
+    b = await createTenant();
+  });
+
+  test("each tenant's admin token opens its own admin API and no other", async () => {
+    expect(
+      (await worker.fetch(`${a.path}/__admin/users`, { headers: bearer(a.admin_token) })).status,
+    ).toBe(200);
+    expect(
+      (await worker.fetch(`${b.path}/__admin/users`, { headers: bearer(b.admin_token) })).status,
+    ).toBe(200);
+    const refused = await worker.fetch(`${b.path}/__admin/users`, {
+      headers: bearer(a.admin_token),
+    });
+    expect(refused.status).toBe(401);
+    expect(refused.headers.get("www-authenticate")).toBe('Bearer realm="orcid-mock-admin"');
+    expect(
+      (await worker.fetch(`${a.path}/__admin/users`, { headers: bearer(b.admin_token) })).status,
+    ).toBe(401);
+    expect(
+      (
+        await worker.fetch(`${b.path}/__admin/renew`, {
+          method: "POST",
+          headers: bearer(a.admin_token),
+        })
+      ).status,
+    ).toBe(401);
+  });
+
+  test("the operator token opens no tenant", async () => {
+    for (const tenant of [a, b]) {
+      for (const [method, path] of [
+        ["GET", "/__admin/users"],
+        ["POST", "/__admin/reset"],
+        ["POST", "/__admin/renew"],
+      ] as const) {
+        const response = await worker.fetch(`${tenant.path}${path}`, {
+          method,
+          headers: bearer(OPERATOR_TOKEN),
+        });
+        expect({ path, status: response.status }).toEqual({ path, status: 401 });
+      }
+    }
+  });
+
+  test("a tenant's admin token opens no operator endpoint", async () => {
+    const [listed] = await listTenants();
+    for (const [method, path] of [
+      ["GET", "/tenants"],
+      ["GET", "/tenants/metrics"],
+      ["DELETE", `/tenants/${listed?.digest}`],
+    ] as const) {
+      const response = await worker.fetch(path, { method, headers: bearer(a.admin_token) });
+      expect({ path, status: response.status }).toEqual({ path, status: 401 });
+    }
+    expect((await listTenants()).map((row) => row.digest)).toContain(listed?.digest as string);
+  });
+
+  test("a user created in one tenant does not exist in the other", async () => {
+    const created = await worker.fetch(`${a.path}/__admin/users`, {
+      method: "POST",
+      headers: { ...bearer(a.admin_token), "content-type": "application/json" },
+      body: JSON.stringify({ name: { given_names: "Only-In-A", visibility: "public" } }),
+    });
+    expect(created.status).toBe(201);
+    const { orcid } = (await created.json()) as { orcid: string };
+    const inB = await worker.fetch(`${b.path}/__admin/users`, { headers: bearer(b.admin_token) });
+    const orcids = (
+      (await inB.json()) as Array<{ orcid: string; name: { given_names: string } }>
+    ).map((user) => user.name.given_names);
+    expect(orcids).not.toContain("Only-In-A");
+    expect(orcid).toMatch(/^\d{4}-\d{4}-\d{4}-\d{3}[\dX]$/);
+  });
+});
+
+describe("ids that are not tenants", () => {
+  let real: Tenant;
+
+  beforeAll(async () => {
+    real = await createTenant();
+  });
+
+  test("a made-up, altered, uppercase, or percent-encoded id answers 404 and reaches no object", async () => {
+    const before = await metrics();
+    const last = real.id.at(-1) as string;
+    const altered = `${real.id.slice(0, -1)}${last === "0" ? "1" : "0"}`;
+    const madeUp = toHex(crypto.getRandomValues(new Uint8Array(32)));
+    const upper = real.id.toUpperCase();
+    const encoded = `%${real.id.charCodeAt(0).toString(16)}${real.id.slice(1)}`;
+    for (const id of [madeUp, altered, upper, encoded]) {
+      for (const rest of ["", "/", "/__admin/health", "/.well-known/openid-configuration"]) {
+        const response = await worker.fetch(`/t/${id}${rest}`);
+        expect({ id, rest, status: response.status }).toEqual({ id, rest, status: 404 });
+        expect(await response.json()).toEqual({ error: "not_found" });
+      }
+      // An id the router refused made no object: workerd made no file for it.
+      expect(await exists(await tenantFile(id))).toBe(false);
+    }
+    // The real tenant's own file exists, so the check above looks in the right place.
+    expect(await exists(await tenantFile(real.id))).toBe(true);
+    const after = await metrics();
+    expect(after.live_tenants).toBe(before.live_tenants);
+    expect(after.creations_today).toBe(before.creations_today);
+  });
+
+  test("other paths answer 404", async () => {
+    for (const path of ["/", "/t", "/t/", "/x", "/T/abc", "/tenant", "/oauth/token"]) {
+      expect({ path, status: (await worker.fetch(path)).status }).toEqual({ path, status: 404 });
+    }
+    expect((await operator("/tenants/unknown")).status).toBe(404);
+    expect((await operator("/tenants", { method: "PUT" })).status).toBe(404);
+  });
+
+  test("finding 4: an id built from a creator pseudonym answers 404 and reaches no object", async () => {
+    // A creation by repository 12345678, whose pseudonym the registry then shows.
+    const tenant = await createTenant("12345678");
+    const digest = await tenantDigest(tenant.id);
+    const row = (await listTenants()).find((listed) => listed.digest === digest);
+    expect(row).toBeDefined();
+    const pseudonym = row?.creator as string;
+    // "creator:" and an 8-digit repository id are 16 bytes: under the scheme before ruling
+    // lead-c1-3 the first half of the pseudonym was a valid tag for them.
+    const forged = `${toHex(new TextEncoder().encode("creator:12345678"))}${pseudonym.slice(0, 32)}`;
+    expect(forged).toMatch(/^[0-9a-f]{64}$/);
+    const response = await worker.fetch(`/t/${forged}/.well-known/openid-configuration`);
+    expect(response.status).toBe(404);
+    expect(await exists(await tenantFile(forged))).toBe(false);
+  });
+
+  test("an id with a valid tag that was never provisioned answers 404 everywhere and writes nothing", async () => {
+    const id = await mintTenantId(await deriveTenantKeys(TENANT_ID_KEY));
+    const before = await metrics();
+    const methods = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
+    const paths = [
+      "",
+      "/",
+      "/__admin/health",
+      "/__admin/users",
+      "/__admin/baseline",
+      "/__admin/renew",
+      "/__admin/reset",
+      "/oauth/authorize?client_id=APP-ORCIDMOCK000001&response_type=code",
+      "/oauth/token",
+      "/.well-known/openid-configuration",
+      "/v3.0/0000-0002-1825-0097/record",
+    ];
+    for (const method of methods) {
+      for (const path of paths) {
+        const hasBody = method !== "GET" && method !== "HEAD";
+        const response = await sendRetryingReset(() =>
+          worker.fetch(`/t/${id}${path}`, {
+            method,
+            headers: { ...bearer(OPERATOR_TOKEN), "content-type": "application/json" },
+            ...(hasBody ? { body: JSON.stringify({ users: [], clients: [] }) } : {}),
+          }),
+        );
+        expect({ method, path, status: response.status }).toEqual({ method, path, status: 404 });
+        await response.text();
+      }
+    }
+    // The tag is valid, so the router addressed the object; the object found no tenant and wrote
+    // nothing: no table of its own, and no store.
+    const file = await tenantFile(id);
+    expect(await exists(file)).toBe(true);
+    expect(tablesOf(file)).toEqual([]);
+    const after = await metrics();
+    expect(after.live_tenants).toBe(before.live_tenants);
+    expect((await listTenants()).map((row) => row.digest)).not.toContain(await tenantDigest(id));
+  });
+});
+
+describe("the creator pseudonym", () => {
+  test("appears in GET /tenants and the logs only", async () => {
+    const answers: string[] = [];
+    const keep = async (response: WorkerResponse) => {
+      const text = await response.text();
+      answers.push(text);
+      return text;
+    };
+    const repositoryId = "987654321";
+    const created = await createWith(await issuer.token({ repositoryId }));
+    expect(created.status).toBe(201);
+    const body = JSON.parse(await keep(created)) as Created;
+    const path = new URL(body.base_url).pathname;
+    const auth = bearer(body.admin_token);
+    for (const [method, rest, headers] of [
+      ["GET", "/.well-known/openid-configuration", {}],
+      ["GET", "/oauth/jwks", {}],
+      ["GET", "/__admin/health", {}],
+      ["GET", "/__admin/users", auth],
+      ["GET", "/__admin/clients", auth],
+      ["GET", "/__admin/users", bearer(OPERATOR_TOKEN)],
+      ["POST", "/__admin/renew", auth],
+      ["GET", "/nope", auth],
+    ] as const) {
+      await keep(await worker.fetch(`${path}${rest}`, { method, headers }));
+    }
+    await keep(await operator("/tenants/metrics"));
+
+    const digest = await tenantDigest(path.slice("/t/".length));
+    const row = (await listTenants()).find((listed) => listed.digest === digest);
+    const pseudonym = row?.creator as string;
+    expect(pseudonym).toMatch(/^[0-9a-f]{64}$/);
+    for (const answer of answers) {
+      expect(answer).not.toContain(pseudonym);
+      expect(answer).not.toContain(repositoryId);
+    }
+    const lines = worker.logs.filter((line) => line.includes(pseudonym));
+    expect(lines.some((line) => line.includes('"event":"tenant_created"'))).toBe(true);
+    // The logs name the creator by pseudonym only.
+    expect(worker.logs.some((line) => line.includes(repositoryId))).toBe(false);
+  });
+});
+
+describe("per-tenant limits", () => {
+  let tenant: Tenant;
+  const admin = (rest: string, init: WorkerRequestInit = {}) =>
+    worker.fetch(`${tenant.path}${rest}`, {
+      ...init,
+      headers: {
+        ...bearer(tenant.admin_token),
+        "content-type": "application/json",
+        ...init.headers,
+      },
+    });
+  const users = (count: number) =>
+    Array.from({ length: count }, (_, i) => ({
+      orcid: "",
+      name: { given_names: `User${i}`, visibility: "public" },
+    }));
+
+  beforeAll(async () => {
+    tenant = await createTenant();
+  });
+
+  test("a 201st user is refused with limit_exceeded, and replacing one is not", async () => {
+    const tooMany = await admin("/__admin/baseline", {
+      method: "PUT",
+      body: JSON.stringify({ clients: [], users: users(201) }),
+    });
+    expect(tooMany.status).toBe(400);
+    expect(await tooMany.json()).toEqual({ error: "limit_exceeded", limit: "users", max: 200 });
+
+    const full = await admin("/__admin/baseline", {
+      method: "PUT",
+      body: JSON.stringify({ clients: [], users: users(200) }),
+    });
+    expect(await full.json()).toEqual({ status: "ok", users: 200, clients: 0 });
+    const extra = await admin("/__admin/users", {
+      method: "POST",
+      body: JSON.stringify({ name: { given_names: "Extra", visibility: "public" } }),
+    });
+    expect(extra.status).toBe(400);
+    expect(await extra.json()).toEqual({ error: "limit_exceeded", limit: "users", max: 200 });
+    const listed = (await (await admin("/__admin/users")).json()) as Array<{ orcid: string }>;
+    expect(listed).toHaveLength(200);
+    const first = listed[0]?.orcid as string;
+    const replaced = await admin(`/__admin/users/${first}`, {
+      method: "PUT",
+      body: JSON.stringify({ name: { given_names: "Replaced", visibility: "public" } }),
+    });
+    expect(replaced.status).toBe(200);
+    // A refusal is one line, with the tenant's digest.
+    const digest = await tenantDigest(tenant.id);
+    expect(
+      worker.logs.some(
+        (line) => line.includes('"event":"limit_exceeded"') && line.includes(digest),
+      ),
+    ).toBe(true);
+  });
+
+  test("a 6th client is refused with limit_exceeded", async () => {
+    const put = (n: number) =>
+      admin(`/__admin/clients/APP-LIMITS0000000${n}`, {
+        method: "PUT",
+        body: JSON.stringify({
+          client_secret: `secret-${n}`,
+          name: `client ${n}`,
+          redirect_uris: [REDIRECT_URI],
+        }),
+      });
+    for (let n = 1; n <= 5; n++) expect((await put(n)).status).toBe(201);
+    const sixth = await put(6);
+    expect(sixth.status).toBe(400);
+    expect(await sixth.json()).toEqual({ error: "limit_exceeded", limit: "clients", max: 5 });
+    expect((await put(5)).status).toBe(200);
+  });
+
+  test("a 257 KiB admin body answers 413, and a body at the cap is read", async () => {
+    const over = await sendRetryingReset(() =>
+      admin("/__admin/baseline", { method: "PUT", body: "x".repeat(257 * 1024) }),
+    );
+    expect(over.status).toBe(413);
+    expect(await over.json()).toEqual({ error: "payload_too_large", max_bytes: HOSTED_CAP });
+    // At the cap the body is read, and refused as JSON, not for its size.
+    const at = await admin("/__admin/baseline", { method: "PUT", body: "x".repeat(HOSTED_CAP) });
+    expect(at.status).toBe(400);
+  });
+});
+
+describe("renewal", () => {
+  test("moves the expiry to 24 hours from now, never past 7 days from creation", async () => {
+    const tenant = await createTenant();
+    const digest = await tenantDigest(tenant.id);
+    const before = Date.now();
+    const renewed = await worker.fetch(`${tenant.path}/__admin/renew`, {
+      method: "POST",
+      headers: bearer(tenant.admin_token),
+    });
+    expect(renewed.status).toBe(200);
+    const { expires_at } = (await renewed.json()) as { expires_at: string };
+    const row = (await listTenants()).find((listed) => listed.digest === digest) as Listed;
+    expect(row.expires_at).toBe(expires_at);
+    const expires = Date.parse(expires_at);
+    expect(expires).toBeGreaterThanOrEqual(before + DAY_MS);
+    expect(expires).toBeGreaterThanOrEqual(Date.parse(tenant.expires_at));
+    expect(expires).toBeLessThanOrEqual(Date.parse(row.created_at) + 7 * DAY_MS);
+    // Only POST renews.
+    const get = await worker.fetch(`${tenant.path}/__admin/renew`, {
+      headers: bearer(tenant.admin_token),
+    });
+    expect(get.status).toBe(404);
+    expect(
+      worker.logs.some(
+        (line) => line.includes('"event":"tenant_renewed"') && line.includes(digest),
+      ),
+    ).toBe(true);
+  });
+});
+
+describe("operations", () => {
+  test("DELETE /tenants/{digest} removes a tenant at once, and its storage", async () => {
+    const tenant = await createTenant();
+    const digest = await tenantDigest(tenant.id);
+    expect((await listTenants()).map((row) => row.digest)).toContain(digest);
+    expect(tablesOf(await tenantFile(tenant.id))).toContain("meta");
+
+    expect((await worker.fetch(`/tenants/${digest}`, { method: "DELETE" })).status).toBe(401);
+    const deleted = await operator(`/tenants/${digest}`, { method: "DELETE" });
+    expect(deleted.status).toBe(204);
+    const gone = await worker.fetch(`${tenant.path}/__admin/health`);
+    expect(gone.status).toBe(404);
+    expect((await listTenants()).map((row) => row.digest)).not.toContain(digest);
+    expect(tablesOf(await tenantFile(tenant.id))).toEqual([]);
+    expect(
+      worker.logs.some(
+        (line) => line.includes('"event":"tenant_deleted"') && line.includes(digest),
+      ),
+    ).toBe(true);
+    expect((await operator(`/tenants/${digest}`, { method: "DELETE" })).status).toBe(404);
+  });
+
+  test("DELETE refuses anything but 64 lowercase hexadecimal characters with 404", async () => {
+    const [row] = await listTenants();
+    const digest = row?.digest as string;
+    for (const bad of [
+      digest.toUpperCase(),
+      digest.slice(0, 63),
+      `${digest}0`,
+      "g".repeat(64),
+      "",
+    ]) {
+      expect((await operator(`/tenants/${bad}`, { method: "DELETE" })).status).toBe(404);
+    }
+    expect((await listTenants()).map((listed) => listed.digest)).toContain(digest);
+  });
+
+  test("the registry holds digests, pseudonyms, and times, and no tenant id", async () => {
+    const tenants = [await createTenant(), await createTenant()];
+    const objectId = await worker.objectId("DIRECTORY", "directory");
+    const file = join(persistDir, `${wrangler.name}-OrcidMockDirectory`, `${objectId}.sqlite`);
+    const bytes = new TextDecoder("latin1").decode(
+      Buffer.concat([
+        await readFile(file),
+        await readFile(`${file}-wal`).catch(() => Buffer.alloc(0)),
+      ]),
+    );
+    for (const tenant of tenants) {
+      expect(bytes).toContain(await tenantDigest(tenant.id));
+      expect(bytes).not.toContain(tenant.id);
+    }
+  });
+
+  test("GET /tenants/metrics counts live tenants, creations today, and refusals", async () => {
+    const before = await metrics();
+    await createTenant();
+    const after = await metrics();
+    expect(after.live_tenants).toBe(before.live_tenants + 1);
+    expect(after.creations_today).toBe(before.creations_today + 1);
+    expect(after.live_tenants).toBe(
+      (await listTenants()).filter((row) => Date.parse(row.expires_at) > Date.now()).length,
+    );
+    expect(Object.keys(after).sort()).toEqual([
+      "creations_today",
+      "live_tenants",
+      "refusals_today",
+    ]);
+  });
+});

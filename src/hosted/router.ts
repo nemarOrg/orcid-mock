@@ -1,0 +1,312 @@
+// The hosted Worker's router (Architecture Decision Records (ADRs) 0013 to 0015): it checks the
+// settings, strips the base path of `PUBLIC_BASE_URL`, and then, on the raw path,
+// - `POST /tenants` creates a tenant from a GitHub Actions OpenID Connect token;
+// - `GET /tenants`, `GET /tenants/metrics`, and `DELETE /tenants/{digest}` are the operator's,
+//   behind the Worker's own `ADMIN_TOKEN`;
+// - `/t/{id}`, followed by `/` or by nothing, is a tenant: the id's tag is verified in constant
+//   time before any object is addressed, and the rest of the request goes to the object
+//   `idFromName(id)`;
+// - anything else is 404.
+// Every absolute URL derives from `PUBLIC_BASE_URL`, never from the `Host` header.
+import type { JWTVerifyGetKey } from "jose";
+import { adminRefusal, digestAdminToken, refusalResponse } from "../admin-gate";
+import type { Logger } from "../log";
+import { requestTarget } from "../request-target";
+import { DIRECTORY_NAME, isoTime } from "./directory";
+import {
+  creatorPseudonym,
+  deriveTenantKeys,
+  isTenantDigest,
+  mintTenantId,
+  type TenantKeys,
+  tenantDigest,
+  toHex,
+  verifyTenantId,
+} from "./ids";
+import { verifyCreationToken } from "./oidc";
+import { type HostedEnv, type HostedSettings, readHostedSettings } from "./settings";
+import { tenantNotFound } from "./tenant";
+import type { DirectoryStub } from "./types";
+
+/** The challenge of a refused creation token (RFC 6750, section 3). */
+const CREATION_REALM = 'Bearer realm="orcid-mock-hosted"';
+
+/** The size of a tenant's admin token before encoding: 32 random bytes (ADR 0014). */
+const ADMIN_TOKEN_BYTES = 32;
+
+/** What the router needs from the isolate around it. */
+export interface RouterDeps {
+  /** The issuer's key set, kept per isolate, because `createRemoteJWKSet` caches what it fetched. */
+  keySet(url: string): JWTVerifyGetKey;
+  log: Logger;
+  /** The 500 for a setting that is missing or refused; the entry logs each message once. */
+  misconfigured(message: string): Response;
+  /** Called on every request that runs with a test-only setting; the entry warns once. */
+  testOnly(): void;
+}
+
+const json = (body: unknown, status: number, headers?: Record<string, string>) =>
+  Response.json(body, { status, ...(headers === undefined ? {} : { headers }) });
+
+/** Base64url without padding (RFC 4648, section 5), from Web APIs only. */
+function base64url(bytes: Uint8Array): string {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+/**
+ * The raw path after the base path, and the query with its `?`, or null when the path is outside
+ * the base path. The base path is matched as whole segments (ADR 0013).
+ */
+function withinBasePath(url: string, baseUrl: string): { path: string; query: string } | null {
+  const origin = new URL(baseUrl).origin;
+  const basePath = baseUrl.slice(origin.length);
+  const { path, search } = requestTarget(url);
+  // Only a query can hold a `?`, so this also keeps an empty query's `?`.
+  const query = url.includes("?") ? `?${search}` : "";
+  if (basePath === "") return { path, query };
+  if (path !== basePath && !path.startsWith(`${basePath}/`)) return null;
+  return { path: path.slice(basePath.length) || "/", query };
+}
+
+function directoryOf(settings: HostedSettings): DirectoryStub {
+  return settings.directory.get(settings.directory.idFromName(DIRECTORY_NAME));
+}
+
+/** Logs and counts a refused creation, then answers it; a failed count is only logged. */
+async function refuseCreation(
+  settings: HostedSettings,
+  deps: RouterDeps,
+  reason: string,
+  response: Response,
+): Promise<Response> {
+  deps.log.info("tenant_creation_refused", { reason });
+  try {
+    await directoryOf(settings).refused(reason);
+  } catch (error) {
+    deps.log.error("refusal_count_failed", {
+      reason,
+      message: error instanceof Error ? error.message : String(error),
+    });
+  }
+  return response;
+}
+
+async function createTenant(
+  request: Request,
+  settings: HostedSettings,
+  keys: TenantKeys,
+  deps: RouterDeps,
+): Promise<Response> {
+  if (!settings.creationEnabled) {
+    return refuseCreation(settings, deps, "creation_disabled", json({ error: "disabled" }, 503));
+  }
+  const checked = await verifyCreationToken(request.headers.get("authorization"), {
+    issuer: settings.issuer,
+    audience: settings.audience,
+    keys: deps.keySet(settings.jwksUrl),
+    nowMs: Date.now(),
+  });
+  if (!checked.ok) {
+    if (checked.reason === "issuer_unavailable") {
+      deps.log.error("issuer_unavailable", {
+        error_class: checked.error instanceof Error ? checked.error.name : typeof checked.error,
+        message: checked.error instanceof Error ? checked.error.message : String(checked.error),
+      });
+      return refuseCreation(
+        settings,
+        deps,
+        "issuer_unavailable",
+        json({ error: "issuer_unavailable" }, 503),
+      );
+    }
+    const presented = checked.reason === "invalid_token";
+    return refuseCreation(
+      settings,
+      deps,
+      checked.reason,
+      json({ error: presented ? "invalid_token" : "unauthorized" }, 401, {
+        "WWW-Authenticate": presented ? `${CREATION_REALM}, error="invalid_token"` : CREATION_REALM,
+      }),
+    );
+  }
+
+  const creator = await creatorPseudonym(keys, checked.repositoryId);
+  const id = await mintTenantId(keys);
+  const digest = await tenantDigest(id);
+  const objectId = settings.tenants.idFromName(id);
+  const baseUrl = `${settings.baseUrl}/t/${id}`;
+  const createdMs = Date.now();
+  const expiresMs = createdMs + settings.ttlMs;
+  const adminToken = base64url(crypto.getRandomValues(new Uint8Array(ADMIN_TOKEN_BYTES)));
+  const directory = directoryOf(settings);
+  // The directory first, where step C3 adds the creation caps; a provisioning that fails takes
+  // its row back out.
+  await directory.register({
+    digest,
+    objectId: objectId.toString(),
+    creator,
+    createdMs,
+    expiresMs,
+  });
+  try {
+    await settings.tenants.get(objectId).provision({
+      digest,
+      baseUrl,
+      adminTokenDigest: toHex(await digestAdminToken(adminToken)),
+      createdMs,
+      expiresMs,
+      ttlMs: settings.ttlMs,
+      maxExpiresMs: createdMs + settings.maxLifetimeMs,
+    });
+  } catch (error) {
+    try {
+      await directory.remove(digest);
+    } catch (cleanup) {
+      deps.log.error("registry_cleanup_failed", {
+        tenant: digest,
+        message: cleanup instanceof Error ? cleanup.message : String(cleanup),
+      });
+    }
+    throw error;
+  }
+  deps.log.info("tenant_created", { tenant: digest, creator, expires_at: isoTime(expiresMs) });
+  // The admin token appears here and nowhere else; the tenant keeps only its digest.
+  return json({ base_url: baseUrl, admin_token: adminToken, expires_at: isoTime(expiresMs) }, 201, {
+    "Cache-Control": "no-store",
+  });
+}
+
+/** Which operator endpoint a request is for, or null for none. */
+function operatorRoute(method: string, path: string): "list" | "metrics" | "delete" | null {
+  if (method === "GET" && path === "/tenants") return "list";
+  if (method === "GET" && path === "/tenants/metrics") return "metrics";
+  // `/tenants/` and one more segment, whatever it holds; its form is checked after the token.
+  if (
+    method === "DELETE" &&
+    path.startsWith("/tenants/") &&
+    !path.includes("/", "/tenants/".length)
+  ) {
+    return "delete";
+  }
+  return null;
+}
+
+/** The operator endpoints, after the operator token; `POST /tenants` never reaches here. */
+async function operate(
+  request: Request,
+  path: string,
+  settings: HostedSettings,
+  deps: RouterDeps,
+): Promise<Response> {
+  const route = operatorRoute(request.method, path);
+  if (route === null) return tenantNotFound();
+  // The Origin and Host rules and the token, as for an admin API (ADR 0014): the Worker's own
+  // ADMIN_TOKEN, which opens no tenant, and which no tenant's token can stand in for.
+  const refusal = await adminRefusal(
+    { method: request.method, path, headers: request.headers },
+    settings.baseUrl,
+    await digestAdminToken(settings.adminToken),
+  );
+  if (refusal !== null) return refusalResponse(refusal);
+  const directory = directoryOf(settings);
+  if (route === "list") {
+    const tenants = await directory.list();
+    return json(
+      {
+        tenants: tenants.map((row) => ({
+          digest: row.digest,
+          creator: row.creator,
+          created_at: isoTime(row.createdMs),
+          expires_at: isoTime(row.expiresMs),
+        })),
+      },
+      200,
+    );
+  }
+  if (route === "metrics") {
+    const metrics = await directory.metrics();
+    return json(
+      {
+        live_tenants: metrics.liveTenants,
+        creations_today: metrics.creationsToday,
+        refusals_today: metrics.refusalsToday,
+      },
+      200,
+    );
+  }
+  // Only a digest's form reaches the directory (ADR 0015).
+  const digest = path.slice("/tenants/".length);
+  if (!isTenantDigest(digest)) return tenantNotFound();
+  const found = await directory.lookup(digest);
+  if (found === null) return tenantNotFound();
+  await settings.tenants.get(settings.tenants.idFromString(found.objectId)).destroy();
+  await directory.remove(digest);
+  deps.log.info("tenant_deleted", { tenant: digest, creator: found.creator });
+  return new Response(null, { status: 204 });
+}
+
+/** A tenant's request: verified, then forwarded without the base path and `/t/{id}`. */
+async function forward(
+  request: Request,
+  path: string,
+  query: string,
+  settings: HostedSettings,
+  keys: TenantKeys,
+): Promise<Response> {
+  if (!settings.servingEnabled) return json({ error: "disabled" }, 503);
+  const end = path.indexOf("/", "/t/".length);
+  const id = end === -1 ? path.slice("/t/".length) : path.slice("/t/".length, end);
+  // The raw segment: an uppercase or percent-encoded id is not a tenant id, and an id whose tag
+  // fails reaches no object.
+  if (!(await verifyTenantId(keys, id))) return tenantNotFound();
+  const rest = end === -1 ? "/" : path.slice(end);
+  const origin = new URL(settings.baseUrl).origin;
+  const forwarded = new Request(`${origin}${rest}${query}`, request);
+  return settings.tenants.get(settings.tenants.idFromName(id)).fetch(forwarded);
+}
+
+/** The hosted Worker's `fetch`. */
+export async function handleHostedRequest(
+  request: Request,
+  env: HostedEnv,
+  deps: RouterDeps,
+): Promise<Response> {
+  const checked = readHostedSettings(env);
+  if (!checked.ok) return deps.misconfigured(checked.message);
+  const { settings } = checked;
+  if (settings.testOnly) deps.testOnly();
+  const target = withinBasePath(request.url, settings.baseUrl);
+  if (target === null) return tenantNotFound();
+  const { path, query } = target;
+  try {
+    if (path === "/tenants" && request.method === "POST") {
+      return await createTenant(
+        request,
+        settings,
+        await deriveTenantKeys(settings.tenantIdKey),
+        deps,
+      );
+    }
+    if (path === "/tenants" || path.startsWith("/tenants/")) {
+      return await operate(request, path, settings, deps);
+    }
+    if (path.startsWith("/t/")) {
+      return await forward(
+        request,
+        path,
+        query,
+        settings,
+        await deriveTenantKeys(settings.tenantIdKey),
+      );
+    }
+    return tenantNotFound();
+  } catch (error) {
+    deps.log.error("hosted_request_failed", {
+      error_class: error instanceof Error ? error.name : typeof error,
+      message: error instanceof Error ? error.message : String(error),
+    });
+    return json({ error: "internal_error" }, 500);
+  }
+}

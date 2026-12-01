@@ -43,11 +43,21 @@ process.exit(0);
   return { exitCode, stderr };
 }
 
-/** Every portable module: all of src/ except the two Bun entry points. */
+/**
+ * Files this test does not import: the two Bun entry points, and src/hosted.ts, the hosted Worker
+ * entry, whose classes extend `DurableObject` from `cloudflare:workers`, a module only workerd can
+ * load (the only way a Durable Object's methods can be called by remote procedure call). workerd
+ * itself refuses random values, outbound requests, and code generation at module scope, so
+ * tests/hosted-*.test.ts, which start that bundle in workerd, hold it to this test's rule; every
+ * module it imports, under src/hosted/, is imported here.
+ */
+const NOT_IMPORTED = new Set(["src/main.ts", "src/server.ts", "src/hosted.ts"]);
+
+/** Every portable module: all of src/ except the files above. */
 async function portableModules(): Promise<string[]> {
   const found: string[] = [];
   for await (const file of new Bun.Glob("src/**/*.ts").scan({ cwd: ROOT })) {
-    if (file !== "src/main.ts" && file !== "src/server.ts") found.push(join(ROOT, file));
+    if (!NOT_IMPORTED.has(file)) found.push(join(ROOT, file));
   }
   return found.sort();
 }
@@ -61,6 +71,9 @@ describe("the portable layer at module scope", () => {
       "store/memory",
       "fixtures/starter",
       "routes/admin",
+      "hosted/router",
+      "hosted/tenant",
+      "hosted/directory",
     ]) {
       expect(modules).toContain(join(ROOT, `src/${required}.ts`));
     }

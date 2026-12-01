@@ -1,0 +1,452 @@
+// The hosted Worker's lifecycle in workerd (Architecture Decision Records (ADRs) 0013 to 0015): a
+// tenant's expiry by its alarm and its renewal up to its maximum lifetime, the two kill switches,
+// the two secrets that come before anything, and the staging audience. Each needs settings of its
+// own, so each runs its own Miniflare instance, several on one persist directory, the way a deploy
+// changes a Worker's settings over the same storage. tests/hosted-worker.test.ts has the rest.
+import { Database } from "bun:sqlite";
+import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { mkdtemp, readdir, rm, stat } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { Json } from "miniflare";
+import { tenantDigest } from "../src/hosted/ids";
+import { startTestIssuer, type TestIssuer } from "./helpers/oidc-issuer";
+import {
+  bundleWorker,
+  loggedLines,
+  type RunningWorker,
+  readWranglerConfig,
+  startWorker,
+  type WorkerRequestInit,
+  type WranglerConfig,
+} from "./helpers/workerd";
+
+setDefaultTimeout(60_000);
+
+const PUBLIC_BASE_URL = "https://hosted.example.test";
+/** Test values, never real secrets. */
+const OPERATOR_TOKEN = "hosted-test-operator-token-0123456789abcdef";
+const TENANT_ID_KEY = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f";
+const PRODUCTION_AUDIENCE = "orcid-mock-hosted";
+const STAGING_AUDIENCE = "orcid-mock-hosted-staging";
+/** The test-only lifetime: 4 seconds to live, and at most 6 from creation. */
+const TTL_SECONDS = 4;
+const MAX_LIFETIME_SECONDS = 6;
+
+let workDir: string;
+let bundle: string;
+let wrangler: WranglerConfig;
+let issuer: TestIssuer;
+
+beforeAll(async () => {
+  workDir = await mkdtemp(join(tmpdir(), "orcid-mock-hosted-life-"));
+  wrangler = await readWranglerConfig("wrangler.hosted.toml");
+  bundle = await bundleWorker(join(workDir, "out"), { config: "wrangler.hosted.toml" });
+  issuer = await startTestIssuer(PRODUCTION_AUDIENCE);
+});
+
+afterAll(async () => {
+  issuer?.stop();
+  await rm(workDir, { recursive: true, force: true });
+});
+
+/** The bindings of a working production Worker, with `changes` applied; `undefined` removes one. */
+function bindings(changes: Record<string, Json | undefined> = {}): Record<string, Json> {
+  const all: Record<string, Json | undefined> = {
+    ...wrangler.vars,
+    PUBLIC_BASE_URL,
+    ADMIN_TOKEN: OPERATOR_TOKEN,
+    TENANT_ID_KEY,
+    TEST_ONLY_OIDC_ISSUER: issuer.url,
+    ...changes,
+  };
+  return Object.fromEntries(
+    Object.entries(all).filter((entry): entry is [string, Json] => entry[1] !== undefined),
+  );
+}
+
+const start = (persistDir: string, changes: Record<string, Json | undefined> = {}) =>
+  startWorker({
+    bundle,
+    compatibilityDate: wrangler.compatibility_date as string,
+    workerName: wrangler.name as string,
+    durableObjects: { HOSTED_TENANT: "OrcidMockHostedTenant", DIRECTORY: "OrcidMockDirectory" },
+    bindings: bindings(changes),
+    persistDir,
+    quiet: true,
+  });
+
+const bearer = (token: string) => ({ authorization: `Bearer ${token}` });
+
+interface Tenant {
+  base_url: string;
+  admin_token: string;
+  expires_at: string;
+  path: string;
+  id: string;
+}
+
+async function create(worker: RunningWorker, audience = PRODUCTION_AUDIENCE): Promise<Tenant> {
+  const response = await worker.fetch("/tenants", {
+    method: "POST",
+    headers: bearer(await issuer.token({ audience })),
+  });
+  expect(response.status).toBe(201);
+  const body = (await response.json()) as Omit<Tenant, "path" | "id">;
+  const path = new URL(body.base_url).pathname;
+  return { ...body, path, id: path.slice("/t/".length) };
+}
+
+interface Listed {
+  digest: string;
+  created_at: string;
+  expires_at: string;
+}
+
+async function listed(worker: RunningWorker): Promise<Listed[]> {
+  const response = await worker.fetch("/tenants", { headers: bearer(OPERATOR_TOKEN) });
+  return ((await response.json()) as { tenants: Listed[] }).tenants;
+}
+
+const renew = (worker: RunningWorker, tenant: Tenant) =>
+  worker.fetch(`${tenant.path}/__admin/renew`, {
+    method: "POST",
+    headers: bearer(tenant.admin_token),
+  });
+
+async function waitFor(check: () => Promise<boolean>, timeoutMs = 15_000): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (!(await check())) {
+    if (Date.now() > deadline) throw new Error("timed out waiting");
+    await Bun.sleep(100);
+  }
+}
+
+/** The tables of a tenant's object's SQLite file, workerd's own `_cf_` tables left out. */
+async function tenantTables(worker: RunningWorker, persistDir: string, id: string) {
+  const objectId = await worker.objectId("HOSTED_TENANT", id);
+  const file = join(persistDir, `${wrangler.name}-OrcidMockHostedTenant`, `${objectId}.sqlite`);
+  // Read-write, because SQLite cannot open a database in write-ahead-log mode read-only while
+  // workerd holds it; only SELECT runs.
+  const db = new Database(file, { create: false, readwrite: true });
+  try {
+    return (
+      db.query("SELECT name FROM sqlite_master WHERE type = 'table'").all() as Array<{
+        name: string;
+      }>
+    )
+      .map((row) => row.name)
+      .filter((name) => !name.startsWith("_cf_"));
+  } finally {
+    db.close();
+  }
+}
+
+describe("expiry and renewal, with a test-only lifetime", () => {
+  const persistDir = () => join(workDir, "lifetime");
+  let worker: RunningWorker;
+
+  beforeAll(async () => {
+    worker = await start(persistDir(), {
+      TEST_ONLY_TENANT_TTL_SECONDS: String(TTL_SECONDS),
+      TEST_ONLY_TENANT_MAX_LIFETIME_SECONDS: String(MAX_LIFETIME_SECONDS),
+    });
+  });
+  afterAll(async () => {
+    await worker?.stop();
+  });
+
+  test("an expired tenant answers 404, and its alarm empties its storage and its row", async () => {
+    const tenant = await create(worker);
+    const digest = await tenantDigest(tenant.id);
+    const health = () => worker.fetch(`${tenant.path}/__admin/health`);
+    expect((await health()).status).toBe(200);
+    expect(Date.parse(tenant.expires_at) - Date.now()).toBeLessThanOrEqual(TTL_SECONDS * 1000);
+    await waitFor(async () => (await listed(worker)).every((row) => row.digest !== digest));
+    expect((await health()).status).toBe(404);
+    expect(await tenantTables(worker, persistDir(), tenant.id)).toEqual([]);
+    const lines = await loggedLines(
+      worker,
+      (line) => line.includes('"event":"tenant_expired"') && line.includes(digest),
+    );
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain('"creator":"');
+    // An expired tenant writes nothing: it answers 404 again, and its storage stays empty.
+    expect(
+      (await worker.fetch(`${tenant.path}/__admin/users`, { headers: bearer(tenant.admin_token) }))
+        .status,
+    ).toBe(404);
+    expect(await tenantTables(worker, persistDir(), tenant.id)).toEqual([]);
+  });
+
+  test("a renewed tenant still answers past its first expiry, never past its maximum lifetime", async () => {
+    const tenant = await create(worker);
+    const digest = await tenantDigest(tenant.id);
+    const createdAt = Date.parse(
+      (await listed(worker)).find((row) => row.digest === digest)?.created_at as string,
+    );
+    const firstExpiry = Date.parse(tenant.expires_at);
+    expect(firstExpiry - createdAt).toBe(TTL_SECONDS * 1000);
+
+    await Bun.sleep(2500);
+    const renewed = await renew(worker, tenant);
+    expect(renewed.status).toBe(200);
+    // Four seconds from now would be past six seconds from creation, so the cap holds it there.
+    const { expires_at } = (await renewed.json()) as { expires_at: string };
+    expect(Date.parse(expires_at) - createdAt).toBe(MAX_LIFETIME_SECONDS * 1000);
+    expect((await listed(worker)).find((row) => row.digest === digest)?.expires_at).toBe(
+      expires_at,
+    );
+
+    // Past the first expiry, the renewed tenant still answers, and another renewal cannot move it.
+    await waitFor(async () => Date.now() > firstExpiry + 300);
+    expect((await worker.fetch(`${tenant.path}/__admin/health`)).status).toBe(200);
+    const again = await renew(worker, tenant);
+    expect(((await again.json()) as { expires_at: string }).expires_at).toBe(expires_at);
+
+    // At the maximum lifetime it goes, alarm and all.
+    await waitFor(async () => (await listed(worker)).every((row) => row.digest !== digest));
+    expect((await worker.fetch(`${tenant.path}/__admin/health`)).status).toBe(404);
+    expect(await tenantTables(worker, persistDir(), tenant.id)).toEqual([]);
+  });
+});
+
+/** Every row of every table of an object's SQLite file but workerd's own, as text. */
+function dumpTables(file: string): string {
+  // Read-write, because SQLite cannot open a database in write-ahead-log mode read-only; only
+  // SELECT runs.
+  const db = new Database(file, { create: false, readwrite: true });
+  try {
+    const tables = (
+      db.query("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all() as Array<{
+        name: string;
+      }>
+    ).filter((table) => !table.name.startsWith("_cf_"));
+    return JSON.stringify(
+      tables.map(({ name }) => [name, db.query(`SELECT * FROM "${name}"`).all()]),
+    );
+  } finally {
+    db.close();
+  }
+}
+
+describe("an alarm that has not run", () => {
+  test("a tenant past its stored expiry answers 404 and writes nothing", async () => {
+    // An alarm can run late, or be retried (ADR 0013): this one is removed from workerd's storage
+    // while the runtime is stopped, as tests/worker-persistence.test.ts edits stored values between
+    // runs, so only the expiry the tenant stored can turn the request away.
+    const persistDir = join(workDir, "late-alarm");
+    const lifetime = {
+      TEST_ONLY_TENANT_TTL_SECONDS: String(TTL_SECONDS),
+      TEST_ONLY_TENANT_MAX_LIFETIME_SECONDS: String(MAX_LIFETIME_SECONDS),
+    };
+    const first = await start(persistDir, lifetime);
+    let tenant: Tenant;
+    let objectId: string;
+    try {
+      tenant = await create(first);
+      objectId = await first.objectId("HOSTED_TENANT", tenant.id);
+    } finally {
+      await first.stop();
+    }
+    const classDir = join(persistDir, `${wrangler.name}-OrcidMockHostedTenant`);
+    const objectFile = join(classDir, `${objectId}.sqlite`);
+    for (const [file, statement] of [
+      [join(classDir, "metadata.sqlite"), "DELETE FROM _cf_ALARM WHERE actor_id = ?"],
+      [objectFile, "DELETE FROM _cf_METADATA WHERE ? IS NOT NULL"],
+    ] as const) {
+      const db = new Database(file);
+      try {
+        db.query(statement).run(objectId);
+      } finally {
+        db.close();
+      }
+    }
+    const stored = dumpTables(objectFile);
+    expect(stored).toContain('"hosted_tenant"');
+    await waitFor(async () => Date.now() > Date.parse(tenant.expires_at) + 200);
+
+    const second = await start(persistDir, lifetime);
+    try {
+      for (const path of ["/__admin/health", "/.well-known/openid-configuration"]) {
+        const response = await second.fetch(`${tenant.path}${path}`);
+        expect({ path, status: response.status }).toEqual({ path, status: 404 });
+      }
+      const renewed = await renew(second, tenant);
+      expect(renewed.status).toBe(404);
+    } finally {
+      await second.stop();
+    }
+    expect(dumpTables(objectFile)).toBe(stored);
+  });
+});
+
+/** Every file of a persist directory with its size and modification time, Miniflare's own left out. */
+async function snapshot(dir: string): Promise<string[]> {
+  const files = (await readdir(dir, { recursive: true })).filter(
+    (file) => file.includes(".sqlite") && !file.includes("metadata.sqlite"),
+  );
+  return Promise.all(
+    files.sort().map(async (file) => {
+      const info = await stat(join(dir, file));
+      return `${file} ${info.size} ${info.mtimeMs}`;
+    }),
+  );
+}
+
+describe("kill switches and secrets, over one tenant's storage", () => {
+  const persistDir = () => join(workDir, "switches");
+  let tenant: Tenant;
+
+  beforeAll(async () => {
+    const worker = await start(persistDir());
+    try {
+      tenant = await create(worker);
+    } finally {
+      await worker.stop();
+    }
+  });
+
+  test("SERVING_ENABLED=false answers every tenant request 503, and creation goes on", async () => {
+    for (const off of ["false", false]) {
+      const worker = await start(persistDir(), { SERVING_ENABLED: off });
+      try {
+        const response = await worker.fetch(`${tenant.path}/__admin/health`);
+        expect(response.status).toBe(503);
+        expect(await response.json()).toEqual({ error: "disabled" });
+        expect(
+          (
+            await worker.fetch(`${tenant.path}/__admin/users`, {
+              headers: bearer(tenant.admin_token),
+            })
+          ).status,
+        ).toBe(503);
+        expect((await worker.fetch("/tenants", { headers: bearer(OPERATOR_TOKEN) })).status).toBe(
+          200,
+        );
+      } finally {
+        await worker.stop();
+      }
+    }
+  });
+
+  test("CREATION_ENABLED=false answers every creation 503, counts it, and serving goes on", async () => {
+    const worker = await start(persistDir(), { CREATION_ENABLED: false });
+    try {
+      const response = await worker.fetch("/tenants", {
+        method: "POST",
+        headers: bearer(await issuer.token()),
+      });
+      expect(response.status).toBe(503);
+      expect(await response.json()).toEqual({ error: "disabled" });
+      const metrics = (await (
+        await worker.fetch("/tenants/metrics", { headers: bearer(OPERATOR_TOKEN) })
+      ).json()) as { live_tenants: number; refusals_today: Record<string, number> };
+      expect(metrics.refusals_today.creation_disabled).toBe(1);
+      expect(metrics.live_tenants).toBe(1);
+      expect((await worker.fetch(`${tenant.path}/__admin/health`)).status).toBe(200);
+    } finally {
+      await worker.stop();
+    }
+  });
+
+  test("a switch that is neither true nor false is refused, and nothing is served", async () => {
+    const worker = await start(persistDir(), { SERVING_ENABLED: "no" });
+    try {
+      const response = await worker.fetch(`${tenant.path}/__admin/health`);
+      expect(response.status).toBe(500);
+      expect(((await response.json()) as { message: string }).message).toContain("SERVING_ENABLED");
+    } finally {
+      await worker.stop();
+    }
+  });
+
+  const missing: Array<[string, Record<string, Json | undefined>, string, string | null]> = [
+    ["TENANT_ID_KEY missing", { TENANT_ID_KEY: undefined }, "TENANT_ID_KEY", null],
+    [
+      "TENANT_ID_KEY of 63 hexadecimal characters",
+      { TENANT_ID_KEY: TENANT_ID_KEY.slice(0, 63) },
+      "TENANT_ID_KEY",
+      TENANT_ID_KEY.slice(0, 63),
+    ],
+    ["ADMIN_TOKEN missing", { ADMIN_TOKEN: undefined }, "ADMIN_TOKEN", null],
+    [
+      "ADMIN_TOKEN of 31 characters",
+      { ADMIN_TOKEN: OPERATOR_TOKEN.slice(0, 31) },
+      "ADMIN_TOKEN",
+      OPERATOR_TOKEN.slice(0, 31),
+    ],
+  ];
+  for (const [name, changes, secret, value] of missing) {
+    test(`with ${name}, every route answers 500 naming it and reaches no object`, async () => {
+      const before = await snapshot(persistDir());
+      expect(before.length).toBeGreaterThanOrEqual(2);
+      const worker = await start(persistDir(), changes);
+      try {
+        const requests: Array<[string, WorkerRequestInit]> = [
+          ["/tenants", { method: "POST", headers: bearer(await issuer.token()) }],
+          ["/tenants", { headers: bearer(OPERATOR_TOKEN) }],
+          ["/tenants/metrics", { headers: bearer(OPERATOR_TOKEN) }],
+          [`${tenant.path}/__admin/health`, {}],
+          [`${tenant.path}/__admin/users`, { headers: bearer(tenant.admin_token) }],
+          ["/nope", {}],
+        ];
+        for (const [path, init] of requests) {
+          const response = await worker.fetch(path, init);
+          expect({ path, status: response.status }).toEqual({ path, status: 500 });
+          const body = (await response.json()) as { error: string; message: string };
+          expect(body.error).toBe("misconfigured");
+          expect(body.message).toContain(secret);
+          if (value !== null) expect(body.message).not.toContain(value);
+        }
+        const lines = await loggedLines(worker, (line) => line.includes('"event":"misconfigured"'));
+        expect(lines).toHaveLength(1);
+      } finally {
+        await worker.stop();
+      }
+      // Neither the directory nor the tenant's object was started: their files are untouched.
+      expect(await snapshot(persistDir())).toEqual(before);
+    });
+  }
+
+  test("test-only settings are refused unless PUBLIC_BASE_URL is a test address", async () => {
+    const worker = await start(persistDir(), { PUBLIC_BASE_URL: "https://hosted.example.com" });
+    try {
+      const response = await worker.fetch(`${tenant.path}/__admin/health`);
+      expect(response.status).toBe(500);
+      expect(((await response.json()) as { message: string }).message).toContain(
+        "TEST_ONLY_OIDC_ISSUER",
+      );
+    } finally {
+      await worker.stop();
+    }
+  });
+});
+
+describe("the staging Worker", () => {
+  test("refuses a production token and accepts a staging one", async () => {
+    const staging = wrangler.env?.staging;
+    expect(staging?.vars).toEqual({ OIDC_AUDIENCE: STAGING_AUDIENCE });
+    const worker = await startWorker({
+      bundle: await bundleWorker(join(workDir, "out-staging"), {
+        config: "wrangler.hosted.toml",
+        env: "staging",
+      }),
+      compatibilityDate: wrangler.compatibility_date as string,
+      workerName: staging?.name as string,
+      durableObjects: { HOSTED_TENANT: "OrcidMockHostedTenant", DIRECTORY: "OrcidMockDirectory" },
+      bindings: bindings({ ...staging?.vars }),
+      quiet: true,
+    });
+    try {
+      const production = await worker.fetch("/tenants", {
+        method: "POST",
+        headers: bearer(await issuer.token({ audience: PRODUCTION_AUDIENCE })),
+      });
+      expect(production.status).toBe(401);
+      await create(worker, STAGING_AUDIENCE);
+    } finally {
+      await worker.stop();
+    }
+  });
+});
