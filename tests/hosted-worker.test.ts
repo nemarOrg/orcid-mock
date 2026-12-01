@@ -67,10 +67,23 @@ beforeAll(async () => {
   });
 });
 
+/** Every tenant id and admin token this file was handed, for the scan of the logs below. */
+const issued: string[] = [];
+
 afterAll(async () => {
-  await worker?.stop();
-  issuer?.stop();
-  await rm(workDir, { recursive: true, force: true });
+  try {
+    // The logs never hold a secret: no tenant id, no tenant's admin token, and neither of the
+    // Worker's own secrets (ADR 0015), whatever the tests above made the Worker do.
+    expect(issued.length).toBeGreaterThan(20);
+    const logs = worker.logs.join("\n");
+    for (const secret of [...issued, OPERATOR_TOKEN, TENANT_ID_KEY]) {
+      expect(logs.includes(secret)).toBe(false);
+    }
+  } finally {
+    await worker?.stop();
+    issuer?.stop();
+    await rm(workDir, { recursive: true, force: true });
+  }
 });
 
 interface Created {
@@ -91,10 +104,17 @@ const operator = (path: string, init: WorkerRequestInit = {}) =>
   worker.fetch(path, { ...init, headers: { ...bearer(OPERATOR_TOKEN), ...init.headers } });
 
 async function createWith(token: string | null): Promise<WorkerResponse> {
-  return worker.fetch("/tenants", {
+  const response = await worker.fetch("/tenants", {
     method: "POST",
     headers: token === null ? {} : bearer(token),
   });
+  if (response.status === 201) {
+    // A copy, so the test still reads the answer itself.
+    const copy = (response as unknown as { clone(): WorkerResponse }).clone();
+    const created = (await copy.json()) as Created;
+    issued.push(new URL(created.base_url).pathname.slice("/t/".length), created.admin_token);
+  }
+  return response;
 }
 
 async function createTenant(repositoryId?: string): Promise<Tenant> {
