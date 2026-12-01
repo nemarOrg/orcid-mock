@@ -259,3 +259,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-30T18:59-08:00 | A4.3 gate passed: run 46478885054 attempt 2 success (owner fixed trusted publishers, reran, approved). Acceptance: attestations ok on both; release secrets 0; next=1.0.0-rc.2 both, latest rc.1; PyPI 1.0.0rc2; ghcr manifest 200; services smoke 46565074328 green; next-moved grep 2 on attempt 2. Waiting on owner's confirmation of card steps 5-6 |
 | 2026-11-30T19:00-08:00 | A4.3 done: owner confirmed steps 5-6 (2FA and disallow tokens on both packages, no npm token left). Differed from card: attempt 1 npm ENEEDAUTH, owner corrected trusted publishers and reran |
 | 2026-11-30T19:01-08:00 | A5.2 dispatched (reviewer, Opus medium; Agents today 36 of the owner's 40). B5 steps sent to the owner |
+| 2026-11-30T19:01-08:00 | A4.3 done; A5.2 running; B5 with owner |
