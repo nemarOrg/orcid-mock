@@ -164,14 +164,16 @@ Do them in this order.
    If the web route fails, publish with a one-time code instead: run `npm login`, then, for each tarball, `npm publish ./TARBALL --access public --tag next --otp CODE`, where `CODE` is a current two-factor authentication code, then `npm logout`, which revokes the session token;
    the npm command line needs a path that is absolute or starts with `./`, because it reads a bare `dir/file.tgz` as a GitHub repository.
    The first tag's Release run then skips npm, because both versions exist.
-   The trusted publishers follow on the day of the next tag, `v1.0.0-rc.2` (the owner's answer to question Q12 of the production plan, 2026-11-29), whose run is their first publish.
+   The trusted publishers were added on the day of the next tag, `v1.0.0-rc.2` (the owner's answer to question Q12 of the production plan, 2026-11-29), and its Release run 46478885054 was their first publish.
    No npm token is created or stored for the workflow: the `npm` job publishes through trusted publishing ([npm's documentation](https://docs.npmjs.com/trusted-publishers), [ADR 0010](.context/decisions/0010-npm-trusted-publishing.md)).
    On that day, for each of `orcid-mock` and `orcid-mock-testing`, add a trusted publisher on npmjs.com: the package's Settings, "Trusted Publisher", GitHub Actions;
    organization `nemarOrg`, repository `orcid-mock`, workflow `release.yml`, environment `release`;
    allow direct `npm publish`, and turn on "Allow npm dist-tag", because the `npm` job also moves the `next` dist-tag ([npm dist-tags](#npm-dist-tags)).
    The environment `release` is what limits publishing to runs from `v*.*.*` tags: a trusted publisher saved without it lets any run of `release.yml`, on any branch, publish.
    A new trusted publisher expires unless its first publish succeeds within two days, so add both on the day of the tag that should use them, not before.
-   npm does not check a configuration when it is saved, so a typo surfaces only when the `npm` job runs, after the image is public; correct it and re-run the failed jobs within the two days.
+   npm does not check a configuration when it is saved, so a typo surfaces only when the `npm` job runs, after the image is public.
+   npm cannot change a saved configuration's required fields ([npm's documentation](https://docs.npmjs.com/trusted-publishers)), so delete the wrong trusted publisher and add it again with the values corrected, which starts a new two-day window, then re-run the failed jobs.
+   On rc.2's day, attempt 1 of that run failed in the `npm` job with `ENEEDAUTH` at the first publish because one entry was wrong; after the correction, attempt 2 published both packages.
    When a Release run has published both packages through their trusted publishers, set each package's Settings, "Publishing access", to "Require two-factor authentication and disallow tokens", and delete any npm token left from a hand publish.
 5. **GitHub environment `release`** (Settings, Environments, New environment), created before any run.
    Under "Deployment branches and tags", choose "Selected branches and tags" and add a tag rule `v*.*.*`.
