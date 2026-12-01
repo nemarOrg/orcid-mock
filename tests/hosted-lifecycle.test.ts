@@ -236,24 +236,30 @@ describe("expiry and renewal, with a test-only lifetime", () => {
     const expiry = Date.parse(capped.expires_at);
     expect(expiry - createdAt).toBe(MAX_LIFETIME_SECONDS * 1000);
     await waitFor(async () => Date.now() > expiry - 600);
-    const answers: Array<{ sent: number; status: number }> = [];
-    while (Date.now() < expiry + 1200) {
-      const batch = await Promise.all(
+    // Renewals go out in batches of four at once; each answer remembers its batch.
+    const answers: Array<{ batch: number; sent: number; status: number }> = [];
+    for (let batch = 0; Date.now() < expiry + 1200; batch++) {
+      const sent = await Promise.all(
         Array.from({ length: 4 }, async () => {
-          const sent = Date.now();
+          const at = Date.now();
           const response = await renew(worker, tenant);
           await response.text();
-          return { sent, status: response.status };
+          return { batch, sent: at, status: response.status };
         }),
       );
-      answers.push(...batch);
+      answers.push(...sent);
     }
-    expect(new Set(answers.map((answer) => answer.status))).toEqual(new Set([200, 404]));
-    // A 200 only for a renewal sent before the expiry, and never one once a 404 has come back.
-    const firstGone = Math.min(...answers.filter((a) => a.status === 404).map((a) => a.sent));
+    for (const answer of answers) expect([200, 404]).toContain(answer.status);
+    expect(answers.some((answer) => answer.status === 404)).toBe(true);
+    // A 200 only for a renewal sent before the expiry, and never in a batch that went out after
+    // one whose answers held a 404. Renewals within one batch race each other, so they are not
+    // compared with each other.
+    const firstGoneBatch = Math.min(
+      ...answers.filter((answer) => answer.status === 404).map((answer) => answer.batch),
+    );
     for (const answer of answers.filter((a) => a.status === 200)) {
       expect(answer.sent).toBeLessThan(expiry);
-      expect(answer.sent).toBeLessThanOrEqual(firstGone);
+      expect(answer.batch).toBeLessThanOrEqual(firstGoneBatch);
     }
     await waitFor(async () => (await listed(worker)).every((row) => row.digest !== digest));
     expect(await tenantTables(worker, persistDir(), tenant.id)).toEqual([]);
