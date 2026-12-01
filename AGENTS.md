@@ -13,7 +13,7 @@ Repository: public under nemarOrg, MIT.
 
 ## Tooling
 
-- Bun for everything JavaScript and TypeScript (never npm or npx, except the npm command line in two places: the Release workflow's `npm` job, which publishes through npm trusted publishing as [decision 0010](.context/decisions/0010-npm-trusted-publishing.md) records, and once by hand for a package's first version, as [ADR 0021](.context/decisions/0021-npm-hand-publish.md) records); Biome for lint and format.
+- Bun for everything JavaScript and TypeScript (never npm or npx, except the npm command line in two places: the Release workflow's `npm` job, which publishes through npm trusted publishing as [decision 0010](.context/decisions/0010-npm-trusted-publishing.md) records, and the owner's terminal, by hand through npm's web login with no token, for a new package's first publish, a deprecation, or a dist-tag move the `npm` job prints, as [decision 0021](.context/decisions/0021-npm-hand-publish.md) records); Biome for lint and format.
 - Python only in the helper under `clients/python`: uv (never pip, conda, or virtualenv), Ruff for lint and format, Ty for type checking, pytest with coverage.
   `git config core.hooksPath .githooks` once per clone enables the pre-commit hook that runs Ruff on staged Python files.
 - The Node helper is its own package under `clients/node`, with its own manifest and lockfile (Bun, Biome, `bun:test`).

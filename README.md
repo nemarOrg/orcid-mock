@@ -844,7 +844,7 @@ ask for the `next` dist-tag (`bunx orcid-mock@next`, `bun add -d orcid-mock-test
 Report a vulnerability privately, as [`SECURITY.md`](SECURITY.md) describes.
 Maintainers cut releases as [`RELEASING.md`](RELEASING.md) describes.
 
-Bun for JavaScript and TypeScript and `uv` for Python, never `npm`, `npx`, or `pip`, except the npm command line in the Release workflow's `npm` job, which publishes through npm trusted publishing ([ADR 0010](.context/decisions/0010-npm-trusted-publishing.md)), and once by hand for a package's first version ([ADR 0021](.context/decisions/0021-npm-hand-publish.md)).
+Bun for JavaScript and TypeScript and `uv` for Python, never `npm`, `npx`, or `pip`, except the npm command line in the Release workflow's `npm` job, which publishes through npm trusted publishing ([ADR 0010](.context/decisions/0010-npm-trusted-publishing.md)), and the owner's npm commands run by hand through npm's web login with no token: a new package's first publish, a deprecation, or a dist-tag move the `npm` job prints ([ADR 0021](.context/decisions/0021-npm-hand-publish.md)).
 Each gate is green before a commit:
 
 | Where | Gates |
