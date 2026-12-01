@@ -15,7 +15,6 @@ import { requestTarget } from "../request-target";
 import { DIRECTORY_NAME, isoTime } from "./directory";
 import {
   creatorPseudonym,
-  deriveTenantKeys,
   isTenantDigest,
   mintTenantId,
   type TenantKeys,
@@ -38,6 +37,8 @@ const ADMIN_TOKEN_BYTES = 32;
 export interface RouterDeps {
   /** The issuer's key set, kept per isolate, because `createRemoteJWKSet` caches what it fetched. */
   keySet(url: string): JWTVerifyGetKey;
+  /** The keys derived from `TENANT_ID_KEY`, kept per isolate and derived again when it changes. */
+  keys(tenantIdKey: string): Promise<TenantKeys>;
   log: Logger;
   /** The 500 for a setting that is missing or refused; the entry logs each message once. */
   misconfigured(message: string): Response;
@@ -282,24 +283,13 @@ export async function handleHostedRequest(
   const { path, query } = target;
   try {
     if (path === "/tenants" && request.method === "POST") {
-      return await createTenant(
-        request,
-        settings,
-        await deriveTenantKeys(settings.tenantIdKey),
-        deps,
-      );
+      return await createTenant(request, settings, await deps.keys(settings.tenantIdKey), deps);
     }
     if (path === "/tenants" || path.startsWith("/tenants/")) {
       return await operate(request, path, settings, deps);
     }
     if (path.startsWith("/t/")) {
-      return await forward(
-        request,
-        path,
-        query,
-        settings,
-        await deriveTenantKeys(settings.tenantIdKey),
-      );
+      return await forward(request, path, query, settings, await deps.keys(settings.tenantIdKey));
     }
     return tenantNotFound();
   } catch (error) {

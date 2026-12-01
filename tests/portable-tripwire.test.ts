@@ -74,6 +74,7 @@ describe("the portable layer at module scope", () => {
       "hosted/router",
       "hosted/tenant",
       "hosted/directory",
+      "hosted/entry",
     ]) {
       expect(modules).toContain(join(ROOT, `src/${required}.ts`));
     }

@@ -16,70 +16,27 @@
 // Workers forbid random values, outbound requests, and code generation while a module is being
 // evaluated, so nothing random or asynchronous runs at module scope.
 import { DurableObject } from "cloudflare:workers";
-import { createRemoteJWKSet, type JWTVerifyGetKey } from "jose";
-import { DIRECTORY_NAME, Directory } from "./hosted/directory";
+import { Directory } from "./hosted/directory";
+import { createIsolate, directoryOf } from "./hosted/entry";
 import { handleHostedRequest } from "./hosted/router";
 import type { HostedEnv } from "./hosted/settings";
 import { HostedTenant } from "./hosted/tenant";
 import type {
   DirectoryMetrics,
-  DirectoryStub,
   HostedState,
   ListedTenant,
   ProvisionRequest,
   RegistryRow,
 } from "./hosted/types";
-import { createLogger } from "./log";
 
-/** This entry's own log lines, in the app's JSON-lines format; a logger is only closures. */
-const log = createLogger("info");
-
-/**
- * Per-isolate state, at the isolate's boundary as in src/worker.ts: the issuer's key sets, which
- * `jose` caches after its first fetch, and the messages already logged, so that each is logged
- * once and not on every request. None holds a secret or a tenant's state.
- */
-const keySets = new Map<string, JWTVerifyGetKey>();
-const logged = new Set<string>();
-
-function logOnce(key: string, write: () => void): void {
-  if (logged.has(key)) return;
-  logged.add(key);
-  write();
-}
-
-const deps = {
-  keySet(url: string): JWTVerifyGetKey {
-    let keys = keySets.get(url);
-    if (keys === undefined) {
-      keys = createRemoteJWKSet(new URL(url));
-      keySets.set(url, keys);
-    }
-    return keys;
-  },
-  log,
-  misconfigured(message: string): Response {
-    logOnce(`misconfigured:${message}`, () => log.error("misconfigured", { message }));
-    return Response.json({ error: "misconfigured", message }, { status: 500 });
-  },
-  testOnly(): void {
-    logOnce("test_only", () =>
-      log.warn("test_only_settings", { message: "A TEST_ONLY_ setting is in use." }),
-    );
-  },
-};
+/** The isolate's state, made once when the isolate loads this module (src/hosted/entry.ts). */
+const { log, deps } = createIsolate();
 
 export default {
   fetch(request: Request, env: HostedEnv): Promise<Response> {
     return handleHostedRequest(request, env, deps);
   },
 };
-
-function directoryOf(env: HostedEnv): DirectoryStub {
-  const namespace = env.DIRECTORY;
-  if (namespace === undefined) throw new Error("The DIRECTORY Durable Object binding is not set.");
-  return namespace.get(namespace.idFromName(DIRECTORY_NAME));
-}
 
 /**
  * One hosted tenant. Its `fetch` serves the requests the Worker forwards after verifying the
