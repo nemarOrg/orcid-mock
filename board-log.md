@@ -269,3 +269,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-30T19:15-08:00 | plan worktree orcid-mock-plan and local branch docs/production-plan were found missing at ~19:20 (not removed by the manager); origin at d5254ca matched, nothing lost; worktree recreated, lead-a52-1 merged as d1ba822 and pushed. Closed #75 #76 #78 #80 (lead-a52-1) and #82 #91 with evidence. A5.5 dispatched (#126); Agents today 38 of 40 |
 | 2026-11-30T19:25-08:00 | A5.5 fix round waits for the new day's budget (40/40 used on 2026-11-30) |
 | 2026-11-30T19:33-08:00 | session scratchpad (board helper, prompts, review files) found deleted at 19:28, not by the manager; helper recreated from plugin 0.14.1, board check OK |
+| 2026-11-30T19:33-08:00 | cleanup at owner's ask: deleted ~/.wrangler/logs files older than 2026-11-30 (219M, 29k files); worktrees kept (a5-5 PR open, epic-worker for Epic B) |
