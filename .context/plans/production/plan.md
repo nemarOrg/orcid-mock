@@ -64,7 +64,7 @@ Tags, publishing, deploys, account and secret settings, and the release freeze s
 |---|---|---|
 | P0, the pack PR from `docs/production-plan` (it also changes `AGENTS.md` and `.context/plan.md`) | the manager, under the owner's rule (it merged #69 on 2026-11-28) | regular merge |
 | A later checkpoint docs PR from `docs/production-plan` | the manager, after a one-reviewer review | regular merge |
-| A Track A step PR into `main` that is not a release cut (A1.1 to A1.6, A2.3, A2.4, A4.1, A5.1, A5.5, A5.6) | the manager, after the merge gate | squash |
+| A Track A step PR into `main` that is not a release cut (A1.1 to A1.6, A2.3, A2.4, A4.1, A5.1, A5.5 to A5.8) | the manager, after the merge gate | squash |
 | An Epic B or Epic C phase PR into its epic branch | the manager, after the merge gate | squash |
 | A review-fix or lead fix-card PR into the branch it fixes | the manager, after its review | squash |
 | A release-cut PR (A3.1, A4.2, A5.3, B7, C8): the version bump that the owner tags next | the manager, after the merge gate and outside a release freeze, before the owner step that follows, which then skips its merge step | squash |
@@ -205,6 +205,7 @@ It closes open question 4 of `.context/plan.md`: it scales to zero, an alarm giv
 Rejected: a container on NEMAR infrastructure (always on, its own persistence and eviction, and an in-process tenant map that ADR 0002 rejected).
 The owner confirmed Cloudflare on 2026-11-28 (question Q4) and added: "we can also use NEMAR infra if that would cost a lot of CPU time; if it is small response times we can use CF [Cloudflare]."
 Revisit trigger, recorded in ADR 0011 (B1): at CP2 the lead compares the CPU time per request measured on the scratch deploy (B5) and the cost projected from Q7's audience with Cloudflare's pricing that day; if the median CPU time per request exceeds 10 ms (the Free plan's per-request limit) or the projected monthly cost exceeds the Workers Paid budget of Q9, Epic C is re-planned on a container on NEMAR infrastructure, which the portable layer keeps open (path 3 stays on Cloudflare either way).
+Read at CP2 on 2026-12-01 (late: CP2 was missed at A5.4 and run with CP4; ruling lead-cp2-4): B5's median was 1.1 ms of CPU time per Worker request (90th percentile 1.59 ms, 99th 2.27 ms, 48 requests, no error), and Q7's CI audience, bounded by ADR 0015 at about 1 million requests a day, costs at most about 55 US dollars a month on Workers Paid at Cloudflare's prices of that day; so the hosted mode stays on Cloudflare, on the condition of Q15 (Workers Paid).
 
 **D8. The Durable Object store implements the frozen `Store` interface on the object's SQL storage, and its storage is versioned from the first release (ADR 0012, written in B1, built in B3).**
 Tables `users`, `clients`, `codes`, `tokens` (indexed on the refresh token and the iD), `sessions`, and `meta` (baseline, counters, clock offset, signing key, `schema_version`);
@@ -241,6 +242,7 @@ Fixed now, because the pack review showed the advisor's proposal could not be bu
 - **Quotas.** Cloudflare's rate-limit binding accepts only 10- or 60-second periods, counts per location, and is approximate (Cloudflare's documentation, read 2026-11-28), so an hourly creation quota lives in a small limiter Durable Object keyed by the hashed repository or address; the binding is only a 60-second burst guard.
 - **Operations.** An operator token (the hosted entry's own `ADMIN_TOKEN`), `DELETE /tenants/{id}`, a `SERVING_ENABLED` switch beside `CREATION_ENABLED`, and a minimal registry (hashed id, creator, expiry) in one directory object, which also feeds the metrics.
 - **Environments.** Two GitHub environments, two Workers, two scoped Cloudflare tokens: `hosted-staging` (dispatched by hand from the epic branch or `main`) and `hosted-production` (release tags only, a required reviewer).
+Settled at CP4 on 2026-12-01 with the owner's answers (section 6) and recorded in ADR 0015 by C1 (ruling lead-cp4-1): the advisor's values stand except 5 clients and a 10,000-request daily budget per tenant, 10 creations an hour per repository, 300 a day, and 100 live tenants; both hosted environments keep a required reviewer, unlike the release environment (decision D19), because Q9 put the hosted Workers on an account that other projects share.
 
 **D12. The hosted service does not live under `nemar.org`.**
 NEMAR's hosts-and-routes page (docs.nemar.org, read 2026-11-28) says the backend's global Cross-Origin Resource Sharing (CORS) policy "allows `*.nemar.org` broadly";
@@ -426,10 +428,21 @@ Written by the lead on 2026-11-30 after A5.4 (ruling lead-rel-2), with PR #128's
 Gate: `SERVER_GATES`; the card's greps.
 Owns: ADR 0022 (new), the status lines and index entries of ADRs 0005 and 0010, and in `RELEASING.md` line 7, "Cutting a release" step 4, and owner checklist items 4, 5, 10, and 11.
 
-**A6 Adopt orcid-mock in nemar-cli (#17)** · host `claude` · tier worker · depends A5.4 · **outline** · [card](cards/A6.md)
-Goal: no nemar-cli backend test starts its own ORCID stand-in; they use `orcid-mock` pinned to `1.0.0`.
-Completed by the lead at CP2, after reading nemar-cli's `AGENTS.md`, its testing policy, and `backend/test`.
-Its PR is in nemarOrg/nemar-cli, which deploys from `main`, so the owner merges it.
+**A5.7 Manual pins and release-run warnings** · host `claude` · tier worker · depends none · [card](cards/A5.7.md)
+Goal: uv, zizmor, BuildKit, and Alpine move to their newest releases past the seven-day cooldown, the `image` and `pypi` jobs stop warning, and `RELEASING.md` item 4 says how a wrong trusted publisher is corrected; it merges before C8 (ruling lead-cp2-2: CP2 was missed, so the card meant for before B7's cut lands now, off the release path).
+Gate: `WORKFLOW_GATES` with `zizmor@1.33.1`; `SERVER_GATES`; `PYTHON_GATES` under `uvx uv@0.13.10`; a release dry run on the branch exits 0 under `gh run watch --exit-status`.
+Owns: the `version:`, `BUILDKIT_IMAGE`, and zizmor lines of `ci.yml`; the `version:` and `BUILDKIT_IMAGE` lines, the attestation step's `create-storage-record`, and the `pypi` job's `ignore-empty-workdir` in `release.yml`; `ALPINE_IMAGE` in `smoke-binaries.yml`; the comment in `.github/zizmor.yml`; two sentences of `RELEASING.md` item 4.
+
+**A5.8 Documentation follow-ups after `1.1.0`** · host `claude` · tier worker-light · depends none · [card](cards/A5.8.md)
+Goal: README's "Upgrading to 1.1.0" names its two exceptions plainly (the cap a fidelity correction, the bounds orcid-mock choices), its Versioning list adds the Worker's `TENANT` binding, `OrcidMockTenant` class, and storage from `1.1.0`, and `wrangler.toml` line 9 also names a refused setting (ruling lead-cp2-3, from B7's review).
+Gate: `SERVER_GATES`; the card's greps.
+Owns: the first paragraph of README's "Upgrading to 1.1.0", README's Versioning list and its introducing sentence, and `wrangler.toml` line 9.
+
+**A6 Adopt orcid-mock in nemar-cli (#17)** · host `claude` · tier worker · depends A5.4 · [card](cards/A6.md)
+Goal: no backend test in nemar-cli starts its own ORCID stand-in; each starts `orcid-mock` 1.1.0 (exact; ruling lead-cp2-1, since CP2 ran after `1.1.0` was public) in process through `orcid-mock/server` and signs in users it mints through the admin API.
+Completed by the lead at CP2 on 2026-12-01, in nemar-cli's terms (its `AGENTS.md`, `.rules/git.md`, and testing policy, read on its `dev` branch).
+Gate: nemar-cli's quick gates (`bun install --frozen-lockfile`, `bun run typecheck`, `bun run lint`, `bun run migrations:d1-check`, the 15 files by path); `git grep -nE 'pathname[^;]*(oauth/token|personal-details)' -- backend/test` and `git grep -n 'hostname.endsWith("orcid.org")' -- backend/test` print nothing; `gh pr checks N --repo nemarOrg/nemar-cli` green; the owner merges the PR into `dev`.
+Owns: in nemarOrg/nemar-cli, the root `package.json` devDependency `orcid-mock` and `bun.lock`, `backend/test/helpers/orcid-mock.ts` (new), and the ORCID stand-ins, bindings, `fetch` overrides, and comments of the 15 `backend/test` files the card lists.
 
 ### Epic B: self-hosted Worker (path 3), 1.1.0 (phases into `feature/issue-N-epic-worker`)
 
@@ -489,34 +502,40 @@ Gate: the registry checks for `1.1.0`, and `git ls-remote https://github.com/nem
 The gates below are provisional; the lead fixes them at CP4 with the owner's answers to Q7 to Q10.
 CP4 triggers when B6 is done (Epic B is on `main`, so Epic C's branch can start from it), in parallel with the `1.1.0` release.
 
-**C1 Hosted policy (ADR 0015) and threat model draft** · host `claude` · tier lead · depends B6 · **outline** · [card](cards/C1.md)
-Goal: ADR 0015 settles TTL and renewal, limits and quotas, the creation route, operations, logging, the Cloudflare account and plan, the environments, and the hostname, with the owner's answers and decision D11's fixed points.
-Provisional gate: `ls .context/decisions/0015-*.md` prints one file.
+**C1 Hosted policy (ADR 0015) and threat model draft** · host `claude` · tier lead · depends B6, Q15 · [card](cards/C1.md)
+Goal: ADR 0015 records the hosted policy with a number for every limit, from Q7 to Q10 and Q15, and `SECURITY.md` has the hosted threat model's draft.
+Completed by the lead at CP4 on 2026-12-01 (ruling lead-cp4-1): CI tenants by GitHub Actions OIDC, 24 hours and at most 7 days, 10 creations an hour per repository, 300 a day and 100 live, per-tenant limits below ADR 0016's, the shared lab account on Workers Paid only, narrow tokens and required reviewers on both hosted environments, and two kill switches.
+Gate: `SERVER_GATES`; the card's greps on ADR 0015 and `SECURITY.md`.
 
-**C2 Tenant router, creation, renewal, TTL, limits, operations** · host `claude` · tier worker-hard · depends C1 · **outline** · [card](cards/C2.md)
-Goal: `/t/{id}` routing with authenticated ids, the chosen creation route, renewal, the TTL alarm, quotas, the operator endpoints, and per-tenant limits work in workerd, and `1.1.0` storage still opens.
-Provisional gate: two tenants in one Miniflare instance; tenant A's admin token is refused on tenant B (401); a made-up id answers 404 without creating an object; a tenant with a 60-second TTL answers 404 after its alarm; the `1.1.0` storage fixture opens; the conformance suite passes against a tenant URL.
+**C2 Tenant router, creation, renewal, TTL, limits, operations** · host `claude` · tier worker-hard · depends C1 · [card](cards/C2.md)
+Goal: the hosted entry (`src/hosted.ts`, `wrangler.hosted.toml`) routes `/t/{id}` with tagged ids, creates tenants from GitHub Actions OIDC tokens, renews, expires, enforces the per-tenant limits, and serves the operator endpoints and kill switches in workerd; `1.1.0` storage, its signing key included, still opens; no schema version 2 (ruling lead-cp4-2).
+Gate: `SERVER_GATES`; the card's Miniflare cases; both hosted dry runs.
 
-**C3 Creation page and quota** · host `claude` · tier worker · depends C2 · **outline** · [card](cards/C3.md)
-Goal: the people-facing creation path the owner chose in Q7 (if any) and the hourly quota in its limiter object.
+**C3 Creation quotas and request budgets** · host `claude` · tier worker · depends C2 · [card](cards/C3.md)
+Goal: ADR 0015's creation quotas (per creator, per day, live tenants) and per-tenant budgets hold for every request; no page for people (Q7).
+Gate: `SERVER_GATES`; the card's Miniflare cases.
 
-**C4 Security review, hosted threat model, policy text** · host `claude` · tier lead · depends C3, C5 · **outline** · [card](cards/C4.md)
-Goal: a `project:security-audit` review of the whole hosted surface, after creation and deployment code exist, has no open Critical or High finding, and `SECURITY.md` and the policy text cover the hosted and self-hosted modes.
+**C4 Security review, hosted threat model, policy text** · host `claude` · tier lead · depends C3, C5 · [card](cards/C4.md)
+Goal: a `project:security-audit` review of the whole hosted surface finds no open Critical or High finding, and `SECURITY.md` and the `/policy` page carry the policy text the owner approves (Q10).
+Gate: the audit report, the owner's approval in the board log, and `SERVER_GATES`.
 
-**C5 Deploy workflows, staging, scheduled conformance probe** · host `claude` · tier worker-hard · depends C2 · **outline** · [card](cards/C5.md)
-Goal: `hosted-staging` and `hosted-production` deploy through their own environments, Workers, and tokens, and a scheduled job creates a tenant and runs conformance against it.
+**C5 Deploy workflows, staging, scheduled conformance probe** · host `claude` · tier worker-hard · depends C2 · [card](cards/C5.md)
+Goal: `deploy-hosted.yml` deploys staging by dispatch and production from release tags, each through its own environment with a narrow token and a required reviewer, with the kill switches as inputs; `probe-hosted.yml` creates a tenant every 6 hours with no secret and runs the conformance suite against it.
+Gate: actionlint and zizmor; a dispatched dry run with no environment; `SERVER_GATES`.
 
-**C6 Owner: Cloudflare account, two environments, keys, DNS, staging** · host `owner` · depends C5 · **outline** · [card](cards/C6.md)
-Goal: staging serves the hosted mode on the chosen hostname, and the probe passes against it.
+**C6 Owner: Cloudflare account, two environments, keys, DNS, staging** · host `owner` · depends C5, Q15 · [card](cards/C6.md)
+Goal: the dedicated domain's zone on the shared account, two narrow tokens, both environments with reviewers, staging deployed and its secrets set, a billing notification, a green staging probe, and a kill-switch drill.
+Gate: the card's `gh api` and `curl` checks, never printing a value.
 
 **C7 Epic C final PR: seam review, then a regular merge** · host `claude` · tier reviewer · depends C4, C6 · [card](cards/C7.md)
 Goal: the epic branch merges into `main` after a seam review finds every Epic C goal met.
 
-**C8 Release cut `1.2.0`** · host `claude` · tier worker-light · depends C7 · [card](cards/C8.md)
+**C8 Release cut `1.2.0`** · host `claude` · tier worker-light · depends C7, A5.7 · [card](cards/C8.md)
 Goal and gate as A3.1, for `1.2.0`.
 
-**C9 Owner: tag `v1.2.0`, approve the production deploy, go live** · host `owner` · depends C8 · **outline** · [card](cards/C9.md)
-Goal: path 4's definition of done (section 1) holds in production.
+**C9 Owner: tag `v1.2.0`, approve the production deploy, go live** · host `owner` · depends C8, CP5's go · [card](cards/C9.md)
+Goal: path 4's definition of done (section 1) holds in production: `1.2.0` public, the production deploy approved, its secrets set, the release notes applied, and the production probe green.
+Gate: the registry checks for `1.2.0`, the tag's Release and deploy runs, the production probe, `/policy`, and a made-up tenant's `404`.
 
 ## 5. Critical path and target dates
 
@@ -553,7 +572,7 @@ The owner's steps and answers are the likeliest delays; the manager notifies on 
 ## 6. Open judgment calls for the owner
 
 Each is on the board as a question with the same identifier.
-Six are asked now, in one batch; five are asked later at the named moment; Q11 (A4.1, 2026-11-28, on the board), Q12, and Q13 (below) came up during the work.
+Six are asked now, in one batch; five are asked later at the named moment; Q11 (A4.1, 2026-11-28, on the board), Q12, Q13, and Q15 (below) came up during the work.
 
 ### Now (before the first dispatch)
 
@@ -590,6 +609,7 @@ Recorded in the board log's Decisions; each question is closed on the board.
 | Q10 | CP2 | Who approves the hosted service's policy text (best effort, fictional data only, deletion at TTL, abuse removal, contact)? | **You, from C4's draft**; NEMAR's institutional review as well, which adds its own lead time | 2027-01-08 |
 | Q12 | 2026-11-29, with A2.1's answers | On which day do you add the two npm trusted publishers (decision D5)? | **On rc.2's tag day, in A4.3: rc.1's run publishes nothing to npm, and a configuration expires unless it publishes within two days**; on rc.1's day as you planned, and A4.3 removes and adds both again if rc.2 is tagged more than two days later; on rc.1's day, with rc.2 tagged within two days of it (A4.2 and the CP1 decision then come first, the same or the next day) | A3.2's day |
 | Q13 | 2026-11-30, at CP-S's second reading (rerun 46399126638) | What does the sandbox's client-credentials reply hold in `orcid` (card A2.4)? Run the three commands below in your own terminal, in zsh or bash: they read the client id and secret from you, send the secret on standard input so that it is never an argument, and print one line that names the kind of value and prints it only if it is an iD; tell the manager that line | **Run it and report the line: about a minute, and A2.4 then needs one round**; leave it to A2.4's observe round, which costs an extra pull request, its review, and a sandbox run | 2026-12-01 (after that, A2.4 starts with its observe round) |
+| Q15 | 2026-12-01, at CP4, after Q9's answer | Is the lab organization's shared Cloudflare account, which Q9 chose for the hosted mode, on Workers Paid? (Say only yes or no; never its name or id.) | **Yes, Workers Paid: C1 to C6 proceed as written, with ADR 0015's bound (about 1 million requests a day, at most about 55 US dollars a month) and a 20-dollar billing notification**; no, the Free plan: path 4 does not deploy there, because its 100,000 requests a day are shared with `nemar-api` and the other projects (decision D7, risk R17), and the lead re-plans path 4 (a Paid plan, or NEMAR infrastructure) | before C1 is dispatched |
 
 Q13's commands, run in order; the second line is one command:
 
@@ -601,6 +621,17 @@ unset CID CSEC
 
 It prints one of `no orcid key`, `null`, `the client id`, `iD: ` and the iD, `another string (not printed)`, `a TYPE`, or `error: ` and the error code, and a network failure goes to standard error; the access token is never printed.
 It prints an iD on its pattern alone, without the check-character test of A2.4's observe round, because it prints the iD in full and the manager compares it with A2.4's value.
+
+### Owner answers, 2026-12-01
+
+Recorded in the board log's Decisions; read by the lead at CP2 and CP4 (rulings lead-cp2-4 and lead-cp4-1).
+
+| ID | Answer | Effect on the plan |
+|---|---|---|
+| Q7 | The recommended option: CI jobs, `POST /tenants` with a GitHub Actions OIDC token, a quota per repository, renewal with the admin token up to a maximum lifetime, no page for people | ADR 0015 (C1) records it; C2 builds creation and renewal; C3 builds the quotas and no page |
+| Q8 | The recommended option: a dedicated registrable domain outside `nemar.org` | A zone on the shared account (C6); both hosted Workers keep `workers_dev = false` |
+| Q9 | Neither dedicated option: the lab organization's existing Cloudflare account, which already hosts NEMAR and several other projects | Q15 asks its plan; ADR 0015 gives the hosted Workers their own names, namespaces, and narrow, expiring tokens, required reviewers on both hosted environments, a request bound, a billing notification, and kill switches, and records the residual risk that a deploy token reaches every Worker on the account (risk R17) |
+| Q10 | The recommended option: the owner approves the policy text from C4's draft | C4 records the approval with `MB decide --by owner` |
 
 ## Appendix A. Pack review dispositions
 
