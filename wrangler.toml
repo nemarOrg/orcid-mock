@@ -5,14 +5,15 @@
 #   PUBLIC_BASE_URL   the URL callers reach it at, a variable: set it in [vars] below or pass
 #                     `--var PUBLIC_BASE_URL:https://...` to `wrangler deploy`
 #   ADMIN_TOKEN       the admin API's bearer token, at least 32 visible ASCII characters, a secret:
-#                     `bun x wrangler secret put ADMIN_TOKEN`
+#                     `bun x wrangler@4 secret put ADMIN_TOKEN`
 # Without either, every request answers 500 and names the missing one. Every fixture user and
 # client secret is one admin call away, so keep the token secret and the fixture data fictional.
 # `workers_dev = false` keeps the Worker off the public *.workers.dev address until you route it
 # deliberately.
 #
 #   bun x wrangler@4 deploy                                  deploy it (the current Wrangler 4)
-#   bun x wrangler deploy --dry-run --outdir dist/worker     bundle it without deploying
+#   bun x wrangler deploy --dry-run --outdir dist/worker     bundle it without deploying (with
+#                                                            the pinned Wrangler, as the tests do)
 #
 # The repository pins Wrangler 4.116.0 for its own tests only, so keep to keys that it accepts.
 name = "orcid-mock"
