@@ -23,6 +23,38 @@ function section(markdown: string, heading: string): string {
   return lines.slice(start + 1, end === -1 ? undefined : end).join("\n");
 }
 
+/**
+ * The items of a Markdown list, in order: each line that starts with `- `, without it, and the
+ * indented lines that follow it, blank lines between them included, each item's whitespace
+ * collapsed. A line that is neither indented nor blank ends the item.
+ */
+function bullets(markdown: string): string[] {
+  const items: string[] = [];
+  let open = false;
+  for (const line of markdown.split("\n")) {
+    if (line.startsWith("- ")) {
+      items.push(line.slice(2));
+      open = true;
+    } else if (open && line.startsWith(" ")) {
+      items[items.length - 1] += ` ${line}`;
+    } else if (line.trim() !== "") {
+      open = false;
+    }
+  }
+  return items.map(collapse);
+}
+
+/** The text of a section's block quote: its `>` lines without the marker, whitespace collapsed. */
+function blockQuote(markdown: string): string {
+  return collapse(
+    markdown
+      .split("\n")
+      .filter((line) => line.startsWith(">"))
+      .map((line) => line.replace(/^>\s?/, ""))
+      .join(" "),
+  );
+}
+
 describe("SECURITY.md", () => {
   test("has one Hosted service section, no longer a draft", async () => {
     const markdown = await Bun.file(SECURITY_MD).text();
@@ -31,17 +63,11 @@ describe("SECURITY.md", () => {
     ]);
   });
 
-  test("lists every item of the policy page, word for word, under Hosted service, Policy", async () => {
+  test("quotes the policy page's banner and lists its items, word for word and in order", async () => {
     const markdown = await Bun.file(SECURITY_MD).text();
     const policy = section(section(markdown, "## Hosted service"), "### Policy");
-    const missing = POLICY_ITEMS.filter(
-      (item) => !collapse(policy).includes(`- ${collapse(item)}`),
-    );
-    expect(missing).toEqual([]);
-    // And no item that the page does not hold: one bullet per item.
-    expect(policy.split("\n").filter((line) => line.startsWith("- "))).toHaveLength(
-      POLICY_ITEMS.length,
-    );
+    expect(blockQuote(policy)).toBe(collapse(POLICY_BANNER));
+    expect(bullets(policy)).toEqual(POLICY_ITEMS.map(collapse));
   });
 });
 

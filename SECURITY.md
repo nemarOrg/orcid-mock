@@ -118,7 +118,12 @@ The security review found none of them able to pass as ORCID.
 
 The hosted service serves its policy at `/policy`, and `POST /tenants` answers that page's address as `policy_url`.
 The policy describes the service as it is to launch: creation by listed owners only comes with fix card C10.
-The page opens with a banner that says it is a test service and not ORCID, and then lists these items, which this list copies word for word:
+The page opens with this banner:
+
+> This is a test service: orcid-mock, a mock of the Open Researcher and Contributor ID (ORCID) service.
+> It is not ORCID, and it is not affiliated with, endorsed by, or run by ORCID.
+
+It then lists these items, which this list copies word for word:
 
 - This service is for automated tests only, such as continuous integration jobs: never for real sign-ins, real people, or a production system.
 - Use fictional data only.
