@@ -161,7 +161,7 @@ jobs:
       # published files and the lockfile would then disagree about the version.
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
-          version: "0.12.15"
+          version: "0.13.10"
           enable-cache: false
       - name: The Python helper's lockfile is current
         working-directory: clients/python
@@ -306,7 +306,7 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
-          version: "0.12.15"
+          version: "0.13.10"
           enable-cache: false
       - name: Build the wheel and the source distribution
         working-directory: clients/python
@@ -661,7 +661,7 @@ jobs:
     steps:
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
-          version: "0.12.15"
+          version: "0.13.10"
           enable-cache: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:

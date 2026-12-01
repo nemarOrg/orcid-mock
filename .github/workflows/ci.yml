@@ -46,7 +46,7 @@ jobs:
       # (RELEASING.md lists the pins), and .github/zizmor.yml holds the accepted findings.
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
-          version: "0.12.15"
+          version: "0.13.10"
           enable-cache: false
       - name: Audit the workflows and the Action with zizmor
         run: uvx zizmor@1.30.1 --offline --no-progress .github/workflows action.yml
@@ -129,7 +129,7 @@ jobs:
 
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
-          version: "0.12.15"
+          version: "0.13.10"
           enable-cache: true
           cache-dependency-glob: clients/python/uv.lock
       - name: Install the Python helper
