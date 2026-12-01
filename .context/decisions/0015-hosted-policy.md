@@ -1,6 +1,6 @@
 # Architecture Decision Record (ADR) 0015: The hosted service's policy, limits, and operations on a shared account
 
-**Status:** accepted; amends [ADR 0016](0016-fixture-size-limits.md)
+**Status:** accepted; amends [ADR 0013](0013-tenancy-and-issuer-urls.md) and [ADR 0016](0016-fixture-size-limits.md)
 **Date:** 2026-12-01
 **Owner:** Seyed Yahya Shirazi
 
@@ -30,17 +30,25 @@ Both hosted Workers set `workers_dev = false`, so the account's `workers.dev` su
 
 **Isolation on a shared account.**
 Two Workers, `orcid-mock-hosted` (production) and `orcid-mock-hosted-staging`, each with its own Durable Object namespaces, secrets (`ADMIN_TOKEN`, `TENANT_ID_KEY`), and route; the deploy workflow refuses any other Worker name (step C5).
-Cloudflare cannot narrow a deploy token to named Workers: "Workers Scripts Edit" is an account permission, which "Grants write access to Cloudflare Workers scripts", and a token's policy selects resources "such as specific accounts or zones" (Receipts).
-So a token that can deploy the hosted Worker can overwrite every Worker on the account, `nemar-api` included.
-Each environment's token therefore holds only what a deploy needs (Workers Scripts Edit on that account, and Workers Routes Edit on the dedicated zone), expires within 90 days, and lives only in its GitHub environment (`hosted-staging` or `hosted-production`).
+The legacy permission "Workers Scripts Edit" is account-wide, and a token that holds it can overwrite every Worker on the account, `nemar-api` included; Cloudflare's Workers roles replace it with roles that can be scoped to "Only selected Workers" (Receipts).
+So each hosted Worker gets its own account-owned token (the lead's ruling lead-c1-3, after the owner's answer QA): the `Editor` role on that one Worker, plus Zone, Workers Routes, Write on the dedicated zone, expiring within 90 days, and kept only in its GitHub environment (`hosted-staging` or `hosted-production`).
+`Editor` can deploy a Worker and set its secrets but "Cannot create or delete Workers", so the owner creates each hosted Worker once by hand (C6).
+The staging token therefore cannot deploy production, and neither token can change another Worker or read its secrets.
 Both environments require a reviewer (C5, C6), unlike the `release` environment (decision D19, [ADR 0022](0022-release-without-approval.md)), because a hosted deploy writes to an account that other projects share.
-The residual risk, a compromised deploy job overwriting another project's Worker, is the cost of Q9's answer, accepted with it.
+The residual risk is in bindings: "You do not need separate permissions on the bound resources to deploy the Worker", so a compromised hosted deploy could still bind any key-value, object-storage, or database resource of the account (Workers KV, R2, or D1) and read or write another project's data.
+That is the cost of Q9's answer, accepted with it.
 
 **Creation.**
-`POST /tenants` with `Authorization: Bearer` and a GitHub Actions OIDC token, which the hosted entry verifies with `jose` against the issuer `https://token.actions.githubusercontent.com` and the keys it publishes, with the audience `orcid-mock-hosted` and an issue time (`iat`) at most 10 minutes old; anything else is `401`.
-The creator is the token's `repository_id` claim, kept only as a keyed pseudonym: a hash-based message authentication code (HMAC) with Secure Hash Algorithm 256 (SHA-256) of `creator:` followed by the `repository_id`, under `TENANT_ID_KEY` (the lead's ruling lead-c1-1).
+`POST /tenants` with `Authorization: Bearer` and a GitHub Actions OIDC token, which the hosted entry verifies with `jose` against the issuer `https://token.actions.githubusercontent.com` and the keys it publishes:
+the algorithm `RS256` only;
+`exp` present and in the future;
+an issue time (`iat`) at most 10 minutes before now and at most 60 seconds ahead;
+and the audience `orcid-mock-hosted` on production and `orcid-mock-hosted-staging` on staging, so a token minted for one environment does not create on the other.
+Anything else is `401`.
+The creator is the token's `repository_id` claim, kept only as its creator pseudonym, a keyed hash under a key derived from `TENANT_ID_KEY` (below; the lead's ruling lead-c1-1).
 Repository ids are sequential integers, so an unkeyed digest of one could be reversed by enumeration; without the key, the pseudonym cannot.
 Any repository may create.
+The hosted entry provisions the new tenant's object only through a Durable Object remote procedure call (RPC) method that it never forwards (the lead's ruling lead-c1-3), so an id with a valid tag that was never provisioned answers `404` on every forwarded method and path and never gets a `meta` table.
 The answer is `201` with the tenant's base Uniform Resource Locator (URL), its expiry, and its admin token, which is returned once and stored only as a digest ([ADR 0014](0014-admin-token-baseline-and-body-cap.md)).
 There is no page for people: the only pages the hosted mode serves are the sign-in page and C4's policy page, and its only other HyperText Markup Language (HTML) is two fixed error bodies copied from ORCID's.
 
@@ -50,7 +58,7 @@ A tenant lives 24 hours.
 At expiry its alarm deletes its storage, and a request that arrives first finds the stored expiry passed and answers `404` (ADR 0013).
 
 **Creation quotas.**
-At most 10 creations an hour per creator, counted in a limiter Durable Object keyed by the creator's pseudonym (decision D11), because Cloudflare's rate-limit binding takes only periods of 10 or 60 seconds and counts approximately, per location.
+At most 10 creations an hour per creator, counted in a limiter Durable Object keyed by the creator pseudonym (decision D11), because Cloudflare's rate-limit binding takes only periods of 10 or 60 seconds and counts approximately, per location.
 At most 300 creations a UTC day and 100 live tenants in all, kept by the directory object.
 Past any of them the answer is `429` with `Retry-After`.
 The rate-limit binding is only a 60-second burst guard, 60 creations a minute per location.
@@ -60,44 +68,52 @@ The rate-limit binding is only a 60-second burst guard, 60 creations a minute pe
 - at most 200 users and 5 clients, a write past either refused with `400`;
 - the store bounds of step B6.1 ([ADR 0012](0012-durable-object-store.md): each client keeps its newest 10,000 tokens, and expired codes and sessions are deleted as new ones are written);
 - 20 requests a second as a burst guard, the rate-limit binding at 1,200 per 60 seconds per tenant, approximate and per location;
-- and 10,000 requests a day, counted by the tenant object (approximate: kept in memory and written every 100 requests, so an eviction loses at most 99), past which it answers `429` until 00:00 UTC.
+- and 10,000 requests in each 24-hour window counted from the tenant's creation, not per UTC day (the lead's ruling lead-c1-3), counted by the tenant object (approximate: kept in memory and written every 100 requests, so an eviction loses at most 99), past which it answers `429` with `Retry-After` until that window ends.
 
 ADR 0016's two limits, 5,000 JavaScript Object Notation (JSON) values per record and 100 issues per validation, still hold.
 
 **The bound and its cost.**
-100 live tenants at 10,000 requests a day bound the served traffic at about 1 million requests a day, 30 million a month.
-At the prices of Cloudflare's pages read on 2026-12-01, that costs at most about 55 US dollars a month on Workers Paid:
+100 live tenants at 10,000 requests a window bound the served traffic at about 1 million requests a day, about 55 US dollars a month, assuming three rows written per request and excluding duration.
+At the prices of Cloudflare's pages read on 2026-12-01, 30 million requests a month cost on Workers Paid:
 5 for the plan;
 6 for 20 million Worker requests past the 10 million included, at 0.30 a million;
 under 0.10 for CPU time, 33 million milliseconds at the measured median, 3 million past the 30 million included, at 0.02 a million;
 4.35 for 29 million Durable Object requests past the 1 million included, at 0.15 a million;
-and 40 for rows written, at an assumed average of three per request (a sign-in writes several, a record read none), 90 million, 40 million past the 50 million included, at 1 dollar a million.
+and 40 for rows written, at the assumed average of three per request (a sign-in writes several, a record read none), 90 million, 40 million past the 50 million included, at 1 dollar a million.
 Durable Object duration is unmeasured, because B5's Durable Object metrics never reported, and an object that is idle and eligible for hibernation is not billed for it (ADR 0011).
 The billing notification fires well before that.
 
 **Refused traffic** is outside that bound, and is kept cheap instead (the lead's ruling lead-c1-1).
-Once a tenant's object has refused a request for its daily budget, the Worker isolate that saw the refusal remembers it until 00:00 UTC and refuses later requests to that tenant itself, without reaching the object (step C3); another isolate learns it from its own first refusal.
+Once a tenant's object has refused a request for its budget, the Worker isolate that saw the refusal remembers it until that window ends, from the refusal's `Retry-After`, and refuses later requests to that tenant itself, without reaching the object (step C3); another isolate learns it from its own first refusal.
 A made-up id costs one Worker request and no object.
 One rate-limiting rule on the dedicated zone blocks any client address above 200 requests in 10 seconds, for 10 seconds, before the Worker runs (C6); the Free zone plan allows one such rule, with those periods.
-So the billing notification and the kill switches are the backstop for a distributed flood only.
+One source that stays below that rule is not blocked: with made-up ids it costs Worker requests only, at most about 1.7 million a day (20 a second) and about 15 US dollars a month, which the 20-dollar billing notification and the switches cover (the lead's ruling lead-c1-3).
+The threshold stays, because a lower one would refuse parallel CI suites run from one runner.
+So the billing notification and the kill switches are the backstop for a distributed flood, and for that one source.
 
 **Operations.**
 The hosted Worker's own `ADMIN_TOKEN` is the operator token, which opens no tenant (ADR 0014), and a tenant's admin token opens no operator endpoint.
-`GET /tenants` lists the registry: each tenant id's digest, its creator's pseudonym, and its creation and expiry times.
+A tenant id's digest is Secure Hash Algorithm 256 (SHA-256) over the id's 32 decoded bytes, in lowercase hexadecimal: the registry's key, the `DELETE` parameter, the key of the `TENANT_BURST` burst guard, and the key of the isolates' refusal cache (the lead's ruling lead-c1-3).
+`GET /tenants` lists the registry: each tenant id's digest, its creator pseudonym, and its creation and expiry times.
 The registry also keeps each tenant's Durable Object id beside the id's digest, and never the tenant id itself (the lead's ruling lead-c1-1).
-`DELETE /tenants/{digest}` takes the digest that `GET /tenants` and the logs show and deletes that tenant at once, its storage and its registry row, so the operator deletes a tenant without ever seeing its id (C2).
+`DELETE /tenants/{digest}` refuses anything but 64 lowercase hexadecimal characters before it addresses the directory; otherwise it deletes the tenant with that digest at once, its storage and its registry row, so the operator deletes a tenant without ever seeing its id (C2).
 `GET /tenants/metrics` counts live tenants, today's creations, and refusals by reason.
 Two Worker variables are the kill switches, `true` when unset: with `CREATION_ENABLED=false` every creation answers `503`, and with `SERVING_ENABLED=false` every tenant request does.
 C5's deploy workflow changes either with `--durable-objects-code-update-mode immediate`, so it takes effect at once (the lead's ruling lead-b4-3).
 
 **The tenant id key**, whose keeping and rotation ADR 0013 left to this ADR.
 `TENANT_ID_KEY` is 32 random bytes written as 64 hexadecimal characters, a Worker secret of each hosted Worker, never in the repository.
-Rotating it makes every tenant id fail verification at once (ADR 0013), which is also the way to cut off every tenant; because it keys the creator's pseudonym, rotation resets every creator's quota as well.
+Decoded, it is the 32-byte key `K`, which is never used directly as a key (the lead's ruling lead-c1-3, after the advisor's finding 4); two keys are derived from it, so that its two uses can never yield each other's values:
+the tag key, the hash-based message authentication code (HMAC) with SHA-256 under the key `K` over the label `orcid-mock/v1/tenant-id-tag`, HMAC-SHA-256(`K`, `orcid-mock/v1/tenant-id-tag`);
+and the creator key, HMAC-SHA-256(`K`, `orcid-mock/v1/creator`).
+A tenant id's tag is the first 16 bytes of HMAC-SHA-256 under the tag key over the id's 16 random bytes, which amends ADR 0013, whose tag was computed under `TENANT_ID_KEY` itself.
+A creator pseudonym is HMAC-SHA-256 under the creator key over the decimal `repository_id`, in lowercase hexadecimal.
+Rotating `TENANT_ID_KEY` makes every tenant id fail verification at once (ADR 0013), which is also the way to cut off every tenant; because the creator key derives from it, rotation resets every creator's quota as well.
 The owner rotates it with C6's secret step.
 Until both `TENANT_ID_KEY` and the operator `ADMIN_TOKEN` are set and valid, the hosted Worker answers every request `500 {"error":"misconfigured"}`, naming the missing secret, and addresses no object, as ADR 0014 requires of every Worker entry.
 
 **Logging.**
-One structured line per creation, renewal, deletion, expiry, and refusal, with the event, the tenant id's digest, the creator's pseudonym, and the reason; never a request body, a token, fixture data, or an address, network or email.
+One structured line per creation, renewal, deletion, expiry, and refusal, with the event, the tenant id's digest, the creator pseudonym, and the reason; never a request body, a token, fixture data, or an address, network or email.
 Workers Logs keep them for their default period, 7 days on Workers Paid.
 Its invocation logs are turned off (`invocation_logs = false`, a key the pinned Wrangler 4.116.0 accepts), because each records a request's URL, which holds the tenant id and fixture iDs.
 There are no analytics.
@@ -110,9 +126,10 @@ There are no analytics.
 - The hosted limits are this service's policy, not the fixture contract: a fixture that loads in paths 1 to 3 is refused here past 200 users, 5 clients, or 256 KiB, and C4's policy text says so.
 - The bound covers the traffic tenants serve; a request that the Worker refuses still costs a Worker request, at 0.30 US dollars a million, and each isolate's first refusal of a tenant past its budget also costs a Durable Object request, though it writes no row.
   The zone rule stops one source early, but a flood spread over many addresses meets only the burst guards, the billing notification, and the kill switches.
-- The global caps bound cost, not fairness: one actor with many repositories can hold all 100 live tenants, renewing them for up to 7 days, and lock everyone else out until the operator finds them by their creator's pseudonym and deletes them.
-- The creator's pseudonym keeps the repository id out of storage and logs, and only a holder of `TENANT_ID_KEY` can link it to a repository; it changes when the key is rotated, so quotas and registry rows from before a rotation no longer match their creators.
-- The shared account's members who can read its Workers can read the hosted Workers' logs and settings, and its deploy tokens reach every Worker there; C4 reviews both.
+- The global caps bound cost, not fairness: one actor with many repositories can hold all 100 live tenants, renewing them for up to 7 days, and lock everyone else out until the operator finds them by their creator pseudonym and deletes them.
+- The creator pseudonym keeps the repository id out of storage and logs, and only a holder of `TENANT_ID_KEY` can link it to a repository; it changes when the key is rotated, so quotas and registry rows from before a rotation no longer match their creators.
+- Members of the shared account who hold `Metadata Read-Only` or more on a hosted Worker can read its logs and run `wrangler tail` on it, which `invocation_logs = false` does not stop and which shows request URLs, tenant ids included; a tenant id is a bearer secret, so they can learn tenant ids, and SECURITY.md says so.
+- A hosted deploy token reaches only its own Worker and the dedicated zone's routes, but any key-value, object-storage, or database resource of the account through a binding; C4 reviews both exposures.
 - The scheduled probe (C5) creates a tenant every 6 hours, 4 of the 300 daily creations.
 - C2 to C6 build and deploy what this records; the policy text that the owner approves is C4's.
 
@@ -127,20 +144,25 @@ There are no analytics.
 - **Deletion by the tenant id only:** the registry holds no tenant id, so the operator could not delete a tenant found in the registry or the logs, such as one of many held by a single actor.
 - **Refused traffic left to the billing notification:** each request past a tenant's budget would cost a Durable Object request, up to 20 a second per location for every such tenant.
 - **One token and one environment for staging and production, or no reviewer on them:** a staging dispatch could deploy production, and a deploy to a shared account would get no second look.
+- **User tokens with the legacy, account-wide Workers Scripts Edit:** each could overwrite every Worker on the account; per-Worker `Editor` on account-owned tokens narrows that to one Worker (the owner's answer QA).
+- **A zone rule threshold below 200 requests in 10 seconds:** it would refuse parallel CI suites run from one runner.
 - **A container on NEMAR infrastructure:** ADR 0011's fallback, which CP2's reading did not trigger.
 
 ## Receipts
 
 Cloudflare's documentation, read 2026-12-01:
 - API token permissions (modified 2026-11-26): under "Account permissions", "The applicable scope of account permissions is `com.cloudflare.api.account`", and "Workers Scripts Edit | Grants write access to Cloudflare Workers scripts"; under "Zone permissions", "Workers Routes Edit": https://developers.cloudflare.com/fundamentals/api/reference/permissions/
+- Workers roles and permissions, the "Workers authorization" page (modified 2026-11-25): the scope "Individual Workers" applies to "Only selected Workers"; `Editor` "Can read, update, deploy, and rename existing Workers ... Cannot create or delete Workers"; "Creating new Workers requires product-level `Admin` access"; routes need "*Zone* > *Workers Routes* > *Write*, scoped to each affected zone"; `wrangler tail` needs "`Metadata Read-Only` for that Worker"; "Workers Scripts Edit" is replaced by "`Editor` at the Workers product scope"; and for bindings to Workers KV, R2, or D1, "You do not need separate permissions on the bound resources to deploy the Worker": https://developers.cloudflare.com/workers/authorization/workers/
 - Create an API token (modified 2026-11-06): "select resource rules within the policy to specify which resources the permissions apply to, such as specific accounts or zones", and an optional "Token expiration": https://developers.cloudflare.com/fundamentals/api/get-started/create-token/
 - Workers pricing (last updated 2026-11-18): Workers Paid at a minimum of 5 US dollars a month, "10 million included per month +$0.30 per additional million" requests, "30 million CPU milliseconds included per month +$0.02 per additional million CPU milliseconds", and Workers Logs with 20 million log events a month included and 7 days of retention: https://developers.cloudflare.com/workers/platform/pricing/
 - Durable Objects pricing (modified 2026-11-13): requests "1 million / month, + $0.15/million", including alarm invocations; rows written "First 50 million / month included + $1.00 / million rows"; "Durable Objects that are idle and eligible for hibernation are not billed for duration": https://developers.cloudflare.com/durable-objects/platform/pricing/
-- Rate limiting rules (modified 2026-08-25): on the Free plan, "Number of rules" 1, "Counting periods" 10 s, "Mitigation timeout periods" 10 s, and the counting characteristic IP: https://developers.cloudflare.com/waf/rate-limiting-rules/
+- Rate limiting rules (modified 2026-08-25): on the Free plan, "Number of rules" 1, "Counting periods" 10 s, "Mitigation timeout periods" 10 s, and the counting characteristic "IP", the client's Internet Protocol (IP) address: https://developers.cloudflare.com/waf/rate-limiting-rules/
 - Rate limiting binding (modified 2026-11-12): the period "Must be either `10` or `60`"; "Rate limits are approximate and apply separately in each Cloudflare location"; for one strict limit, "implement a rate limiter with Durable Objects": https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/
 - Workers Logs (modified 2026-11-30): an invocation log "contains details such as the Request, Response, and related metadata", a fetch's message is its method and URL, "Invocation logs can be disabled in wrangler by adding the `invocation_logs = false` configuration", and the maximum retention is 7 days: https://developers.cloudflare.com/workers/observability/logs/workers-logs/
 
-GitHub's OpenID Connect reference, read 2026-12-01: the issuer is `https://token.actions.githubusercontent.com`, a custom audience is set with `core.getIDToken(audience)`, `iat` is "The time when the JWT [JSON Web Token] was issued", and `repository_id` is "The ID of the repository from where the workflow is running": https://docs.github.com/en/actions/reference/security/oidc
+GitHub's OpenID Connect discovery document, fetched 2026-12-01, lists `"id_token_signing_alg_values_supported":["RS256"]` and the `jwks_uri` `https://token.actions.githubusercontent.com/.well-known/jwks`: https://token.actions.githubusercontent.com/.well-known/openid-configuration
+
+GitHub's OpenID Connect reference, read 2026-12-01: the issuer is `https://token.actions.githubusercontent.com`, a custom audience is set with `core.getIDToken(audience)`, `exp` "Identifies the expiry time of the JWT [JSON Web Token]", `iat` is "The time when the JWT was issued", and `repository_id` is "The ID of the repository from where the workflow is running": https://docs.github.com/en/actions/reference/security/oidc
 
 The owner's answers to Q7 to Q10 and Q15, CP2's ruling lead-cp2-4, CP4's ruling lead-cp4-1, and decisions D7, D11, D12, and D19 are in `.context/plans/production/plan.md`, sections 3 and 6, and in the production board's log.
 `node_modules/wrangler/config-schema.json` in Wrangler 4.116.0 lists `invocation_logs`.
