@@ -7,7 +7,8 @@
 // Until then, and once its expiry has passed, every forwarded request answers 404 and writes
 // nothing: the object asks whether its tables exist before it opens its store, because opening a
 // store creates its schema (ADR 0012). Its alarm, set at its expiry, deletes its storage with
-// `deleteAll` and then tells the directory, so a failure leaves the registry row in sight;
+// `deleteAll` and then tells the directory, so a failure leaves the registry row in sight, which the
+// directory's sweep removes once it is an hour past its expiry;
 // `POST {base URL}/__admin/renew`, with the tenant's admin token, moves the expiry and the alarm.
 // While the storage is being deleted, every request answers 404 and no renewal is taken.
 import { withAdminGate } from "../admin-gate";
@@ -84,6 +85,9 @@ export function tenantNotFound(): Response {
   return Response.json({ error: "not_found" }, { status: 404 });
 }
 
+/** A log field that holds an error: `error`, or a name that ends in `_error`. */
+const ERROR_KEY = /(^|_)error$/;
+
 /**
  * The logger of a tenant's app: every line carries the tenant's digest, and none carries a request
  * path, a message, or an error's message or stack, any of which can hold a fixture iD, which
@@ -96,7 +100,10 @@ function tenantAppLogger(digest: string): Logger {
     const kept: LogFields = { tenant: digest };
     for (const [key, value] of Object.entries(fields ?? {})) {
       if (key === "path" || key === "message") continue;
-      kept[key] = value instanceof Error ? { name: value.name } : value;
+      if (value instanceof Error) kept[key] = { name: value.name };
+      // A string under an error key could be a message; only its kind is kept.
+      else if (ERROR_KEY.test(key) && typeof value === "string") kept[key] = typeof value;
+      else kept[key] = value;
     }
     return kept;
   };
@@ -147,7 +154,8 @@ export class HostedTenant {
   #ending = false;
   /**
    * The digest of a tenant whose storage the alarm deleted but whose expiry the directory has not
-   * heard of yet, so that a retried alarm can still tell it.
+   * heard of yet, so that a retried alarm in this same instance can still tell it; best effort,
+   * since it is not stored, and the directory's sweep covers what it misses.
    */
   #unreported: string | null = null;
   /** Renewals run one after another, so that each starts from the expiry the last one set. */
@@ -190,7 +198,9 @@ export class HostedTenant {
       this.#log.error("tenant_request_failed", {
         tenant: this.#digest(),
         route,
-        ...describe(error),
+        // An error from the app can carry fixture data in its message, so only its class is
+        // logged; a build's or a renewal's comes from this object and keeps its message.
+        ...(route === "app" ? { error_class: describe(error).error_class } : describe(error)),
       });
       return Response.json({ error: "internal_error" }, { status: 500 });
     }
@@ -245,8 +255,11 @@ export class HostedTenant {
    * The alarm, at the tenant's expiry: deletes the storage, the alarm included, and then tells the
    * directory, so that a failure leaves the registry row for the operator to see. An alarm that
    * finds the expiry moved (a renewal raced it) sets itself again. A failure is logged and
-   * thrown, so the runtime retries the alarm (at least once, ADR 0013); the storage is read again
-   * on the retry, and a digest the directory has not heard of is kept to tell it then.
+   * thrown, so the runtime retries the alarm (ADR 0013). A failed deletion is retried with it,
+   * reading the storage again. Telling the directory is retried only as far as it can be:
+   * `deleteAll` has removed the alarm by then, and the digest it would report is kept in memory
+   * only, so a retry may never come or may find an object that forgot it; the directory's hourly
+   * sweep then removes the row once it is an hour past its expiry, within two hours of it.
    */
   async alarm(): Promise<void> {
     if (this.#unreported !== null) {

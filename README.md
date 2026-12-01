@@ -280,7 +280,7 @@ echo "::add-mask::$ADMIN_TOKEN"
   A tenant starts with the bundled starter users; load your own with `PUT $URL/__admin/baseline`, as on a [self-hosted Worker](#self-hosted-on-cloudflare).
 - **A tenant lives 24 hours.**
   `POST $URL/__admin/renew` with its admin token moves its expiry to 24 hours from then, never past 7 days from its creation, and answers the new `expires_at` and `max_lifetime_reached`, which is `true` once no renewal can move it further.
-  Past its expiry its URL answers `404`, whatever its storage still holds, and an alarm that runs at least once, and is retried when it fails, deletes the tenant and everything in it.
+  Past its expiry its URL answers `404`, whatever its storage still holds; an alarm deletes the tenant and everything in it, retrying the deletion when it fails, and the registry forgets the tenant then, or within two hours.
 - **Limits.**
   A request body holds at most 256 kibibytes (`413`), and a tenant at most 200 users and 5 clients (`400 {"error":"limit_exceeded"}`); creations and requests have quotas too, all in [the hosted policy](.context/decisions/0015-hosted-policy.md).
   A token that is missing, expired, or meant for another audience answers `401`.
