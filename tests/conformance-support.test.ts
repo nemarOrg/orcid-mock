@@ -12,7 +12,7 @@ import {
   isOrcidId,
   recordShapes,
 } from "../conformance/shapes";
-import { loadTarget } from "../conformance/target";
+import { identifierPath, loadTarget } from "../conformance/target";
 import { startTestServer } from "./harness";
 import { userIds } from "./helpers/oauth";
 
@@ -106,6 +106,45 @@ describe("loadTarget", () => {
         expect((error as Error).message).not.toContain(COMPLETE.ORCID_CLIENT_SECRET);
       }
     }
+  });
+});
+
+describe("identifierPath", () => {
+  const ID = "0000-0002-1825-0097";
+
+  test("is /<iD> for a base at the root of its host, the sandbox's and a local mock's", () => {
+    expect(identifierPath(loadTarget(COMPLETE))).toBe(`/${ID}`);
+    const mock = loadTarget({
+      ...COMPLETE,
+      CONFORMANCE_TARGET: "mock",
+      ORCID_API_BASE: "http://127.0.0.1:9700",
+      ORCID_PUB_API_BASE: "http://127.0.0.1:9700/",
+    });
+    expect(identifierPath(mock)).toBe(`/${ID}`);
+  });
+
+  test("puts the base's own path before the iD, as on a hosted tenant", () => {
+    const tenant = `https://hosted.example.test/t/${"ab".repeat(32)}`;
+    const target = loadTarget({
+      ...COMPLETE,
+      CONFORMANCE_TARGET: "mock",
+      ORCID_API_BASE: tenant,
+      ORCID_PUB_API_BASE: `${tenant}/`,
+    });
+    expect(identifierPath(target)).toBe(`/t/${"ab".repeat(32)}/${ID}`);
+  });
+
+  test("refuses a sandbox base with a path, at load and in the check", () => {
+    expect(() =>
+      loadTarget({ ...COMPLETE, ORCID_PUB_API_BASE: "https://pub.sandbox.orcid.org/v3.0" }),
+    ).toThrow("ORCID_PUB_API_BASE must have no path for the sandbox");
+    expect(() =>
+      identifierPath({
+        name: "sandbox",
+        pubApiBase: "https://pub.sandbox.orcid.org/v3.0",
+        publicId: ID,
+      }),
+    ).toThrow("ORCID_PUB_API_BASE must have no path for the sandbox");
   });
 });
 
