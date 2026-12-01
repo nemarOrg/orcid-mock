@@ -58,16 +58,19 @@ The hosted service gives each CI job a tenant of its own: a mock with its own us
   The tenant id is the only thing that keeps others out, so a tenant URL printed in a public CI log is public; keep fixture data fictional.
 - Only a tenant's admin token opens its admin API, and it opens no other tenant and no operator endpoint.
 - The operator token, the hosted Worker's own `ADMIN_TOKEN`, opens no tenant; it lists the registry (digests, pseudonyms, and times, never a tenant id), deletes a tenant by the digest that the registry and the logs show, and reads the metrics.
-  The two kill switches and the deploys go through the repository's deploy workflow, behind a required reviewer.
+  The two kill switches and the deploys go through the repository's deploy workflow, behind a required reviewer on each hosted environment, whose administrators' bypass stays off; the workflow's gate, a job with no environment and no secret, reads both settings before any deploy and refuses one that lacks them.
+  Production deploys only the highest stable release tag, `vX.Y.Z` on `main`'s first-parent history and equal to the package version; a rollback is a new patch release.
 - A made-up or altered tenant id answers `404` and reaches no Durable Object; an expired id reaches its own object, which answers `404` and writes nothing ([ADR 0013](.context/decisions/0013-tenancy-and-issuer-urls.md)), and so does a valid id that was never provisioned.
 
 ### The shared Cloudflare account
 
 The hosted Workers run on a Cloudflare account that other projects share, among them the Neuroelectromagnetic Data Archive and Tools Resource (NEMAR) and its `nemar-api` Worker.
 
-- Each hosted Worker has its own account-owned deploy token: Cloudflare's `Editor` role on that one Worker and Workers Routes Write on the dedicated zone, expiring within 90 days and kept only in its own GitHub environment, which requires a reviewer; the deploy workflow refuses any Worker name but the two hosted ones.
-  Such a token cannot create, change, or delete another Worker or read its secrets, and the staging token cannot deploy production; the owner creates each hosted Worker once by hand.
+- Each hosted Worker has its own account-owned deploy token: Cloudflare's `Editor` role on that one Worker and no zone permission, expiring within 90 days and kept only in its own GitHub environment, which requires a reviewer; the deploy workflow refuses any Worker name but the two hosted ones.
+  A deploy places no route: the owner creates each hosted Worker once by hand and attaches its hostname once as a Custom Domain, which a deploy leaves in place.
+  Such a token cannot create, change, or delete another Worker or read its secrets, and the staging token cannot deploy production.
   The residual risk is in bindings, which need no permission on the bound resource: a compromised hosted deploy could bind any key-value, object-storage, or database resource of the account and read or write another project's data, a risk accepted with the shared account.
+  The deploy workflow's gate refuses a `wrangler.hosted.toml` with any binding kind but Durable Objects of the Worker's own classes, migrations, variables, observability, and rate limits, so a deploy through the workflow cannot add one without a reviewed change to the workflow; a stolen token used elsewhere is not stopped by it.
 - The hosted Workers' own log lines hold digests, pseudonyms, and reasons, never a token, a request body, fixture data, or an address.
   But a tenant id is a bearer secret, and members of the shared account can still learn tenant ids: `invocation_logs = false` does not stop `wrangler tail`, which anyone with `Metadata Read-Only` on a hosted Worker can run and which shows each request's URL, and the zone's rate-limiting Security Events record request paths and client addresses.
 - The bill is shared too.
