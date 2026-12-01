@@ -47,7 +47,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 
 | Item | Limit | Used | Resets | Notes |
 |---|---|---|---|---|
-| Agents today | 60 | 48 | daily | owner raised to 60 on 2026-11-30 19:3x (in session); was 30 (template 40) |
+| Agents today | 60 | 50 | daily | owner raised to 60 on 2026-11-30 19:3x (in session); was 30 (template 40) |
 | Agents this wave | 15 | 0 | wave | template default; no named waves in this plan (D13); applies only if a checkpoint names one |
 | Advisor consults | 10 | 0 | never | whole plan; lead tier, or Fable on the plan's frontier triggers (section 0.6); each also spends Agents today |
 
@@ -83,7 +83,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | B2.2 | [Helpers and conformance send the token](../orcid-mock-plan/.context/plans/production/cards/B2.2.md) | - | worker | network | claude-worker | done | B2.1 | 107 | r1 code+tests 6 fixed; r2 clean | 2026-11-29T00:35-08:00 | 1d | merged into epic branch |
 | B4 | [Self-hosted Worker entry](../orcid-mock-plan/.context/plans/production/cards/B4.md) | - | worker-hard | network | claude-worker | done | B2.2, B3, B3.1, A5.1 | 122 | r1 panel fixed; r2 clean, 4 items fixed; manager verified | 2026-11-30T07:06 | 2d | merged into epic 53c28c2 (#122); epic sync dbf01ac, 1080 pass |
 | B5 | [Owner: scratch Cloudflare deploy (wrangler@4)](../orcid-mock-plan/.context/plans/production/cards/B5.md) | - | - | owner | - | done | B4 | - | - | 2026-11-30 | 1d | done: 6 checks pass; Worker CPU P50 1.1 ms, P99 2.27 ms (48 req); Worker and scratch file deleted, health 404 |
-| B6 | [Epic B final PR: seam review](../orcid-mock-plan/.context/plans/production/cards/B6.md) | - | reviewer | network | claude-worker | review | B5, A5.4 | 130 | seam r1 ready-with-fixes proposed: G3 partial (unbounded code/session rows), 3 moderate | 2026-11-30T21:30 | 3h | lead verdict on B6 (finding 1 fix card or owner acceptance) |
+| B6 | [Epic B final PR: seam review](../orcid-mock-plan/.context/plans/production/cards/B6.md) | - | reviewer | network | claude-worker | review | B5, A5.4 | 130 | seam r1 ready-with-fixes proposed: G3 partial (unbounded code/session rows), 3 moderate | 2026-11-30T21:30 | 3h | lead-b6-1: #130 waits for B6.1 merged into the epic branch and a delta seam review of G3 and G7 |
 | B7 | [Release cut 1.1.0](../orcid-mock-plan/.context/plans/production/cards/B7.md) | - | worker-light | network | - | todo | B6 | - | - | - | 2h | issue #93 |
 | B8 | [Owner: tag v1.1.0, release notes, verify](../orcid-mock-plan/.context/plans/production/cards/B8.md) | - | - | owner | - | todo | B7 | - | - | - | 1d | issue #94 |
 | C1 | [Hosted policy ADR 0015](../orcid-mock-plan/.context/plans/production/cards/C1.md) | - | lead | network | - | outline | B6 | - | - | - | - | outline: lead completes at CP4 |
@@ -103,6 +103,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | A2.4 | [Client-credentials orcid (ADR 0020)](../orcid-mock-plan/.context/plans/production/cards/A2.4.md) | - | worker | network | claude-worker | done | - | 124 | r1 clean, 3 nits fixed; manager verified | 2026-11-30T07:46 | 4h | merged a44c951 (#124); sandbox 46464060382 green, 12 checked, T1 pass |
 | A5.5 | [Track A seam fixes, ADR 0021](../orcid-mock-plan/.context/plans/production/cards/A5.5.md) | - | worker | network | claude-worker | done | A5.2 | 127 | r1 fix first (lead-a55-1); fix round verified by manager | 2026-11-30T19:15 | 4h | merged 9cbe22c (#127); delta seam review of goals 6-7 running (A5.2's reviewer) |
 | A5.6 | [Release records, ADR 0022](../orcid-mock-plan/.context/plans/production/cards/A5.6.md) | - | worker-light | network | claude-worker | active | A5.4 | - | - | 2026-11-30T21:30 | 2h | worker (Haiku max) dispatched; issue #129 |
+| B6.1 | [Sweep expired codes and sessions, cap tokens](../orcid-mock-plan/.context/plans/production/cards/B6.1.md) | - | worker-hard | network | claude-worker | active | - | - | - | 2026-11-30T21:40 | 1d | worker (Opus xhigh) dispatched; rev-B3.1-post in parallel |
 
 ## Questions
 
