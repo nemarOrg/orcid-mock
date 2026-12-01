@@ -600,7 +600,8 @@ export async function handleHostedRequest(
   const target = withinBasePath(request.url, settings.baseUrl);
   if (target === null) return tenantNotFound();
   const { path, query } = target;
-  // The policy page is static and addresses no object, so it answers before anything else.
+  // The policy page is static: it answers before any kill switch, token, or object; a misconfigured
+  // Worker still refuses it, as it refuses every request until its settings are valid (ADR 0015).
   if (path === POLICY_PATH && (request.method === "GET" || request.method === "HEAD")) {
     return policyResponse(request.method);
   }

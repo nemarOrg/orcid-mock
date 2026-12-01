@@ -13,7 +13,8 @@ export function escapeHtml(value: string): string {
 }
 
 /**
- * The Content Security Policy of every page the mock renders: no script and no external asset,
- * only the page's own inline style. The sign-in page and the hosted service's policy page send it.
+ * The Content Security Policy of the pages the mock renders for people, the sign-in page and the
+ * hosted service's policy page: no script and no external asset, only the page's own inline style.
+ * The fixed HTML error bodies of src/errors.ts are not such pages and do not send it.
  */
 export const STRICT_PAGE_CSP = "default-src 'none'; style-src 'unsafe-inline'";
