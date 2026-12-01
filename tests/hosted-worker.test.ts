@@ -110,9 +110,35 @@ async function createTenant(repositoryId?: string): Promise<Tenant> {
 interface Listed {
   digest: string;
   creator: string;
+  state: "pending" | "live" | "expired";
   created_at: string;
   expires_at: string;
 }
+
+/** The directory's own methods, called by RPC as the Worker calls them. */
+interface Directory {
+  register(row: {
+    digest: string;
+    objectId: string;
+    creator: string;
+    createdMs: number;
+    expiresMs: number;
+  }): Promise<void>;
+  confirmed(digest: string): Promise<boolean>;
+  remove(digest: string): Promise<unknown>;
+  sweep(): Promise<number>;
+}
+
+const directory = async () => (await worker.objectStub("DIRECTORY", "directory")) as Directory;
+
+/** A registry row for no tenant: 64 hexadecimal characters of the given character each. */
+const fakeRow = (char: string, createdMs: number, expiresMs: number) => ({
+  digest: char.repeat(64),
+  objectId: char.repeat(64),
+  creator: char.repeat(64),
+  createdMs,
+  expiresMs,
+});
 
 async function listTenants(): Promise<Listed[]> {
   const response = await operator("/tenants");
@@ -625,7 +651,7 @@ describe("operations", () => {
   test("DELETE /tenants/{digest} removes a tenant at once, and its storage", async () => {
     const tenant = await createTenant();
     const digest = await tenantDigest(tenant.id);
-    expect((await listTenants()).map((row) => row.digest)).toContain(digest);
+    expect((await listTenants()).find((row) => row.digest === digest)?.state).toBe("live");
     expect(tablesOf(await tenantFile(tenant.id))).toContain("meta");
 
     expect((await worker.fetch(`/tenants/${digest}`, { method: "DELETE" })).status).toBe(401);
@@ -716,6 +742,46 @@ describe("operations", () => {
     expect((await worker.fetch(`${tenant.path}/__admin/health`)).status).toBe(404);
     expect(tablesOf(await tenantFile(tenant.id))).toEqual([]);
     expect((await listTenants()).map((row) => row.digest)).not.toContain(digest);
+  });
+
+  test("a registered row counts only once its tenant is confirmed", async () => {
+    // The Worker registers a row before it provisions the tenant and confirms it after; a row
+    // whose provisioning never finished is pending, and counts neither as a creation nor live.
+    const before = await metrics();
+    const row = fakeRow("a", Date.now(), Date.now() + 60_000);
+    await (await directory()).register(row);
+    const after = await metrics();
+    expect(after.creations_today).toBe(before.creations_today);
+    expect(after.live_tenants).toBe(before.live_tenants);
+    expect((await listTenants()).find((listed) => listed.digest === row.digest)?.state).toBe(
+      "pending",
+    );
+    await (await directory()).remove(row.digest);
+    expect((await listTenants()).map((listed) => listed.digest)).not.toContain(row.digest);
+  });
+
+  test("rows past their expiry are marked, and the sweep removes them after an hour", async () => {
+    const hour = 60 * 60 * 1000;
+    const now = Date.now();
+    const recent = fakeRow("b", now - DAY_MS, now - 60_000);
+    const stale = fakeRow("c", now - DAY_MS - hour, now - hour - 60_000);
+    for (const row of [recent, stale]) {
+      await (await directory()).register(row);
+      expect(await (await directory()).confirmed(row.digest)).toBe(true);
+    }
+    const states = new Map((await listTenants()).map((row) => [row.digest, row.state]));
+    expect(states.get(recent.digest)).toBe("expired");
+    expect(states.get(stale.digest)).toBe("expired");
+    expect(await (await directory()).sweep()).toBe(1);
+    const left = (await listTenants()).map((row) => row.digest);
+    expect(left).toContain(recent.digest);
+    expect(left).not.toContain(stale.digest);
+    expect(
+      worker.logs.some(
+        (line) => line.includes('"event":"registry_swept"') && line.includes(stale.digest),
+      ),
+    ).toBe(true);
+    await (await directory()).remove(recent.digest);
   });
 
   test("GET /tenants/metrics counts live tenants, creations today, and refusals", async () => {

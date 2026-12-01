@@ -99,6 +99,7 @@ async function create(worker: RunningWorker, audience = PRODUCTION_AUDIENCE): Pr
 
 interface Listed {
   digest: string;
+  state: string;
   created_at: string;
   expires_at: string;
 }
@@ -396,7 +397,9 @@ describe("the tenant and the registry disagreeing", () => {
     );
     const third = await start(persistDir, lifetime);
     try {
-      expect((await listed(third)).map((row) => row.digest)).toContain(digest);
+      // The operator still sees the row, marked expired, until the hourly sweep removes it.
+      const row = (await listed(third)).find((listed) => listed.digest === digest);
+      expect(row?.state).toBe("expired");
       expect((await third.fetch(`${tenant.path}/__admin/health`)).status).toBe(404);
     } finally {
       await third.stop();

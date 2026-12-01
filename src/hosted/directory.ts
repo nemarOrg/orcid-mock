@@ -2,14 +2,17 @@
 // live tenants and the counts behind `GET /tenants/metrics` (Architecture Decision Record (ADR)
 // 0015). A registry row holds the tenant id's digest, the tenant's Durable Object id, the creator
 // pseudonym, and the creation and expiry times, never the tenant id itself (the lead's ruling
-// lead-c1-1). Step C3 adds the creation caps here.
+// lead-c1-1). A row is registered before its tenant is provisioned and confirmed after, and only a
+// confirmed row counts as a creation or a live tenant. An hourly alarm sweeps rows that are long
+// past their expiry, whose tenant's own alarm could not remove them. Step C3 adds the creation caps
+// here.
 //
 // Its storage outlives deploys, so, like the store of ADR 0012, it carries a schema version and
 // migrations that only move forward, applied in one `transactionSync` when the object starts.
 // Every method runs its statements synchronously, so no other call interleaves with it.
 import { createLogger, type Logger } from "../log";
 import type { DurableObjectSqlStorage, SqlStorageValue } from "../store/durable-object";
-import type { DirectoryMetrics, ListedTenant, RegistryRow } from "./types";
+import type { DirectoryMetrics, HostedStorage, ListedTenant, RegistryRow } from "./types";
 
 type Sql = DurableObjectSqlStorage["sql"];
 
@@ -21,8 +24,10 @@ const MIGRATIONS: ReadonlyArray<(sql: Sql) => void> = [
   (sql) => {
     for (const statement of [
       "CREATE TABLE directory_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)",
+      // `confirmed` is 1 once the tenant's object was provisioned, and 0 until then.
       "CREATE TABLE tenants (digest TEXT PRIMARY KEY, object_id TEXT NOT NULL, " +
-        "creator TEXT NOT NULL, created_ms INTEGER NOT NULL, expires_ms INTEGER NOT NULL)",
+        "creator TEXT NOT NULL, created_ms INTEGER NOT NULL, expires_ms INTEGER NOT NULL, " +
+        "confirmed INTEGER NOT NULL DEFAULT 0)",
       // One count per Coordinated Universal Time (UTC) day and name: `creations`, or `refused:`
       // and the reason.
       "CREATE TABLE counts (day TEXT NOT NULL, name TEXT NOT NULL, count INTEGER NOT NULL, " +
@@ -38,6 +43,14 @@ export const DIRECTORY_SCHEMA_VERSION = MIGRATIONS.length;
 
 /** The one directory object's name. */
 export const DIRECTORY_NAME = "directory";
+
+/**
+ * How long a row may outlive its expiry before the sweep removes it: a tenant's own alarm removes
+ * its row at expiry and is retried on failure, so a row still there an hour later is stale.
+ */
+export const SWEEP_GRACE_MS = 60 * 60 * 1000;
+/** How often the directory's alarm sweeps, while it holds any row. */
+export const SWEEP_INTERVAL_MS = 60 * 60 * 1000;
 
 const CREATIONS = "creations";
 const REFUSED_PREFIX = "refused:";
@@ -58,14 +71,17 @@ interface TenantRow extends Record<string, SqlStorageValue> {
   creator: string;
   created_ms: number;
   expires_ms: number;
+  confirmed: number;
 }
 
 export class Directory {
+  readonly #storage: HostedStorage;
   readonly #sql: Sql;
   readonly #log: Logger;
   readonly #now: () => number;
 
-  constructor(storage: DurableObjectSqlStorage, opts: { log?: Logger; now?: () => number } = {}) {
+  constructor(storage: HostedStorage, opts: { log?: Logger; now?: () => number } = {}) {
+    this.#storage = storage;
     this.#sql = storage.sql;
     this.#log = opts.log ?? createLogger("info");
     this.#now = opts.now ?? Date.now;
@@ -87,8 +103,11 @@ export class Directory {
     });
   }
 
-  /** Records a new tenant and counts its creation in its UTC day. */
-  register(row: RegistryRow): void {
+  /**
+   * Records a tenant about to be provisioned, not yet confirmed, and makes sure the sweep's alarm
+   * is set.
+   */
+  async register(row: RegistryRow): Promise<void> {
     this.#all(
       "INSERT INTO tenants (digest, object_id, creator, created_ms, expires_ms) VALUES (?, ?, ?, ?, ?)",
       row.digest,
@@ -97,19 +116,66 @@ export class Directory {
       row.createdMs,
       row.expiresMs,
     );
-    this.#count(utcDay(row.createdMs), CREATIONS);
+    if ((await this.#storage.getAlarm()) === null) {
+      await this.#storage.setAlarm(this.#now() + SWEEP_INTERVAL_MS);
+    }
   }
 
-  /** Every row, oldest first, without the object ids. */
+  /**
+   * A tenant whose object was provisioned: its row counts from now on, and its creation in the UTC
+   * day it was made. False when the registry has no such row.
+   */
+  confirmed(digest: string): boolean {
+    return this.#storage.transactionSync(() => {
+      const [row] = this.#all<TenantRow>(
+        "UPDATE tenants SET confirmed = 1 WHERE digest = ? AND confirmed = 0 RETURNING created_ms",
+        digest,
+      );
+      if (row === undefined) return false;
+      this.#count(utcDay(row.created_ms), CREATIONS);
+      return true;
+    });
+  }
+
+  /**
+   * Every row, oldest first, without the object ids, each with its state: `pending` until its
+   * tenant is confirmed, then `live` until its expiry, and `expired` after it, until the tenant's
+   * alarm or the sweep removes it.
+   */
   list(): ListedTenant[] {
+    const now = this.#now();
     return this.#all<TenantRow>(
-      "SELECT digest, creator, created_ms, expires_ms FROM tenants ORDER BY created_ms, digest",
+      "SELECT digest, creator, created_ms, expires_ms, confirmed FROM tenants " +
+        "ORDER BY created_ms, digest",
     ).map((row) => ({
       digest: row.digest,
       creator: row.creator,
       createdMs: row.created_ms,
       expiresMs: row.expires_ms,
+      state: row.confirmed === 0 ? "pending" : row.expires_ms > now ? "live" : "expired",
     }));
+  }
+
+  /**
+   * Removes the rows that passed their expiry more than an hour ago, each with one log line; how
+   * many it removed.
+   */
+  sweep(): number {
+    const removed = this.#all<TenantRow>(
+      "DELETE FROM tenants WHERE expires_ms < ? RETURNING digest, creator",
+      this.#now() - SWEEP_GRACE_MS,
+    );
+    for (const row of removed) {
+      this.#log.warn("registry_swept", { tenant: row.digest, creator: row.creator });
+    }
+    return removed.length;
+  }
+
+  /** The directory's alarm: a sweep, and another in an hour while any row is left. */
+  async alarm(): Promise<void> {
+    this.sweep();
+    const [left] = this.#all<{ count: number }>("SELECT COUNT(*) AS count FROM tenants");
+    if ((left?.count ?? 0) > 0) await this.#storage.setAlarm(this.#now() + SWEEP_INTERVAL_MS);
   }
 
   lookup(digest: string): { objectId: string; creator: string } | null {
@@ -159,7 +225,7 @@ export class Directory {
   metrics(): DirectoryMetrics {
     const now = this.#now();
     const [live] = this.#all<{ count: number }>(
-      "SELECT COUNT(*) AS count FROM tenants WHERE expires_ms > ?",
+      "SELECT COUNT(*) AS count FROM tenants WHERE confirmed = 1 AND expires_ms > ?",
       now,
     );
     let creationsToday = 0;

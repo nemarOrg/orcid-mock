@@ -20,6 +20,8 @@ export interface HostedStorage extends DurableObjectSqlStorage {
   /** Drops every table and, from compatibility date 2026-02-24, the alarm too (ADR 0013). */
   deleteAll(): Promise<void>;
   setAlarm(scheduledTimeMs: number): Promise<void>;
+  /** The scheduled alarm, in epoch milliseconds, or null when none is set. */
+  getAlarm(): Promise<number | null>;
 }
 
 /** What a hosted object uses of its state. */
@@ -63,12 +65,15 @@ export interface RegistryRow {
 }
 
 /** What `GET /tenants` lists of a row: the object id stays inside. */
-export type ListedTenant = Omit<RegistryRow, "objectId">;
+export interface ListedTenant extends Omit<RegistryRow, "objectId"> {
+  /** `pending` until the tenant is provisioned, `live` until its expiry, `expired` after. */
+  state: "pending" | "live" | "expired";
+}
 
 export interface DirectoryMetrics {
-  /** Tenants whose expiry has not passed. */
+  /** Confirmed tenants whose expiry has not passed. */
   liveTenants: number;
-  /** Creations in the current Coordinated Universal Time (UTC) day. */
+  /** Confirmed creations in the current Coordinated Universal Time (UTC) day. */
   creationsToday: number;
   /** Refusals in the current UTC day, by reason. */
   refusalsToday: Record<string, number>;
@@ -76,7 +81,10 @@ export interface DirectoryMetrics {
 
 /** The RPC surface of `OrcidMockDirectory`. */
 export interface DirectoryStub {
+  /** Records a tenant about to be provisioned; it counts only once confirmed. */
   register(row: RegistryRow): Promise<void>;
+  /** A tenant whose object was provisioned; false when the registry has no such pending row. */
+  confirmed(digest: string): Promise<boolean>;
   list(): Promise<ListedTenant[]>;
   lookup(digest: string): Promise<{ objectId: string; creator: string } | null>;
   /** Removes a row; the creator it held, or null when there was none. */
@@ -87,4 +95,6 @@ export interface DirectoryStub {
   expired(digest: string): Promise<void>;
   refused(reason: string): Promise<void>;
   metrics(): Promise<DirectoryMetrics>;
+  /** Removes rows long past their expiry; how many. */
+  sweep(): Promise<number>;
 }

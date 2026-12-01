@@ -93,8 +93,12 @@ export class OrcidMockDirectory extends DurableObject<HostedEnv> {
     return Response.json({ error: "not_found" }, { status: 404 });
   }
 
-  register(row: RegistryRow): void {
-    this.#directory.register(row);
+  register(row: RegistryRow): Promise<void> {
+    return this.#directory.register(row);
+  }
+
+  confirmed(digest: string): boolean {
+    return this.#directory.confirmed(digest);
   }
 
   list(): ListedTenant[] {
@@ -123,5 +127,14 @@ export class OrcidMockDirectory extends DurableObject<HostedEnv> {
 
   metrics(): DirectoryMetrics {
     return this.#directory.metrics();
+  }
+
+  sweep(): number {
+    return this.#directory.sweep();
+  }
+
+  /** The hourly sweep of rows long past their expiry. */
+  alarm(): Promise<void> {
+    return this.#directory.alarm();
   }
 }

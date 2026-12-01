@@ -126,6 +126,11 @@ export interface RunningWorker {
    * names the object's SQLite file in a persist directory. Making an id addresses no object.
    */
   objectId(binding: string, name: string): Promise<string>;
+  /**
+   * A stub of the object `idFromName(name)` whose methods call the real object by remote procedure
+   * call (RPC), through Miniflare's proxy; primitive results come back as they are.
+   */
+  objectStub(binding: string, name: string): Promise<unknown>;
   stop(): Promise<void>;
 }
 
@@ -220,6 +225,13 @@ export async function startWorker(opts: StartOptions): Promise<RunningWorker> {
         idFromName(name: string): { toString(): string };
       };
       return namespace.idFromName(name).toString();
+    },
+    objectStub: async (binding, name) => {
+      const namespace = (await mf.getDurableObjectNamespace(binding)) as unknown as {
+        idFromName(name: string): unknown;
+        get(id: unknown): unknown;
+      };
+      return namespace.get(namespace.idFromName(name));
     },
     stop: () => mf.dispose(),
   };

@@ -49,6 +49,14 @@ export interface RouterDeps {
 const json = (body: unknown, status: number, headers?: Record<string, string>) =>
   Response.json(body, { status, ...(headers === undefined ? {} : { headers }) });
 
+/** An error as a log line's fields: its class and message, never a stack. */
+function describe(error: unknown): { error_class: string; message: string } {
+  return {
+    error_class: error instanceof Error ? error.name : typeof error,
+    message: error instanceof Error ? error.message : String(error),
+  };
+}
+
 /** Base64url without padding (RFC 4648, section 5), from Web APIs only. */
 function base64url(bytes: Uint8Array): string {
   let binary = "";
@@ -142,8 +150,9 @@ async function createTenant(
   const expiresMs = createdMs + settings.ttlMs;
   const adminToken = base64url(crypto.getRandomValues(new Uint8Array(ADMIN_TOKEN_BYTES)));
   const directory = directoryOf(settings);
-  // The directory first, where step C3 adds the creation caps; a provisioning that fails takes
-  // its row back out.
+  const tenant = settings.tenants.get(objectId);
+  // The directory first, where step C3 adds the creation caps; the row counts only once the
+  // tenant is provisioned and confirmed, and a creation that fails takes it back out.
   await directory.register({
     digest,
     objectId: objectId.toString(),
@@ -151,8 +160,9 @@ async function createTenant(
     createdMs,
     expiresMs,
   });
+  let provisioned = false;
   try {
-    await settings.tenants.get(objectId).provision({
+    await tenant.provision({
       digest,
       baseUrl,
       adminTokenDigest: toHex(await digestAdminToken(adminToken)),
@@ -161,14 +171,23 @@ async function createTenant(
       ttlMs: settings.ttlMs,
       maxExpiresMs: createdMs + settings.maxLifetimeMs,
     });
+    provisioned = true;
+    if (!(await directory.confirmed(digest))) {
+      throw new Error("The registry lost the row of a tenant being created.");
+    }
   } catch (error) {
+    deps.log.error("tenant_creation_failed", {
+      tenant: digest,
+      creator,
+      step: provisioned ? "confirm" : "provision",
+      ...describe(error),
+    });
+    // The id was never handed out: nothing of the tenant is kept.
     try {
+      if (provisioned) await tenant.destroy();
       await directory.remove(digest);
     } catch (cleanup) {
-      deps.log.error("registry_cleanup_failed", {
-        tenant: digest,
-        message: cleanup instanceof Error ? cleanup.message : String(cleanup),
-      });
+      deps.log.error("registry_cleanup_failed", { tenant: digest, ...describe(cleanup) });
     }
     throw error;
   }
@@ -219,6 +238,7 @@ async function operate(
         tenants: tenants.map((row) => ({
           digest: row.digest,
           creator: row.creator,
+          state: row.state,
           created_at: isoTime(row.createdMs),
           expires_at: isoTime(row.expiresMs),
         })),
