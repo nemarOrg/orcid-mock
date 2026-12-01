@@ -256,3 +256,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-30T17:50-08:00 | A4.3: run 46478885054 checked |
 | 2026-11-30T18:41-08:00 | 18:4x owner approved release; run 46478885054 failed: npm job ENEEDAUTH at npm publish of orcid-mock@1.0.0-rc.2 (OIDC not accepted); pypi, image, binaries passed; promote and release skipped. Card A4.3 stop condition 2 applies; owner checks the trusted publishers |
 | 2026-11-30T18:50-08:00 | A4.3: waiting on owner to check trusted publishers and rerun |
+| 2026-11-30T18:59-08:00 | A4.3 gate passed: run 46478885054 attempt 2 success (owner fixed trusted publishers, reran, approved). Acceptance: attestations ok on both; release secrets 0; next=1.0.0-rc.2 both, latest rc.1; PyPI 1.0.0rc2; ghcr manifest 200; services smoke 46565074328 green; next-moved grep 2 on attempt 2. Waiting on owner's confirmation of card steps 5-6 |
