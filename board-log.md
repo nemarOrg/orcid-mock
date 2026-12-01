@@ -278,3 +278,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-30T20:00-08:00 | owner asked; manager pushed v1.0.0 at 28fc04f after both section 9 pre-checks (ls-remote empty, version 1.0.0); Release run 46572611182 |
 | 2026-11-30T20:06-08:00 | A5.4 step 6 done by manager under owner exception: 0.0.0-stage deprecated on both packages (owner approved each in browser); npm logout done, whoami fails. Run 46572611182 waits for owner's release approval |
 | 2026-11-30T20:24-08:00 | A5.4: v1.0.0 run 46572611182 checked |
+| 2026-11-30T21:00-08:00 | A5.4: v1.0.0 run checked |
