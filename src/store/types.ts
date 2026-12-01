@@ -156,9 +156,10 @@ export interface Store {
   consumeCode(code: string): Promise<AuthCode | null>;
 
   /**
-   * Then deletes, in the same atomic step, the oldest tokens of the same client, by `issued_at_ms`
-   * and then by access token, beyond its newest 10,000, each with its refresh token; revoked and
-   * expired tokens count. `rotateRefresh` stores its new token under the same bound.
+   * Stores the token, then deletes, in the same atomic step, the oldest other tokens of the same
+   * client, by `issued_at_ms` and then by access token, each with its refresh token, until the
+   * client keeps 10,000: the token written, which is never deleted, and its newest others. Revoked
+   * and expired tokens count. `rotateRefresh` stores its new token under the same bound.
    */
   putTokens(token: TokenRecord): Promise<void>;
   /** Revoked and expired tokens are returned as stored; the caller checks both. */

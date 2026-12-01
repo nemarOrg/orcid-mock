@@ -756,26 +756,28 @@ export class DurableObjectStore implements Store {
       token.refresh_token,
       token.orcid,
     );
-    this.#capTokens(token.client_id);
+    this.#capTokens(token);
   }
 
   /**
-   * Deletes the client's oldest tokens, by `issued_at_ms` and then by access token, beyond
-   * MAX_TOKENS_PER_CLIENT, as MemoryStore does; a deleted row takes its refresh-token index entry
-   * with it. The client and the time are read inside the stored JSON, so the bound needs no column
-   * or index (ADR 0012), and the scan runs only once the table holds more tokens than one client
-   * may keep. Runs inside the caller's transaction.
+   * Deletes the client's oldest tokens other than `written`, by `issued_at_ms` and then by access
+   * token, until the client keeps MAX_TOKENS_PER_CLIENT, `written` among them, as MemoryStore does;
+   * a deleted row takes its refresh-token index entry with it. The client and the time are read
+   * inside the stored JSON, so the bound needs no column or index (ADR 0012), and the scan runs
+   * only once the table holds more tokens than one client may keep.
+   * Runs inside the caller's transaction.
    */
-  #capTokens(clientId: string): void {
+  #capTokens(written: TokenRecord): void {
     const [total] = this.#all<CountRow>("SELECT COUNT(*) AS count FROM tokens");
     if ((total?.count ?? 0) <= MAX_TOKENS_PER_CLIENT) return;
     this.#all(
       "DELETE FROM tokens WHERE access_token IN (SELECT access_token FROM tokens " +
-        "WHERE json_extract(record, '$.client_id') = ? " +
+        "WHERE json_extract(record, '$.client_id') = ? AND access_token <> ? " +
         "ORDER BY json_extract(record, '$.issued_at_ms') DESC, access_token DESC " +
         "LIMIT -1 OFFSET ?)",
-      clientId,
-      MAX_TOKENS_PER_CLIENT,
+      written.client_id,
+      written.access_token,
+      MAX_TOKENS_PER_CLIENT - 1,
     );
   }
 

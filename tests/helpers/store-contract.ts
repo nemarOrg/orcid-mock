@@ -481,8 +481,11 @@ export function runStoreContract(name: string, makeStore: () => Store | Promise<
         await store.putTokens(
           token("b-0", "rb-0", { client_id: "APP-ORCIDMOCK000002", issued_at_ms: 0 }),
         );
-        for (let i = 0; i <= 10_000; i++) {
-          await store.putTokens(token(`a-${i}`, `r-${i}`, { issued_at_ms: 1_000 + i }));
+        // a-1 is stored before a-0, and both are issued at 1,000: of two tokens issued at the same
+        // time, the older is the one whose access token sorts first, whichever was stored first.
+        const issued = (i: number): number => (i === 1 ? 1_000 : 1_000 + i);
+        for (const i of [1, 0, ...Array.from({ length: 9_999 }, (_, n) => n + 2)]) {
+          await store.putTokens(token(`a-${i}`, `r-${i}`, { issued_at_ms: issued(i) }));
         }
         expect(await store.getAccessToken("a-0")).toBeNull();
         expect(await store.getRefreshToken("r-0")).toBeNull();
@@ -496,21 +499,17 @@ export function runStoreContract(name: string, makeStore: () => Store | Promise<
         }
         expect(unknown).toEqual([]);
 
-        // Of two tokens issued at the same time, the one whose access token sorts first is the
-        // older, whichever was stored last.
-        await store.putTokens(token("a-00", "r-00", { issued_at_ms: 1_001 }));
-        expect(await store.getAccessToken("a-00")).toBeNull();
-        expect((await store.getAccessToken("a-1"))?.access_token).toBe("a-1");
-        await store.putTokens(token("a-1x", "r-1x", { issued_at_ms: 1_001 }));
+        // The token being written is never the one deleted, even when it is the oldest.
+        await store.putTokens(token("a-00", "r-00", { issued_at_ms: 0 }));
+        expect((await store.getRefreshToken("r-00"))?.access_token).toBe("a-00");
         expect(await store.getAccessToken("a-1")).toBeNull();
         expect(await store.getRefreshToken("r-1")).toBeNull();
-        expect((await store.getAccessToken("a-1x"))?.access_token).toBe("a-1x");
 
         // A refresh that keeps the old pair stores one more token, under the same bound.
         const rotated = token("a-rot", "r-rot", { issued_at_ms: 20_000 });
         expect(await store.rotateRefresh("r-10000", rotated, false)).toEqual(rotated);
-        expect(await store.getAccessToken("a-1x")).toBeNull();
-        expect(await store.getRefreshToken("r-1x")).toBeNull();
+        expect(await store.getAccessToken("a-00")).toBeNull();
+        expect(await store.getRefreshToken("r-00")).toBeNull();
         expect((await store.getAccessToken("a-2"))?.access_token).toBe("a-2");
         expect((await store.getAccessToken("a-10000"))?.revoked).toBe(false);
         expect(await store.getRefreshToken("r-rot")).toEqual(rotated);

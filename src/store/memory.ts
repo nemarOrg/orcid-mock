@@ -231,8 +231,9 @@ export class MemoryStore implements Store {
   }
 
   /**
-   * Stores a token, then deletes its client's oldest tokens, by `issued_at_ms` and then by access
-   * token, beyond MAX_TOKENS_PER_CLIENT, as DurableObjectStore does.
+   * Stores a token, then deletes its client's oldest other tokens, by `issued_at_ms` and then by
+   * access token, until the client keeps MAX_TOKENS_PER_CLIENT, as DurableObjectStore does; the
+   * token written is never deleted, even when it is the oldest.
    */
   #insertToken(token: TokenRecord): void {
     const replaced = this.#tokens.get(token.access_token);
@@ -244,6 +245,7 @@ export class MemoryStore implements Store {
     while (own.size > MAX_TOKENS_PER_CLIENT) {
       let oldest: TokenRecord | undefined;
       for (const access of own) {
+        if (access === token.access_token) continue;
         const candidate = this.#tokens.get(access) as TokenRecord;
         if (oldest === undefined || isOlder(candidate, oldest)) oldest = candidate;
       }
