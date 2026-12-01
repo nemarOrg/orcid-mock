@@ -36,9 +36,11 @@ work="$(mktemp -d "${RUNNER_TEMP:-/tmp}/probe.XXXXXX")"
 trap 'rm -rf "${work}"' EXIT
 reply="${work}/reply.json"
 
-# A refusal's body, without a token or a tenant URL (such a body holds neither), in printable
-# characters only, so a reply can never write a workflow command into the log.
+# A refusal's body, without a token or a tenant URL (such a body holds neither), on one line of
+# printable characters after a fixed prefix, so a reply can never start a workflow command ("::")
+# in the log.
 shown() {
+  printf 'Reply: '
   {
     jq -c 'if type == "object" then del(.admin_token, .base_url) else . end' "${reply}" 2> /dev/null ||
       head -c 300 "${reply}"
