@@ -295,3 +295,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-30T22:22-08:00 | Epic B merged into main: #130 c4899d9 (--merge) after delta seam review G3 and G7 met, 16/16 checks; closed #86-#90 #92 #103 #132 with evidence (#85 closed by the PR) |
 | 2026-11-30T22:29-08:00 | B7 running |
 | 2026-11-30T22:33-08:00 | B7 merged b3d397a (#134), dry run 46590267819 green; review follow-ups for the lead: README:913 list wording, README Versioning frozen surface lacks TENANT/OrcidMockTenant, wrangler.toml:9 'missing or refused'; 1.1.0 notes need Fidelity corrections (2,000-char cap) and the store bounds. B8 to owner |
+| 2026-11-30T22:37-08:00 | owner asked; manager pushed v1.1.0 at b3d397a after both pre-checks; Release run 46591942457 (no approval, D19) |
