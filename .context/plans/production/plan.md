@@ -403,7 +403,7 @@ Gate: the lead-confirmed goal matrix lists each goal `met`; any `partial` or `un
 
 **A5.5 Track A seam fixes before `1.0.0`, ADR 0021** · host `claude` · tier worker · depends A5.2 · [card](cards/A5.5.md)
 Goal: the documents a user reads before `1.0.0` agree with what Track A did, so a delta seam review reads A5.2's goals 6 and 7 `met`.
-Written by the lead on 2026-11-30 from A5.2's verdict, ready-with-fixes (ruling lead-a52-1): ADR 0021 records the one-time npm hand publish, and the npm sentences, README's prerelease paragraph, `RELEASING.md`'s release-notes step and owner checklist, and `.rules/javascript.md` are corrected.
+Written by the lead on 2026-11-30 from A5.2's verdict, ready-with-fixes (ruling lead-a52-1): ADR 0021 records the owner's by-hand npm upkeep through the web login (first publish, deprecation, printed dist-tag move; ruling lead-a55-1), and the npm sentences, README's prerelease paragraph, `RELEASING.md`'s release-notes step and owner checklist, and `.rules/javascript.md` are corrected.
 Gate: `SERVER_GATES`; the card's greps; after the merge, a delta seam review of goals 6 and 7 reads `met`.
 Owns: ADR 0021 (new), the status line and index entry of ADR 0010, line 16 of `AGENTS.md`, lines 9 and 30 of `.rules/javascript.md`, README's npm sentence in Contributing and its prerelease paragraph, and `RELEASING.md`'s "Cutting a release" and owner checklist for `1.0.0`.
 
