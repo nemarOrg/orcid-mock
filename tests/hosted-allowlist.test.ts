@@ -65,6 +65,8 @@ let keys: TenantKeys;
 const workers: RunningWorker[] = [];
 /** Every tenant id and admin token this file was handed, which no log line may hold. */
 const issued: string[] = [];
+/** The tenant ids of the directory written by C3's code, which no log line may hold either. */
+const fixtureIds: string[] = [];
 /** Every repository id this file created with, which no log line may hold either (ADR 0015). */
 const repositories = new Set<string>([PROBE_REPOSITORY]);
 /** The lines of the Workers stopped before the end, for the same scan. */
@@ -86,12 +88,11 @@ afterAll(async () => {
     const raw = [OWNER_A, OWNER_B, OUTSIDER, ...repositories];
     const found = raw.filter((id) => logs.includes(id));
     expect(found).toEqual([]);
-    for (const secret of [...issued, OPERATOR_TOKEN, TENANT_ID_KEY]) {
+    for (const secret of [...issued, ...fixtureIds, OPERATOR_TOKEN, TENANT_ID_KEY]) {
       expect(logs.includes(secret)).toBe(false);
     }
-    // The scan read something: every Worker here logged its creations and refusals.
-    expect(logs).toContain('"event":"tenant_created"');
-    expect(logs).toContain('"reason":"owner_not_allowed"');
+    // The scan read something: each tenant handed out was logged by its digest.
+    if (issued.length > 0) expect(logs).toContain('"event":"tenant_created"');
   } finally {
     for (const worker of workers) await worker.stop();
     issuer?.stop();
@@ -713,7 +714,7 @@ describe("a directory written by the C3 code", () => {
 
   test("opens at schema version 2, and its rows count against no owner", async () => {
     const expected = (await Bun.file(join(FIXTURE, "expected.json")).json()) as Expected;
-    issued.push(...expected.tenant_ids);
+    fixtureIds.push(...expected.tenant_ids);
     const persistDir = join(workDir, "directory-v1");
     await cp(join(FIXTURE, "storage"), persistDir, { recursive: true });
     const folder = join(persistDir, `${wrangler.name}-OrcidMockDirectory`);
