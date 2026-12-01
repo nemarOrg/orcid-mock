@@ -311,3 +311,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-01T00:03-08:00 | lead on CP2 and CP4 |
 | 2026-12-01T01:05-08:00 | CP2 and CP4 merged into the pack (5ba495c); Q15 answered Workers Paid; issues A5.7 #135, A5.8 #136, Epic C #137 with C1-C9 #138-#146; epic branch feature/issue-137-epic-hosted at b3d397a; checkpoint PR #147 |
 | 2026-12-01T01:06-08:00 | dispatched A5.7 (Opus medium), A5.8 (Haiku max), A6 (Opus medium, nemar-cli), C1 (Opus xhigh, Epic C branch), and a reviewer for checkpoint PR #147; Agents today 6 of 60 |
+| 2026-12-01T01:07-08:00 | A5.7, A5.8, A6, C1 and PR 147 review running |
