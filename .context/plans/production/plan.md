@@ -64,7 +64,7 @@ Tags, publishing, deploys, account and secret settings, and the release freeze s
 |---|---|---|
 | P0, the pack PR from `docs/production-plan` (it also changes `AGENTS.md` and `.context/plan.md`) | the manager, under the owner's rule (it merged #69 on 2026-11-28) | regular merge |
 | A later checkpoint docs PR from `docs/production-plan` | the manager, after a one-reviewer review | regular merge |
-| A Track A step PR into `main` that is not a release cut (A1.1 to A1.6, A2.3, A2.4, A4.1, A5.1) | the manager, after the merge gate | squash |
+| A Track A step PR into `main` that is not a release cut (A1.1 to A1.6, A2.3, A2.4, A4.1, A5.1, A5.5) | the manager, after the merge gate | squash |
 | An Epic B or Epic C phase PR into its epic branch | the manager, after the merge gate | squash |
 | A review-fix or lead fix-card PR into the branch it fixes | the manager, after its review | squash |
 | A release-cut PR (A3.1, A4.2, A5.3, B7, C8): the version bump that the owner tags next | the manager, after the merge gate and outside a release freeze, before the owner step that follows, which then skips its merge step | squash |
@@ -401,8 +401,14 @@ Owns: `README.md` (except Contributing), `SECURITY.md` (one supported-versions l
 Goal: a `project:pr-review-toolkit` seam review of everything merged to `main` since `15ea4b4` finds every Track A goal met.
 Gate: the lead-confirmed goal matrix lists each goal `met`; any `partial` or `unmet` goal blocks A5.3 until a lead fix card merges and a delta seam review passes.
 
-**A5.3 Release cut `1.0.0`** · host `claude` · tier worker-light · depends A5.2 · [card](cards/A5.3.md)
-Goal and gate as A3.1, for `1.0.0`.
+**A5.5 Track A seam fixes before `1.0.0`, ADR 0021** · host `claude` · tier worker · depends A5.2 · [card](cards/A5.5.md)
+Goal: the documents a user reads before `1.0.0` agree with what Track A did, so a delta seam review reads A5.2's goals 6 and 7 `met`.
+Written by the lead on 2026-11-30 from A5.2's verdict, ready-with-fixes (ruling lead-a52-1): ADR 0021 records the one-time npm hand publish, and the npm sentences, README's prerelease paragraph, `RELEASING.md`'s release-notes step and owner checklist, and `.rules/javascript.md` are corrected.
+Gate: `SERVER_GATES`; the card's greps; after the merge, a delta seam review of goals 6 and 7 reads `met`.
+Owns: ADR 0021 (new), the status line and index entry of ADR 0010, line 16 of `AGENTS.md`, lines 9 and 30 of `.rules/javascript.md`, README's npm sentence in Contributing and its prerelease paragraph, and `RELEASING.md`'s "Cutting a release" and owner checklist for `1.0.0`.
+
+**A5.3 Release cut `1.0.0`** · host `claude` · tier worker-light · depends A5.2, A5.5 · [card](cards/A5.3.md)
+Goal and gate as A3.1, for `1.0.0`; the same PR deletes README's prerelease paragraph (A5.5, ruling lead-a52-1).
 
 **A5.4 Owner: tag `v1.0.0` and the post-release checks** · host `owner` · depends A5.3 · [card](cards/A5.4.md)
 Goal: `1.0.0` is public, the floating tags point at it, `next` no longer points below it, and paths 1 and 2 meet section 1.
@@ -506,7 +512,7 @@ Targets, not deadlines; the risks in [`risks.md`](risks.md) carry the dates on w
 | `v1.0.0-rc.1` public | A2.1, A3.1, A1.5, A1.7, A3.2 | 2026-12-07; met 2026-11-30 |
 | Sandbox green | A2.2 (and A2.3 and A2.4 if needed) | 2026-12-03 (2026-12-10 before CP1) |
 | `v1.0.0-rc.2` on trusted publishing | A1.6, A4.2, A4.3 | 2026-12-04 (2026-12-11 before CP1) |
-| `v1.0.0` public | A1.3, A5.1 to A5.4 | 2026-12-11 (2026-12-18 before CP1) |
+| `v1.0.0` public | A1.3, A5.1 to A5.5 | 2026-12-11 (2026-12-18 before CP1) |
 | Epic B verified on a real account | B1 to B5 | 2026-12-18 |
 | Epic B on `main`, CP4 | B6 | 2026-12-21 |
 | `v1.1.0` public | B7, B8 | 2027-01-08 |
@@ -519,7 +525,7 @@ The sandbox-green date follows A2.3, a one-day card in progress since CP-S, with
 Epic B's dates stay: B6 waits for B5 (2026-12-18) as well as A5.4, and nothing from Epic B reaches `main` before `v1.0.0` (decision D2), so `1.1.0` and `1.2.0` stay too.
 The dates in [`risks.md`](risks.md) stay as they are (R1 on 2026-12-19, R5 on 2026-12-10): they are the days on which nobody may keep hoping, not targets.
 
-The critical path is Q0, P0, A1.1, A1.2, A4.1, A3.1, A1.5, A1.7, A3.2, A4.2, A4.3, A5.2, A5.3, A5.4, then B6, then CP4 and all of Epic C.
+The critical path is Q0, P0, A1.1, A1.2, A4.1, A3.1, A1.5, A1.7, A3.2, A4.2, A4.3, A5.2, A5.5, A5.3, A5.4, then B6, then CP4 and all of Epic C.
 A1.4 runs beside A1.1, A1.2, and A4.1, and joins the critical path at A3.1 only if it takes longer than they do (risk R21).
 A1.6 merged on 2026-11-30 (PR #112, `d13a969`), before A3.2 was done, so it never joined the critical path, and A4.2 keeps it in Depends, already met (CP1).
 A2.4, written at CP-S's second reading on 2026-11-30 after A2.3's merge, joins the critical path at A4.2 in the same way; with Q13 answered by 2026-12-01 it is one round and the sandbox-green target of 2026-12-03 holds, and with its observe round it is two, which can move that target and rc.2's by a day.
