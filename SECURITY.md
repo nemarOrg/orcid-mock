@@ -107,7 +107,8 @@ The security review found none of them able to pass as ORCID.
 ### Abuse
 
 - Report abuse of a tenant, with its URL, through private vulnerability reporting (above).
-- The operator can delete the tenant at once (`DELETE /tenants/{digest}`, by the digest that the registry and the logs show, without seeing its id), stop all creation (`CREATION_ENABLED=false`), or stop every tenant (`SERVING_ENABLED=false`); both switches take effect at once, and rotating `TENANT_ID_KEY` ends every live tenant and resets every creator's quota.
+- The operator can delete the tenant at once (`DELETE /tenants/{digest}`, by the digest that the registry and the logs show, without seeing its id), stop all creation (`CREATION_ENABLED=false`), or stop every tenant (`SERVING_ENABLED=false`); both switches take effect at once.
+  Rotating `TENANT_ID_KEY` makes every tenant id fail verification, so every tenant becomes unreachable at once, but its registry row still counts as live until it expires or the operator deletes it; rotation also resets every creator's hourly quota.
 - The quotas bound cost, not fairness, and they do not yet keep the service available (finding H1 below).
   One actor with a few repositories can use up a day's 300 creations, two repositories by mid-afternoon Coordinated Universal Time (UTC) and thirty within the day's first hour, or hold all 100 live tenants and renew them for up to 7 days;
   deleting its tenants frees places that the same repositories take again within their hourly quota, so only a code change, or `CREATION_ENABLED=false` for everyone, stops it.
