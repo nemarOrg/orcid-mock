@@ -913,15 +913,17 @@ Anything that breaks the named surface is a major version.
 ### Upgrading to 1.1.0
 
 1.1.0 adds the self-hosted Worker (path 3) and an optional admin token; paths 1 and 2 behave as before unless you set the token, with two exceptions, both below:
-the 2,000-character cap on `nonce` and `redirect_uri`, which is a fidelity correction ([Versioning](#versioning));
-and the bounds on stored codes, sessions, and tokens, which are orcid-mock choices.
+the 2,000-character cap on `nonce`, which is a fidelity correction ([Versioning](#versioning));
+and the bounds on `redirect_uri` and on stored codes, sessions, and tokens, which are orcid-mock choices.
 
 - The admin token is optional for local and CI use: without `ADMIN_TOKEN` or `--admin-token-file`, the admin API needs none, as in 1.0.0.
   The Worker requires it.
 - A `401 {"error":"unauthorized"}` from the admin API means the mock you reach has a token: set `ORCID_MOCK_ADMIN_TOKEN` to it, and the helpers and the conformance suite send it.
   The helpers send it from `1.1.0` on, so an earlier helper cannot manage a mock that has a token.
-- `/oauth/authorize` now refuses a `nonce` or a `redirect_uri` longer than 2,000 characters, because ORCID cannot store one (its `nonce` column holds 2,000 characters, its `redirect_uri` column 355):
-  such a `nonce` goes back to the redirect URI as `#error=invalid_request`, and such a `redirect_uri` is the `400` of an unregistered one.
+- `/oauth/authorize` now refuses a `nonce` or a `redirect_uri` longer than 2,000 characters.
+  The cap on `nonce` matches ORCID's `nonce` column, which holds 2,000 characters, so it is a fidelity correction.
+  The cap on `redirect_uri` is the mock's own bound, above ORCID's `redirect_uri` column of 355 characters, so it refuses no `redirect_uri` that ORCID can store.
+  Such a `nonce` goes back to the redirect URI as `#error=invalid_request`, and such a `redirect_uri` is the `400` of an unregistered one.
 - In every mode, expired codes and sessions are deleted as new ones are written, and each client keeps its newest 10,000 tokens, so a mock that has issued more since its last reset has deleted that client's oldest ([OAuth: where ORCID is undocumented or unobserved](#oauth-where-orcid-is-undocumented-or-unobserved)).
 - The Worker entry is no longer a portability check: `src/worker.ts` and `wrangler.toml` are the self-hosted mode, and the binding `TENANT`, the class `OrcidMockTenant`, and the storage it writes are part of the public surface from 1.1.0 on ([ADR 0011](.context/decisions/0011-cloudflare-durable-objects-hosting.md)).
 
