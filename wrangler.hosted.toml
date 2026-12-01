@@ -14,7 +14,8 @@
 #   PUBLIC_BASE_URL   the https Uniform Resource Locator (URL) of its hostname, a variable that the
 #                     deploy passes (`--var PUBLIC_BASE_URL:https://...`); no hostname is written
 #                     here, and no route: the deploy workflow passes both (step C5)
-# Until both secrets are set and valid, every request answers 500 and names the one missing.
+# Until both secrets are set and valid, every request answers 500 and names each missing or
+# refused secret, never its value.
 # CREATION_ENABLED and SERVING_ENABLED are kill switches, true when unset. The TEST_ONLY_ settings
 # of src/hosted/settings.ts are for the tests and are never set here or at deploy.
 #
