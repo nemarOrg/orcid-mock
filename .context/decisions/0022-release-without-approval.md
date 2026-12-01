@@ -11,12 +11,12 @@ On 2026-11-30 the owner told the manager, "we need to make it automatic."
 That evening the required reviewer of the `release` environment was removed, so a pushed tag now runs the release through to the end without a pause.
 Read back that day, the `release` environment has one protection rule, `branch_policy`, which limits its deployments to tags `v*.*.*`, and it holds no secret.
 The `pypi` environment never had a reviewer, its only protection rule is `branch_policy` as well, and it holds no secret either.
-The tag ruleset `release tags` is therefore the release's only gate: it restricts the creation, update, and deletion of tags `v*.*.*`, and only the repository admin role may bypass it.
+The release's gates are therefore the tag ruleset `release tags`, which restricts the creation, update, and deletion of tags `v*.*.*` and lets only the repository admin role bypass it, and the tag-only deployment policies of the `release` and `pypi` environments, which keep the publishing jobs to runs from those tags.
 [ADR 0005](0005-distribution-and-release.md) records a required reviewer on the `release` environment, and [ADR 0010](0010-npm-trusted-publishing.md) asks that reviewer once before the npm publish; both were true when they were accepted.
 
 ## Decision
 
-The `release` environment has no required reviewer; it keeps its tag-only deployment policy and holds no secret.
+The `release` environment has no required reviewer; its tag-only deployment policy is kept as a gate, and it holds no secret.
 A pushed `v*.*.*` tag publishes the image, both npm packages, the Python package, the binaries, and the floating tags without waiting for anyone.
 Who may push a release tag is governed by the tag ruleset.
 
@@ -24,7 +24,7 @@ Who may push a release tag is governed by the tag ruleset.
 
 - A release needs no one at the keyboard after its tag is pushed.
 - A mistaken tag publishes at once, so the review and dry run of the release-cut pull request are the last checks, and a bad version is fixed forward with a later version, never unpublished.
-- Trusted publishing still binds npm and the Python Package Index (PyPI) to `release.yml` in this repository, so no other workflow can publish either package.
+- Trusted publishing still binds npm and the Python Package Index (PyPI) to `release.yml` in this repository and to the `release` and `pypi` environments, which deploy only from `v*.*.*` tags, so no other workflow or ref can publish either package.
 
 ## Alternatives considered
 
