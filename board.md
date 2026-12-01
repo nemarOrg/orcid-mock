@@ -19,8 +19,8 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | Manager id | mba-claude-opus |
 | State | running |
 | Cadence | 30m with workers running, 60m waiting on people |
-| Last tick | 2026-11-30T19:01-08:00 |
-| Next tick | 2026-11-30T20:01-08:00 |
+| Last tick | 2026-11-30T19:25-08:00 |
+| Next tick | 2026-11-30T20:25-08:00 |
 | Stop when | every step done, or all remaining work waits on the owner |
 | Created | 2026-11-28T14:33-08:00 |
 
@@ -101,7 +101,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | A1.6 | [Node pins and two Actions pins, in one pull request](../orcid-mock-plan/.context/plans/production/cards/A1.6.md) | - | worker-light | network | - | done | A4.1 | 112 | r1 code clean (rev-a1-6.md), 0 findings | 2026-11-29T22:20-08:00 | 4h | merged d13a969; #50 #56 closed as superseded |
 | A1.7 | [Unscoped npm names (ADR 0018)](../orcid-mock-plan/.context/plans/production/cards/A1.7.md) | - | worker | network | - | done | A1.5 | 115 | r1 code 0C/0I/2S, docs 0C/3I/5S; r2 0C/0I/3S; all fixed or rejected by lead; manager-verified 849842a | 2026-11-29T22:55-08:00 | 4h | merged a2cbcd5; scope grep 4 lines; epic sync f5e8a20 (1032 pass) |
 | A2.4 | [Client-credentials orcid (ADR 0020)](../orcid-mock-plan/.context/plans/production/cards/A2.4.md) | - | worker | network | claude-worker | done | - | 124 | r1 clean, 3 nits fixed; manager verified | 2026-11-30T07:46 | 4h | merged a44c951 (#124); sandbox 46464060382 green, 12 checked, T1 pass |
-| A5.5 | [Track A seam fixes, ADR 0021](../orcid-mock-plan/.context/plans/production/cards/A5.5.md) | - | worker | network | claude-worker | review | A5.2 | 127 | r1 fix first: 1 important (card contradiction), 2 sugg, 3 nits | 2026-11-30T19:15 | 4h | lead ruling on r1 finding 1 (card deviation) and 3 (scope); fix round after midnight (budget 40/40) |
+| A5.5 | [Track A seam fixes, ADR 0021](../orcid-mock-plan/.context/plans/production/cards/A5.5.md) | - | worker | network | claude-worker | review | A5.2 | 127 | r1 fix first: 1 important (card contradiction), 2 sugg, 3 nits | 2026-11-30T19:15 | 4h | lead-a55-1 ruled; fix round to the worker after midnight (budget), then r2 or manager verify |
 
 ## Questions
 

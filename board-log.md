@@ -81,6 +81,7 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-30T08:50-08:00 | Owner: pushes tag v1.0.0-rc.2 personally after adding both npm trusted publishers (A4.3) | owner |  |
 | 2026-11-30T19:06-08:00 | Runbook section 9 exception: the manager runs B5 itself (wrangler login with the owner approving in the browser, deploy, secret put via stdin from a 0600 file never printed, delete of orcid-mock-scratch), and later Cloudflare steps once the lead names this exception in the runbook; npm and GitHub environment approvals stay the owner's | owner | owner, in session 2026-11-30 19:1x: 'You can drive all of those for me'; structured answer 'Yes, and future deploys too' |
 | 2026-11-30T19:14-08:00 | A5.2 ready-with-fixes: findings 1,3,4,7 and docs of 5 and 2's notes step go to new card A5.5; manager drafts release notes, owner applies them and deprecates 0.0.0-stage in A5.4; manager closes #75 #76 #78 #80; runbook section 9 gains the Cloudflare exception | lead | lead-a52-1, plan d1ba822 |
+| 2026-11-30T19:24-08:00 | PR #127 r1: finding 1 widen ADR 0021 to the owner's npm commands through the web login (first publish, deprecation, printed dist-tag add); 2 previous_tag_name only omitted for v1.0.0-rc.1, v1.0.0 uses v1.0.0-rc.2; 3 waived (1.0.0 fixes it); 4-6 worker fixes; card A5.5 patched | lead | lead-a55-1 |
 
 ## Log
 
@@ -265,3 +266,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-30T19:09-08:00 | B5 checks 1-6 pass on orcid-mock-scratch (Sccn@osc.earth): issuer = URL; reset 401; minted 0009-9507-1056-7754; 200 after redeploy; conformance 21 pass 0 fail; rotation old 401 new 200. CPU metrics pending. Lead called for A5.2 verdict and the runbook exception |
 | 2026-11-30T19:14-08:00 | B5 done (manager under the owner's exception): Worker CPU per request P50 1.1 ms, P90 1.59, P99 2.27 over 48 invocations, 0 errors; DO namespace metrics not yet reported at read time; Worker deleted, wrangler.scratch.toml removed, gate 404; token files deleted |
 | 2026-11-30T19:15-08:00 | plan worktree orcid-mock-plan and local branch docs/production-plan were found missing at ~19:20 (not removed by the manager); origin at d5254ca matched, nothing lost; worktree recreated, lead-a52-1 merged as d1ba822 and pushed. Closed #75 #76 #78 #80 (lead-a52-1) and #82 #91 with evidence. A5.5 dispatched (#126); Agents today 38 of 40 |
+| 2026-11-30T19:25-08:00 | A5.5 fix round waits for the new day's budget (40/40 used on 2026-11-30) |
