@@ -122,6 +122,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | ID | Time | Proposal | Why | State |
 |---|---|---|---|---|
 | P1 | 2026-11-28T19:13-08:00 | lead: tell workers to keep scratch files in a scratchpad subdirectory named after their card (shared scratchpad collided between A1.1 and B1) | A1.1 worker patch note 2026-11-28 | accepted |
+| P-auto | 2026-11-30 | owner asks that the release approval become automatic once the workflow is proven | each tag waits hours on a manual approval; changing the release environment's reviewers is a repository setting and a plan decision (runbook section 9), so it goes to the lead and owner after rc.2 | open |
 
 ## Agents
 
