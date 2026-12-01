@@ -64,7 +64,7 @@ Tags, publishing, deploys, account and secret settings, and the release freeze s
 |---|---|---|
 | P0, the pack PR from `docs/production-plan` (it also changes `AGENTS.md` and `.context/plan.md`) | the manager, under the owner's rule (it merged #69 on 2026-11-28) | regular merge |
 | A later checkpoint docs PR from `docs/production-plan` | the manager, after a one-reviewer review | regular merge |
-| A Track A step PR into `main` that is not a release cut (A1.1 to A1.6, A2.3, A2.4, A4.1, A5.1, A5.5) | the manager, after the merge gate | squash |
+| A Track A step PR into `main` that is not a release cut (A1.1 to A1.6, A2.3, A2.4, A4.1, A5.1, A5.5, A5.6) | the manager, after the merge gate | squash |
 | An Epic B or Epic C phase PR into its epic branch | the manager, after the merge gate | squash |
 | A review-fix or lead fix-card PR into the branch it fixes | the manager, after its review | squash |
 | A release-cut PR (A3.1, A4.2, A5.3, B7, C8): the version bump that the owner tags next | the manager, after the merge gate and outside a release freeze, before the owner step that follows, which then skips its merge step | squash |
@@ -72,7 +72,7 @@ Tags, publishing, deploys, account and secret settings, and the release freeze s
 | A Dependabot PR | nobody: a card takes its change in one reviewed PR, and the manager closes it as superseded (runbook section 3) | none |
 | A PR in another repository (A6, in nemar-cli, which deploys from `main`) | the owner | that repository's rule |
 
-The manager never pushes a tag, never approves a GitHub environment deployment, and never merges anything that publishes or deploys.
+The manager pushes a tag, applies release notes, runs npm's web login for the owner's upkeep, and deploys to Cloudflare only under the exceptions of runbook section 9 (the owner's decisions of 2026-11-30); it never approves a GitHub environment deployment, and never merges anything that publishes or deploys.
 Release freeze: while a release's owner step (A3.2, A4.3, A5.4, B8, C9) is in state `owner`, the manager merges nothing into `main`, so the tagged commit is the one the release cut was checked on.
 Nothing from Epic B or Epic C reaches `main` before the `v1.0.0` tag: B6 depends on A5.4.
 A merge the host refuses goes to the owner as a question; it is never retried or routed around.
@@ -105,7 +105,7 @@ Frontier triggers (the advisor role only, one read-only consult each, spent from
 
 With none of these, the lead tier is the advisor, and a question the lead tier cannot settle goes to the owner.
 
-Budgets, approved by the owner with this plan on 2026-11-28 (question Q0; the board's Budget table holds them; `spend` refuses to pass them):
+Budgets, approved by the owner with this plan on 2026-11-28 (question Q0; the board's Budget table holds them; `spend` refuses to pass them); the owner has since raised Agents today, to 60 on 2026-11-30 (board log, Decisions), and the board holds the current limit:
 
 | Item | Limit | Basis |
 |---|---|---|
@@ -291,6 +291,12 @@ On 2026-11-30 the owner also decided that the manager may type A3.2's web route 
 Rejected: keeping `@nemar-org` (the owner's choice), and an npm organization `nemarorg` (rejected in D17).
 The lead added this decision on 2026-11-30; it adds one step before rc.1's tag and moves no target date (risk R10).
 
+**D19. A release publishes when its tag is pushed, with no environment approval (proposal P-auto, accepted by the owner on 2026-11-30).**
+The owner told the manager "we need to make it automatic", and the manager removed the `release` environment's required reviewer that evening; the environment keeps its deployment policy (tags `v*.*.*` only) and holds no secret, and the `pypi` environment had no reviewer.
+So the tag is the release's only gate: the tag ruleset on `v*`, and runbook section 9's tag exception, which needs the owner's ask in the session.
+ADR 0005 records the reviewer and ADR 0010 counts on it, so step A5.6 writes ADR 0022, which amends both, and corrects `RELEASING.md`; cards B8 and later no longer have an approval step.
+The same day the owner also let the manager apply release notes and type npm's web login, `npm deprecate`, and `npm logout` for release cards (runbook section 9), and raised Agents today to 60 (section 0.6).
+
 ## 4. Steps
 
 The board's Steps table holds the same steps in dispatch order (identifiers are stable labels, so A4.1 runs before A3.1).
@@ -413,6 +419,12 @@ Goal and gate as A3.1, for `1.0.0`; the same PR deletes README's prerelease para
 **A5.4 Owner: tag `v1.0.0` and the post-release checks** · host `owner` · depends A5.3 · [card](cards/A5.4.md)
 Goal: `1.0.0` is public, the floating tags point at it, `next` no longer points below it, and paths 1 and 2 meet section 1.
 Gate: the registry checks for `1.0.0` (npm `latest` and `next`, PyPI, anonymous manifests for `1.0.0`, `1`, and `latest`), `git ls-remote https://github.com/nemarOrg/orcid-mock refs/tags/v1 'refs/tags/v1.0.0^{}'` shows one commit, `gh attestation verify oci://ghcr.io/nemarorg/orcid-mock:1.0.0 --repo nemarOrg/orcid-mock` succeeds, and the services smoke run on `:1` exits 0.
+
+**A5.6 Release records after `1.0.0`, ADR 0022** · host `claude` · tier worker-light · depends A5.4 · [card](cards/A5.6.md)
+Goal: `RELEASING.md` and the decision records say that a pushed `v*.*.*` tag publishes with no environment approval (decision D19), and that `1.0.0` is out.
+Written by the lead on 2026-11-30 after A5.4 (ruling lead-rel-2), with PR #128's two review notes (line 7 of `RELEASING.md`, and "Done" notes on checklist items 10 and 11).
+Gate: `SERVER_GATES`; the card's greps.
+Owns: ADR 0022 (new), the status lines and index entries of ADRs 0005 and 0010, and in `RELEASING.md` line 7, "Cutting a release" step 4, and owner checklist items 4, 5, 10, and 11.
 
 **A6 Adopt orcid-mock in nemar-cli (#17)** · host `claude` · tier worker · depends A5.4 · **outline** · [card](cards/A6.md)
 Goal: no nemar-cli backend test starts its own ORCID stand-in; they use `orcid-mock` pinned to `1.0.0`.
