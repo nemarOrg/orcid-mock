@@ -322,3 +322,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-01T01:30-08:00 | A5.8 merged 990e14c (#149) after manager verified d03bb93 (16/16, CLEAN) |
 | 2026-12-01T01:33-08:00 | C1 PR #150 r1 fix first; findings 2 and 4 touch authorization: advisor consult 1 (lead tier) per card C1 and runbook |
 | 2026-12-01T01:38-08:00 | C1 with the advisor; A6 fix round |
+| 2026-12-01T06:30-08:00 | A6 round 3 at 3ca70dd verified (name case now Grace Hopper vs token Ada Lovelace; mutation fails it), nemar-cli CI green; owner merges into dev. QA per-Worker tokens, QB owner holds the roles |
