@@ -84,12 +84,26 @@ export function tenantNotFound(): Response {
   return Response.json({ error: "not_found" }, { status: 404 });
 }
 
-/** `log` with `fields` added to every line. */
-function withFields(log: Logger, fields: LogFields): Logger {
+/**
+ * The logger of a tenant's app: every line carries the tenant's digest, and none carries a request
+ * path, a message, or an error's message or stack, any of which can hold a fixture iD, which
+ * ADR 0015 keeps out of the logs; an error is logged by its class alone, and the app's own lines
+ * name the route pattern instead of the path. Below `warn`, the app would log a line per request.
+ */
+function tenantAppLogger(digest: string): Logger {
+  const log = createLogger("warn");
+  const clean = (fields: LogFields | undefined): LogFields => {
+    const kept: LogFields = { tenant: digest };
+    for (const [key, value] of Object.entries(fields ?? {})) {
+      if (key === "path" || key === "message") continue;
+      kept[key] = value instanceof Error ? { name: value.name } : value;
+    }
+    return kept;
+  };
   const at =
     (level: keyof Logger) =>
-    (event: string, extra?: LogFields): void =>
-      log[level](event, { ...fields, ...extra });
+    (event: string, fields?: LogFields): void =>
+      log[level](event, clean(fields));
   return { debug: at("debug"), info: at("info"), warn: at("warn"), error: at("error") };
 }
 
@@ -338,9 +352,7 @@ export class HostedTenant {
 
   async #build(record: TenantRecord): Promise<Served> {
     const store = new DurableObjectStore(this.#storage);
-    // The tenant's lines carry its digest. Below `warn`, the app would log one line per request
-    // with its path, which can hold fixture iDs, and ADR 0015 logs no fixture data.
-    const log = withFields(createLogger("warn"), { tenant: record.digest });
+    const log = tenantAppLogger(record.digest);
     const config: CoreConfig = { publicBaseUrl: record.base_url, logLevel: "warn" };
     const tokenDigest = fromHex(record.admin_token_digest);
     const mock = await createMockApp({

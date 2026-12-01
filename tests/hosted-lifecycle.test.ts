@@ -466,6 +466,46 @@ describe("the tenant and the registry disagreeing", () => {
   });
 });
 
+describe("a tenant's error lines", () => {
+  test("name the route and the error's class, never the fixture iD in the path", async () => {
+    // A stored user that is not JSON fails its read with a 500: the line that logs it must say
+    // where and what without the iD, which is fixture data (ADR 0015).
+    const persistDir = join(workDir, "error-logs");
+    const first = await start(persistDir);
+    let tenant: Tenant;
+    let files: { tenant: string; directory: string };
+    let orcid: string;
+    try {
+      tenant = await create(first);
+      files = await objectFiles(first, persistDir, tenant.id);
+      const users = (await (
+        await first.fetch(`${tenant.path}/__admin/users`, { headers: bearer(tenant.admin_token) })
+      ).json()) as Array<{ orcid: string }>;
+      orcid = users[0]?.orcid as string;
+    } finally {
+      await first.stop();
+    }
+    editDatabase(files.tenant, `UPDATE users SET record = '{' WHERE orcid = '${orcid}'`);
+    const digest = await tenantDigest(tenant.id);
+
+    const second = await start(persistDir);
+    try {
+      const response = await second.fetch(`${tenant.path}/v3.0/${orcid}/person`, {
+        headers: { accept: "application/json" },
+      });
+      expect(response.status).toBe(500);
+      await response.text();
+      const [line] = await loggedLines(second, (l) => l.includes('"event":"unhandled_error"'));
+      expect(line).toContain(`"tenant":"${digest}"`);
+      expect(line).toContain('"route":"/v3.0/:id/person"');
+      expect(line).toContain('"error":{"name":"StoredRecordError"}');
+      for (const logged of second.logs) expect(logged).not.toContain(orcid);
+    } finally {
+      await second.stop();
+    }
+  });
+});
+
 /** Every file of a persist directory with its size and modification time, Miniflare's own left out. */
 async function snapshot(dir: string): Promise<string[]> {
   const files = (await readdir(dir, { recursive: true })).filter(

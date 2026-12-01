@@ -94,7 +94,13 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
       return c.json({ error: "limit_exceeded", limit: err.limit, max: err.max }, 400);
     }
     // The stack goes to the log; the body stays generic.
-    deps.log.error("unhandled_error", { method: c.req.method, path: c.req.path, error: err });
+    deps.log.error("unhandled_error", {
+      method: c.req.method,
+      path: c.req.path,
+      // The route pattern, such as /v3.0/:id/person, for a logger that leaves out the path.
+      route: c.req.routePath,
+      error: err,
+    });
     switch (errorFamily(c.req.path)) {
       case "record":
         // 9008 is ORCID's catch-all and its user message is `apiError.9008.userMessage` in
