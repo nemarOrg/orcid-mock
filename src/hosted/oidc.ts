@@ -16,7 +16,11 @@ const AUTHORIZATION = /^([!#$%&'*+.^_`|~0-9A-Za-z-]+) +(.+)$/;
 /** The longest repository id accepted, in digits: a 64-bit integer has at most 20. */
 const MAX_REPOSITORY_ID_DIGITS = 20;
 
-/** The errors that say the token is wrong, not that its keys could not be had. */
+/**
+ * The errors that say the token is wrong, not that its keys could not be had. A key the issuer
+ * publishes that cannot be read (`JWKInvalid`) is the issuer's fault, not the token's, so it is
+ * not here and answers 503 like any other failure to get the keys.
+ */
 const TOKEN_ERRORS = [
   errors.JWTClaimValidationFailed,
   errors.JWTExpired,
@@ -25,7 +29,6 @@ const TOKEN_ERRORS = [
   errors.JWSSignatureVerificationFailed,
   errors.JOSEAlgNotAllowed,
   errors.JOSENotSupported,
-  errors.JWKInvalid,
   errors.JWKSNoMatchingKey,
   errors.JWKSMultipleMatchingKeys,
 ];

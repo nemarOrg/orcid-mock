@@ -49,6 +49,17 @@ export interface RouterDeps {
   testOnly(): void;
 }
 
+/**
+ * What a failed request's log line says beyond the error: the route, and the tenant's digest and
+ * the creator pseudonym once they are known. The tenant id is kept only to work out the digest.
+ */
+interface FailureContext {
+  route: "create" | "operator" | "tenant";
+  tenant?: string;
+  creator?: string;
+  id?: string;
+}
+
 /** What the router uses of the Worker's execution context. */
 export interface ExecutionContextLike {
   waitUntil(promise: Promise<unknown>): void;
@@ -128,6 +139,7 @@ async function createTenant(
   settings: HostedSettings,
   deps: RouterDeps,
   ctx: ExecutionContextLike | undefined,
+  failure: FailureContext,
 ): Promise<Response> {
   if (!settings.creationEnabled) {
     return refuseCreation(
@@ -156,7 +168,8 @@ async function createTenant(
         deps,
         ctx,
         "issuer_unavailable",
-        json({ error: "issuer_unavailable" }, 503),
+        // A job may try again in half a minute; `jose` refetches the keys after its cooldown.
+        json({ error: "issuer_unavailable" }, 503, { "Retry-After": "30" }),
       );
     }
     const presented = checked.reason === "invalid_token";
@@ -172,8 +185,10 @@ async function createTenant(
   }
 
   const creator = await creatorPseudonym(keys, checked.repositoryId);
+  failure.creator = creator;
   const id = await mintTenantId(keys);
   const digest = await tenantDigest(id);
+  failure.tenant = digest;
   const objectId = settings.tenants.idFromName(id);
   const baseUrl = `${settings.baseUrl}/t/${id}`;
   const createdMs = Date.now();
@@ -255,6 +270,7 @@ async function operate(
   path: string,
   settings: HostedSettings,
   deps: RouterDeps,
+  failure: FailureContext,
 ): Promise<Response> {
   const route = operatorRoute(request.method, path);
   if (route === null) return tenantNotFound();
@@ -300,8 +316,10 @@ async function operate(
   // Only a digest's form reaches the directory (ADR 0015).
   const digest = path.slice("/tenants/".length);
   if (!isTenantDigest(digest)) return tenantNotFound();
+  failure.tenant = digest;
   const found = await directory.lookup(digest);
   if (found === null) return tenantNotFound();
+  failure.creator = found.creator;
   // The storage first, then the row: a failure leaves the row, so the operator can try again.
   const held = await settings.tenants.get(settings.tenants.idFromString(found.objectId)).destroy();
   if (!held) {
@@ -320,6 +338,7 @@ async function forward(
   query: string,
   settings: HostedSettings,
   keys: TenantKeys,
+  failure: FailureContext,
 ): Promise<Response> {
   if (!settings.servingEnabled) return json({ error: "disabled" }, 503);
   const end = path.indexOf("/", "/t/".length);
@@ -327,6 +346,7 @@ async function forward(
   // The raw segment: an uppercase or percent-encoded id is not a tenant id, and an id whose tag
   // fails reaches no object.
   if (!(await verifyTenantId(keys, id))) return tenantNotFound();
+  failure.id = id;
   const rest = end === -1 ? "/" : path.slice(end);
   const origin = new URL(settings.baseUrl).origin;
   const forwarded = new Request(`${origin}${rest}${query}`, request);
@@ -357,21 +377,24 @@ export async function handleHostedRequest(
   const target = withinBasePath(request.url, settings.baseUrl);
   if (target === null) return tenantNotFound();
   const { path, query } = target;
+  const isCreation = path === "/tenants" && request.method === "POST";
+  const isOperation = !isCreation && (path === "/tenants" || path.startsWith("/tenants/"));
+  if (!isCreation && !isOperation && !path.startsWith("/t/")) return tenantNotFound();
+  const failure: FailureContext = {
+    route: isCreation ? "create" : isOperation ? "operator" : "tenant",
+  };
   try {
-    if (path === "/tenants" && request.method === "POST") {
-      return await createTenant(request, settings, deps, ctx);
-    }
-    if (path === "/tenants" || path.startsWith("/tenants/")) {
-      return await operate(request, path, settings, deps);
-    }
-    if (path.startsWith("/t/")) {
-      return await forward(request, path, query, settings, await deps.keys(settings.tenantIdKey));
-    }
-    return tenantNotFound();
+    if (isCreation) return await createTenant(request, settings, deps, ctx, failure);
+    if (isOperation) return await operate(request, path, settings, deps, failure);
+    const keys = await deps.keys(settings.tenantIdKey);
+    return await forward(request, path, query, settings, keys, failure);
   } catch (error) {
+    if (failure.id !== undefined) failure.tenant = await tenantDigest(failure.id);
     deps.log.error("hosted_request_failed", {
-      error_class: error instanceof Error ? error.name : typeof error,
-      message: error instanceof Error ? error.message : String(error),
+      route: failure.route,
+      ...(failure.tenant === undefined ? {} : { tenant: failure.tenant }),
+      ...(failure.creator === undefined ? {} : { creator: failure.creator }),
+      ...describe(error),
     });
     return json({ error: "internal_error" }, 500);
   }

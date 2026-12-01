@@ -387,6 +387,25 @@ describe("the tenant and the registry disagreeing", () => {
         (line) => line.includes('"event":"tenant_expiry_failed"') && line.includes(digest),
       );
       expect(lines[0]).toContain('"step":"registry"');
+      // With the directory down, the operator's list and a creation fail, and each line says
+      // where, and for a creation, whose.
+      expect((await second.fetch("/tenants", { headers: bearer(OPERATOR_TOKEN) })).status).toBe(
+        500,
+      );
+      const creation = await second.fetch("/tenants", {
+        method: "POST",
+        headers: bearer(await issuer.token()),
+      });
+      expect(creation.status).toBe(500);
+      const failures = await loggedLines(
+        second,
+        (line) => line.includes('"event":"hosted_request_failed"'),
+        2,
+      );
+      expect(failures.some((line) => line.includes('"route":"operator"'))).toBe(true);
+      const created = failures.find((line) => line.includes('"route":"create"'));
+      expect(created).toContain('"creator":"');
+      expect(created).toContain('"tenant":"');
     } finally {
       await second.stop();
     }
@@ -502,6 +521,66 @@ describe("a tenant's error lines", () => {
       for (const logged of second.logs) expect(logged).not.toContain(orcid);
     } finally {
       await second.stop();
+    }
+  });
+});
+
+describe("an issuer whose keys cannot be had", () => {
+  test("answers 503 with Retry-After, logs it, and counts it", async () => {
+    // A server of the test's own whose key set answers 500, or holds a key that cannot be read,
+    // and a port where nothing listens.
+    const broken = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      fetch(request) {
+        const { pathname } = new URL(request.url);
+        if (pathname === "/unreadable/.well-known/jwks") {
+          // The key the token names, without its modulus.
+          return Response.json({
+            keys: [
+              { kty: "RSA", kid: "orcid-mock-test-issuer", alg: "RS256", use: "sig", e: "AQAB" },
+            ],
+          });
+        }
+        return new Response("unavailable", { status: 500 });
+      },
+    });
+    const probe = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response() });
+    const closedPort = probe.port;
+    probe.stop(true);
+    try {
+      for (const issuerUrl of [
+        `http://127.0.0.1:${broken.port}/failing`,
+        `http://127.0.0.1:${broken.port}/unreadable`,
+        `http://127.0.0.1:${closedPort}`,
+      ]) {
+        const worker = await start(join(workDir, `issuer-${encodeURIComponent(issuerUrl)}`), {
+          TEST_ONLY_OIDC_ISSUER: issuerUrl,
+        });
+        try {
+          const response = await worker.fetch("/tenants", {
+            method: "POST",
+            headers: bearer(await issuer.token({ claims: { iss: issuerUrl } })),
+          });
+          expect({ issuerUrl, status: response.status }).toEqual({ issuerUrl, status: 503 });
+          expect(response.headers.get("retry-after")).toBe("30");
+          expect(await response.json()).toEqual({ error: "issuer_unavailable" });
+          expect(
+            await loggedLines(worker, (line) => line.includes('"event":"issuer_unavailable"')),
+          ).toHaveLength(1);
+          // The isolate's first refusal is written at once, in the background.
+          await waitFor(async () => {
+            const metrics = (await (
+              await worker.fetch("/tenants/metrics", { headers: bearer(OPERATOR_TOKEN) })
+            ).json()) as { refusals_today: Record<string, number> };
+            return metrics.refusals_today.issuer_unavailable === 1;
+          });
+        } finally {
+          await worker.stop();
+        }
+      }
+    } finally {
+      broken.stop(true);
     }
   });
 });
