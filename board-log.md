@@ -319,3 +319,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-01T01:20-08:00 | A5.8 r1 merge with 2 README nits (worker fixing); follow-ups for the lead: wrangler.toml header abbreviations (URL, ASCII, API), TENANT-binding 500 not in the comment, README:923 redirect_uri cap 2,000 vs ORCID's 355-character column (fidelity check against the sandbox); A5.7 card acceptance greps (node-version match, setup-uv info line); A5.7 and A5.8 patch notes (uv pin 0.13.10 writes revision 5 in C8; worker preamble example) |
 | 2026-12-01T01:22-08:00 | A5.7 merged a2d9997 (#148) after manager verified the nit commit d16464a, 16/16 checks |
 | 2026-12-01T01:30-08:00 | A5.8 merged 990e14c (#149) after manager verified d03bb93 (16/16, CLEAN) |
+| 2026-12-01T01:33-08:00 | C1 PR #150 r1 fix first; findings 2 and 4 touch authorization: advisor consult 1 (lead tier) per card C1 and runbook |
