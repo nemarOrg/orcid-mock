@@ -88,6 +88,7 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-30T21:29-08:00 | Epic sync of 1.0.0 resolves by script (new merge-main-deletions.sh, then merge-adr-index.sh); owner decisions recorded (runbook 9 notes/deprecation exception; D19 no release approval; Agents today 60); new card A5.6 for the release records and #128 follow-ups | lead | lead-rel-1, lead-rel-2 |
 | 2026-11-30T21:39-08:00 | B6 ready-with-fixes: findings 1, 2, 4 fixed in new card B6.1 on the epic branch; #130 waits for B6.1 and a delta seam review of G3 and G7; #104 merged before its review converged (process breach): post-merge review rev-B3.1-post now; board-history rewrite is the owner's call (lead recommends none); runbook 9 forbids personal details in pack and board | lead | lead-b6-1 |
 | 2026-11-30T21:40-08:00 | production-board history keeps the redacted account email (commit 2988a94); no force-push | owner | structured answer 2026-11-30: 'Leave the history' |
+| 2026-11-30T22:02-08:00 | B6.1: accept 6a510f6 (fixture expiry MAX_DATE_MS; stop condition should have been reported first); accept the bounds' cost for 1.1.0; an index carried to CP4 for C2 under D7 | lead | lead-b61-1 |
 
 ## Log
 
