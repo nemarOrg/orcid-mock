@@ -288,3 +288,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-30T21:36-08:00 | B6 seam report in: 6 goals met, G3 partial; manager redacted the owner's Cloudflare account email from board-log (still in history at 2988a94); lead called |
 | 2026-11-30T21:41-08:00 | rev-B3.1-post (post-merge review of #104, 3560b52): converged, no findings; both stores agree; revert checks fail exactly one case each path; lint and typecheck clean |
 | 2026-11-30T21:43-08:00 | A5.6 r1: card A5.6 Context says the tag ruleset is the only gate, its Decided design keeps the tag-only deployment policy too; the manager followed the Decided design; patch note for the lead to fix the card text |
+| 2026-11-30T21:48-08:00 | A5.6 merged dd42b42 (#131) after manager verified fix round 1 at 20f43bc (checks green); worktree removed |
