@@ -65,11 +65,15 @@ describe("the policy text", () => {
       "Never put personal data",
       "deleted when its lifetime ends",
       "used for abuse is deleted at once",
-      "may delete any tenant",
+      "delete any tenant",
       "without notice",
       "https://github.com/nemarOrg/orcid-mock/issues",
       "private vulnerability reporting",
       "200 users and 5 clients",
+      "Only GitHub owners",
+      "nemarOrg at launch",
+      "open an issue in the repository",
+      "may change the caps and who may create tenants",
     ]) {
       expect({ point, found: text.includes(point) }).toEqual({ point, found: true });
     }

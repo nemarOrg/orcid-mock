@@ -27,12 +27,14 @@ export const POLICY_ITEMS: readonly string[] = [
   "A tenant, and everything in it, is deleted when its lifetime ends: 24 hours after its " +
     "creation, or later if it is renewed, and never more than 7 days after it. A tenant used for " +
     "abuse is deleted at once.",
-  "The operator may delete any tenant, change any limit, or stop creating or serving tenants at " +
-    "any time, without notice.",
+  "Only GitHub owners, accounts or organizations, on the service's list can create tenants: " +
+    "nemarOrg at launch. To ask for another owner to be listed, open an issue in the repository.",
+  "The operator may change the caps and who may create tenants, delete any tenant, or stop " +
+    "creating or serving tenants at any time, without notice.",
   "Each tenant holds at most 200 users and 5 clients, takes request bodies of at most 256 " +
-    "kibibytes, and answers at most 10,000 requests in each 24 hours from its creation. At most 10 " +
-    "tenants an hour are created for each repository, and at most 300 a day and 100 at a time in " +
-    "all. A fixture that orcid-mock loads elsewhere can be refused here.",
+    "kibibytes, and answers at most 10,000 requests in each 24 hours from its creation. Creation " +
+    "has caps for each owner and for the service as a whole. A fixture that orcid-mock loads " +
+    "elsewhere can be refused here.",
   "Do not use a tenant to send people to other sites, to pass as ORCID or anyone else, or to " +
     "collect information about anyone.",
   "The service's own logs hold no request body, token, or network address. Cloudflare, which " +

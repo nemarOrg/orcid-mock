@@ -117,6 +117,7 @@ The security review found none of them able to pass as ORCID.
 ### Policy
 
 The hosted service serves its policy at `/policy`, and `POST /tenants` answers that page's address as `policy_url`.
+The policy describes the service as it is to launch: creation by listed owners only comes with fix card C10 (Open findings, below).
 The page opens with a banner that says it is a test service and not ORCID, and then lists these items, which this list copies word for word:
 
 - This service is for automated tests only, such as continuous integration jobs: never for real sign-ins, real people, or a production system.
@@ -126,9 +127,11 @@ The page opens with a banner that says it is a test service and not ORCID, and t
 - The service is best effort, with no service-level objective and no support hours: it may be slow, change, or stop at any time, and nothing in it is backed up.
 - A tenant, and everything in it, is deleted when its lifetime ends: 24 hours after its creation, or later if it is renewed, and never more than 7 days after it.
   A tenant used for abuse is deleted at once.
-- The operator may delete any tenant, change any limit, or stop creating or serving tenants at any time, without notice.
+- Only GitHub owners, accounts or organizations, on the service's list can create tenants: nemarOrg at launch.
+  To ask for another owner to be listed, open an issue in the repository.
+- The operator may change the caps and who may create tenants, delete any tenant, or stop creating or serving tenants at any time, without notice.
 - Each tenant holds at most 200 users and 5 clients, takes request bodies of at most 256 kibibytes, and answers at most 10,000 requests in each 24 hours from its creation.
-  At most 10 tenants an hour are created for each repository, and at most 300 a day and 100 at a time in all.
+  Creation has caps for each owner and for the service as a whole.
   A fixture that orcid-mock loads elsewhere can be refused here.
 - Do not use a tenant to send people to other sites, to pass as ORCID or anyone else, or to collect information about anyone.
 - The service's own logs hold no request body, token, or network address.
