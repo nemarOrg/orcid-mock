@@ -302,3 +302,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-01T00:02-08:00 | budget reset (daily): Agents today was 59 |
 | 2026-12-01T00:02-08:00 | day reset; CP2 and CP4 to the lead |
 | 2026-12-01T00:02-08:00 | owner answered Q7-Q10 (Q9: the existing organization Cloudflare account, not a dedicated one); lead called for CP2 (late) and CP4 |
+| 2026-12-01T00:03-08:00 | lead on CP2 and CP4 |
