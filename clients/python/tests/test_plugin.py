@@ -155,3 +155,28 @@ def test_the_image_option_wins_over_the_environment(
     # The control: the environment alone names an image that does not exist.
     pytester.runpytest_inprocess().assert_outcomes(errors=1)
     pytester.runpytest_inprocess("--orcid-mock-image", real).assert_outcomes(passed=1)
+
+
+def test_container_mode_starts_the_container_with_the_admin_token(
+    pytester: pytest.Pytester,
+    container_mode: None,
+    admin_token: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("ORCID_MOCK_ADMIN_TOKEN", admin_token)
+    pytester.makepyfile(
+        """
+        import pytest
+        from orcid_mock import OrcidMockClient, OrcidMockError
+
+        def test_guarded(orcid_mock_reset, monkeypatch):
+            alder = orcid_mock_reset.users()[0]
+            assert orcid_mock_reset.sign_in(alder["orcid"])["orcid"] == alder["orcid"]
+            monkeypatch.delenv("ORCID_MOCK_ADMIN_TOKEN")
+            with OrcidMockClient(orcid_mock_reset.base_url) as bare:
+                with pytest.raises(OrcidMockError) as refused:
+                    bare.users()
+            assert refused.value.status == 401
+        """
+    )
+    pytester.runpytest_inprocess().assert_outcomes(passed=1)

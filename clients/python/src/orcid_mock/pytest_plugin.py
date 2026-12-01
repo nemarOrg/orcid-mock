@@ -5,7 +5,8 @@ instance ``ORCID_MOCK_URL`` names (the GitHub Action sets it) and starts a conta
 ``orcid_mock_reset`` resets the mock before each test that asks for it.
 
 Options: ``--orcid-mock-image`` (default ``ORCID_MOCK_IMAGE``, then the image that matches this
-package's version) and ``--orcid-mock-users`` (a users file for the container).
+package's version) and ``--orcid-mock-users`` (a users file for the container). The admin token
+comes from ``ORCID_MOCK_ADMIN_TOKEN`` only, so it never lands on a command line.
 """
 
 from __future__ import annotations
@@ -15,7 +16,7 @@ from collections.abc import Iterator
 import pytest
 
 from ._shared import url_from_env
-from .client import OrcidMockClient
+from .client import OrcidMockClient, OrcidMockError
 from .container import OrcidMockContainer
 
 
@@ -54,7 +55,10 @@ def orcid_mock(request: pytest.FixtureRequest) -> Iterator[OrcidMockClient]:
                 "ORCID_MOCK_URL to start a container.",
                 pytrace=False,
             )
-        client = OrcidMockClient(url)
+        try:
+            client = OrcidMockClient(url)
+        except OrcidMockError as error:
+            pytest.fail(str(error), pytrace=False)
         try:
             client.health()
         except Exception as error:
@@ -63,6 +67,13 @@ def orcid_mock(request: pytest.FixtureRequest) -> Iterator[OrcidMockClient]:
                 f"ORCID_MOCK_URL is set ({url}) but orcid-mock does not answer there: {error}",
                 pytrace=False,
             )
+        # Health needs no token, so a missing or wrong one would pass until the first admin call;
+        # one call that needs it reports that here, with the message that names the variable.
+        try:
+            client.users()
+        except OrcidMockError as error:
+            client.close()
+            pytest.fail(f"ORCID_MOCK_URL is set ({url}): {error}", pytrace=False)
         try:
             yield client
         finally:

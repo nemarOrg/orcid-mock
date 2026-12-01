@@ -1,7 +1,7 @@
 # orcid-mock
 
 An ephemeral mock of the Open Researcher and Contributor ID (ORCID) service for tests and continuous integration (CI):
-the OAuth 2.0 authorization-code flow, OpenID Connect, and the public record API,
+the OAuth 2.0 authorization-code flow, OpenID Connect, and the public record application programming interface (API),
 with users defined in a JSON file and all state kept in memory.
 
 Status: the first minimum viable product (MVP1) is complete ([epic #1](https://github.com/nemarOrg/orcid-mock/issues/1)); releases are listed on the [GitHub Releases](https://github.com/nemarOrg/orcid-mock/releases) page.
@@ -9,14 +9,29 @@ See [`.context/plan.md`](.context/plan.md) for the roadmap and [`.context/resear
 
 ## Contents
 
+- [Which way to run it](#which-way-to-run-it): the four distribution paths
 - [Quick start](#quick-start)
 - [What it does](#what-it-does) and [Why](#why)
-- [Install and run](#install-and-run): `bunx`, a container, a binary, a GitHub Action, a `services:` container, and the Cloudflare Worker entry
+- [Install and run](#install-and-run): `bunx`, a container, a binary, a GitHub Action, a `services:` container, and a self-hosted Worker on Cloudflare
 - [Run it from a checkout](#run-it-from-a-checkout): the settings, the users file, and the admin API
 - [Test helpers](#test-helpers) for Node and Python
 - [OAuth](#oauth), [OpenID Connect](#openid-connect), and the [Record API](#record-api)
 - [Conformance](#conformance): one suite against the mock and ORCID's sandbox
-- [What comes after MVP1](#what-comes-after-mvp1), [Contributing](#contributing), and [License](#license)
+- [What comes after MVP1](#what-comes-after-mvp1), [Versioning](#versioning), [Contributing](#contributing), and [License](#license)
+
+## Which way to run it
+
+One codebase, four ways to run it, in order of how much you control:
+
+| Path | Who it suits | What you run | Status |
+|---|---|---|---|
+| 1. A local process | a developer or a test suite on one machine | [`bunx orcid-mock`](#with-bunx), [a container](#as-a-container), or [a binary](#as-a-binary) | available from 1.0.0 |
+| 2. A CI service container | a GitHub Actions job that needs a fresh instance | [the GitHub Action](#as-a-github-action) or [a `services:` container](#as-a-services-container) | available from 1.0.0 |
+| 3. A self-hosted Worker | a team that wants a private instance on its own Cloudflare account | [`bun x wrangler@4 deploy`](#self-hosted-on-cloudflare) from a checkout | available from 1.1.0 |
+| 4. Hosted by the Neuroelectromagnetic Data Archive and Tools Resource (NEMAR) | anyone who only wants to point a staging system somewhere, with nothing to install | none yet | planned for 1.2.0 |
+
+Every path is controlled the same way: the users file, `PUBLIC_BASE_URL`, and the admin API; the hosted path adds a tenant token and a time-to-live.
+Path 3 keeps its state in a Durable Object on your Cloudflare account, so it outlives requests and deploys; see [Self-hosted on Cloudflare](#self-hosted-on-cloudflare).
 
 ## Quick start
 
@@ -72,12 +87,11 @@ ORCID's sandbox is shared, cannot be reset from an API, delivers mail only to on
 so nobody can drive a brand-new ORCID sign-up from an automated test.
 No open-source project mocks ORCID's identity layer and its record API together:
 ORCID retired its own mock in 2012, and the generic OAuth and OpenID Connect mocks would still need the whole ORCID surface built on top.
-It was built first for the Neuroelectromagnetic Data Archive and Tools Resource (NEMAR), whose command-line sign-in goes through ORCID, and it is meant for anyone with the same problem.
+It was built first for NEMAR, whose command-line sign-in goes through ORCID, and it is meant for anyone with the same problem.
 
 ## Install and run
 
-One codebase runs as a `bunx` command, a container, a binary, a GitHub Action, and a `services:` container;
-a sixth section describes the Cloudflare Worker entry, which is a portability check and not a way to host the mock.
+One codebase runs as a `bunx` command, a container, a binary, a GitHub Action, a `services:` container, and a Worker on your own Cloudflare account.
 All of them take the same settings (a users file, `PUBLIC_BASE_URL`, and the admin API), described under [Run it from a checkout](#run-it-from-a-checkout).
 
 ### With `bunx`
@@ -107,7 +121,7 @@ docker run --rm -p 127.0.0.1:9700:9700 \
   Inside a container the default would be `http://127.0.0.1:9700`, which is not an address a caller outside the container can use, and every URL the mock emits (the issuer, redirects, links) is built from it.
   Set it to the address your application uses to reach the mock.
 - **Publish the port on loopback** (`-p 127.0.0.1:9700:9700`), as above.
-  A bare `-p 9700:9700` listens on every interface of the host, and the admin API behind it has no authentication:
+  A bare `-p 9700:9700` listens on every interface of the host, and the admin API behind it has no authentication unless `ADMIN_TOKEN` is set:
   it returns every user in the file and every client secret, and lets anyone who can reach it reset or rewrite all state.
 - Tags: `1.2.3`, `1.2`, `1`, and `latest`; a prerelease such as `1.2.3-rc.1` gets only its exact tag.
   The image is multi-arch (`linux/amd64` and `linux/arm64`), runs as `nonroot` on a distroless base with no shell, and holds one file, `/orcid-mock`.
@@ -184,13 +198,64 @@ A `services:` container starts before your repository is checked out, so it can 
 
 Point your application at it with the same variables you use for the sandbox (for NEMAR: `ORCID_API_BASE` and `ORCID_PUB_API_BASE`).
 
-### The Cloudflare Worker entry
+### Self-hosted on Cloudflare
 
-`src/worker.ts` and [`wrangler.toml`](wrangler.toml) are a smoke test that the portable layer runs in a real Workers runtime, not a way to host the mock: it serves the starter users from memory, one store per isolate, with nothing durable and no users file.
-`PUBLIC_BASE_URL` must be set as a binding (it is never taken from the request), or every request answers 500 saying so.
-`bun x wrangler deploy --dry-run --outdir dist/worker` bundles it, and `tests/worker.test.ts` runs that bundle in workerd.
-A deployed Worker is reachable from the internet and exposes the unauthenticated admin API (every fixture user and client secret, and a reset or rewrite of all state), so `wrangler.toml` sets `workers_dev = false` and says to put an access gate in front of it before you route it anywhere.
-The planned hosted mode runs the same app inside a Durable Object per tenant.
+From 1.1.0, path 3 is one private orcid-mock on your own Cloudflare account that keeps its users, clients, tokens, sessions, and signing key across requests, restarts, and deploys.
+[`src/worker.ts`](src/worker.ts) is a Worker that checks its settings and forwards every request to one SQLite-backed Durable Object, `OrcidMockTenant`, which holds the app and its store
+(Architecture Decision Records [0011](.context/decisions/0011-cloudflare-durable-objects-hosting.md) and [0012](.context/decisions/0012-durable-object-store.md)).
+You need a Cloudflare account (the Free plan is enough to try it), Bun, and a checkout of a release tag from `v1.1.0` on.
+
+```bash
+git clone --branch v1.1.0 https://github.com/nemarOrg/orcid-mock && cd orcid-mock
+bun install
+bun x wrangler@4 login
+# In wrangler.toml, set PUBLIC_BASE_URL under [vars] to the URL callers will use, then:
+bun x wrangler@4 deploy --domain orcid-mock.example.com    # or --route, on a zone you have
+export URL=https://orcid-mock.example.com ADMIN_TOKEN="$(openssl rand -hex 32)"   # keep the token
+printf %s "$ADMIN_TOKEN" | bun x wrangler@4 secret put ADMIN_TOKEN
+curl -s "$URL/.well-known/openid-configuration" | jq -r .issuer    # prints $URL
+```
+
+- **Two settings, or nothing is served.**
+  `PUBLIC_BASE_URL` is a variable: it becomes the issuer and the base of every URL the mock emits, and is never taken from the request.
+  `ADMIN_TOKEN` is a secret that follows the rules of [the setting](#run-it-from-a-checkout), at least 32 characters, and `wrangler secret put` deploys it at once.
+  Without either, every request answers `500 {"error":"misconfigured"}` with a message that names the missing or refused setting and never shows the token.
+- **Where it answers.**
+  `wrangler.toml` keeps `workers_dev = false`, so the Worker is reachable only where you route it: a custom domain (`--domain`) or a route on a zone you have (`--route`).
+  To use the `workers.dev` address instead, set `workers_dev = true`; the first deploy prints the address, which is then your `PUBLIC_BASE_URL`.
+  Cloudflare's Browser Integrity Check sits in front of `workers.dev` and refuses some default library `User-Agent` values (error 1010), so send a descriptive one.
+  A path in `PUBLIC_BASE_URL`, for a route such as `example.com/orcid/*`, is removed from each request before the app sees it, and any other path answers `404 {"error":"not_found"}`.
+- **The admin API needs the token**, as `Authorization: Bearer <token>` on every call except `GET /__admin/health` ([The admin API](#the-admin-api)).
+  The first request seeds the bundled starter users; load your own users file with `PUT /__admin/baseline`, and `POST /__admin/reset` returns to the last upload:
+  ```bash
+  curl -s -X PUT "$URL/__admin/baseline" -H "Authorization: Bearer $ADMIN_TOKEN" \
+    -H 'Content-Type: application/json' --data-binary @users.json
+  ```
+- **Rotating the token** takes a deploy after the new secret: an active Durable Object can keep its old version, and so accept the old admin token, for up to 300 seconds after a deploy, which is Cloudflare's default ([Durable Objects code updates](https://developers.cloudflare.com/durable-objects/deployments/durable-objects-code-updates/), read 2026-11-30).
+  An immediate code update restarts it on the new token at once:
+  ```bash
+  NEW="$(openssl rand -hex 32)"
+  printf %s "$NEW" | bun x wrangler@4 secret put ADMIN_TOKEN
+  bun x wrangler@4 deploy --durable-objects-code-update-mode immediate
+  ```
+  Then set `ORCID_MOCK_ADMIN_TOKEN` to the new token wherever it is used.
+- **Request bodies are capped at 2 MiB** (`413`), not the server's 8 MiB, because a Worker has 128 MB of memory and parsing a users file takes many times its size.
+- **The conformance suite runs against it** as [against a local mock](#against-the-mock), with the token on the admin calls; its round trip resets the mock:
+  ```bash
+  CONFORMANCE_TARGET=mock ORCID_API_BASE="$URL" ORCID_PUB_API_BASE="$URL" \
+    ORCID_CLIENT_ID=APP-ORCIDMOCK000001 ORCID_CLIENT_SECRET=orcid-mock-secret ORCID_MOCK_ADMIN_TOKEN="$ADMIN_TOKEN" \
+    ORCID_PUBLIC_ID="$(curl -s -H "Authorization: Bearer $ADMIN_TOKEN" "$URL/__admin/users" | jq -er '[.[] | select(.name.visibility == "public")][0].orcid')" \
+    bun run conformance
+  ```
+- **Plans.** Every request is both a Worker request and a Durable Object request, and every sign-in writes several rows, so the Free plan's daily allowance (100,000 requests of each kind, 100,000 rows written) suits trying it; a busy CI setup belongs on the Workers Paid plan.
+- **Upgrading** is deploying a later tag over it: the store migrates its storage forward on its first request, and an earlier release cannot open storage that a later one migrated.
+  The binding `TENANT` and the class name `OrcidMockTenant` never change, because the storage belongs to them.
+- **Removing it:** `bun x wrangler@4 delete` deletes the Worker "and all associated Cloudflare developer platform resources" ([Wrangler's documentation](https://developers.cloudflare.com/workers/wrangler/commands/workers/#delete)).
+- `bun x wrangler@4` runs the current Wrangler 4.
+  The repository pins Wrangler 4.116.0 for its own tests only, because later releases depend on a Miniflare that its test harness cannot run under Bun;
+  `bun x wrangler deploy --dry-run --outdir dist/worker` bundles the Worker with that pin, and [`tests/worker.test.ts`](tests/worker.test.ts) and [`tests/worker-persistence.test.ts`](tests/worker-persistence.test.ts) run the bundle in workerd, the runtime Cloudflare uses.
+
+[`SECURITY.md`](SECURITY.md) has what to keep in mind for a mock on the internet.
 
 ## Run it from a checkout
 
@@ -217,9 +282,10 @@ An invalid value, an unreadable users file, or a users file that fails validatio
 |---|---|---|---|
 | `PUBLIC_BASE_URL` | `--base-url` | `http://{host}:{port}` | Absolute `http` or `https` URL, with no query, fragment, or credentials; trailing slashes are stripped and a path prefix is kept. Every absolute URL the mock emits derives from it, never from the `Host` header; only the admin API reads `Host`, to refuse a foreign one. |
 | `PORT` | `--port` | `9700` | `0` picks a free port; the readiness line reports the one it bound. |
-| `HOST` | `--host` | `127.0.0.1` | Interface to bind. The admin API is unauthenticated, so the default is loopback; `0.0.0.0` exposes it to the network, and the container image sets it only because the container's network is the boundary. |
+| `HOST` | `--host` | `127.0.0.1` | Interface to bind. The admin API has no token unless `ADMIN_TOKEN` is set, so the default is loopback; `0.0.0.0` exposes it to the network, and the container image sets it only because the container's network is the boundary. |
 | `USERS_FILE` | `--users` | the bundled starter | Path to a users file. |
 | `LOG_LEVEL` | `--log-level` | `info` | `debug`, `info`, `warn`, or `error`. |
+| `ADMIN_TOKEN` | `--admin-token-file` | none | The admin API's bearer token: at least 32 characters, all of them visible American Standard Code for Information Interchange (ASCII) characters, so no space, control character, or letter outside ASCII. The flag names a file that holds the token, read with one trailing line ending removed, and wins over the variable; no flag takes the token itself, since a command line shows in `ps` and in shell history. With `ADMIN_TOKEN` unset or empty and no flag, the admin API needs no token, as before; a token that breaks the rules, an empty `--admin-token-file` value, or an empty token file stops the server at start with a message that names the setting and never shows the value, so a path variable that was never set cannot leave the admin API open. See [The admin API](#the-admin-api). |
 
 When `PUBLIC_BASE_URL` is unset, the base URL is built from the bound address: `http://127.0.0.1:{port}` for the default host, and also for a wildcard host (`0.0.0.0` or `::`).
 Inside a container the bound address means nothing to a caller, so set `PUBLIC_BASE_URL` explicitly there.
@@ -237,26 +303,38 @@ Leave `orcid` empty and the mock mints a checksum-valid iD in the `0009-9...` bl
 An iD from any block is accepted if its checksum is right, for example `0000-0002-1825-0097`, ORCID's own fictional demo record.
 Put-codes you leave out are assigned above the largest one in the file.
 The rules a schema cannot express (checksums, duplicate iDs and emails, one primary email, a public or limited email being verified) are checked when the file loads.
-A user or client holds at most 5,000 JSON values (every object, array, string, number, boolean, and null in it), and validation reports at most 100 issues, both orcid-mock's own limits ([ADR 0016](.context/decisions/0016-fixture-size-limits.md)).
-The Architecture Decision Record (ADR) [0003](.context/decisions/0003-fixture-schema-and-id-minting.md) records the reasoning, including the small risk that a minted iD belongs to someone.
+A user or client holds at most 5,000 JSON values (every object, array, string, number, boolean, and null in it), and validation reports at most 100 issues, both orcid-mock's own limits (Architecture Decision Record (ADR) [0016](.context/decisions/0016-fixture-size-limits.md)).
+[ADR 0003](.context/decisions/0003-fixture-schema-and-id-minting.md) records the reasoning, including the small risk that a minted iD belongs to someone.
 
 ### The admin API
 
-No authentication and no cross-origin resource sharing (CORS) in MVP1, so keep the server on loopback:
+No cross-origin resource sharing (CORS), and no authentication unless `ADMIN_TOKEN` is set, so without a token keep the server on loopback:
 anyone who can reach it can read every user and client secret and reset or rewrite all state.
 A request that carries an `Origin` header other than the server's own (the origin of `PUBLIC_BASE_URL`) is refused with `403 {"error":"forbidden_origin"}`: browsers always send `Origin` on a cross-origin request, so a web page cannot reset or rewrite a local mock, while `curl` and test clients, which send none, are unaffected.
 A request whose `Host` hostname is neither a loopback name (`localhost`, `127.0.0.1`, `::1`, `[::1]`) nor the hostname of `PUBLIC_BASE_URL` is refused with `403 {"error":"forbidden_host"}`:
 a page reached through Domain Name System (DNS) rebinding is same-origin to the browser, so it sends no `Origin` on a `GET`, but its `Host` is the attacker's name.
 A caller that reaches the mock by another name, such as another container, therefore needs `PUBLIC_BASE_URL` set to that name.
 A missing or malformed `Host` is refused too; `GET /__admin/health` alone is exempt, so an orchestrator's probe sent to a pod address works (the `Origin` rule still applies to it).
+
+With `ADMIN_TOKEN` or `--admin-token-file` set ([the settings](#run-it-from-a-checkout)), every request to `/__admin` or a path under it, except `GET /__admin/health`, must also carry `Authorization: Bearer <token>`, with the scheme `Bearer` in any letter case.
+The exemption is for `GET` only: `HEAD /__admin/health` and every other method on that path need the token.
+A missing, malformed, or wrong token is `401 {"error":"unauthorized"}` with `WWW-Authenticate: Bearer realm="orcid-mock-admin"`.
+The token is checked after the `Origin` and `Host` rules, so a foreign `Host` is still `403 forbidden_host` with the right token.
+All three rules run before the router, on the path as the router decodes it, so a percent-encoded spelling such as `/%5F%5Fadmin/users` is guarded like `/__admin/users`; the server keeps only a digest of the token and compares digests in constant time ([ADR 0014](.context/decisions/0014-admin-token-baseline-and-body-cap.md)).
+The token travels on every admin call, so beyond loopback use an `https` address.
+The health check of the command line, `orcid-mock health`, needs no token.
+
 Users are read and written in the users-file form, with the minted iD and every put-code filled in, which is how a test learns them.
 A body must be JSON with a JSON `Content-Type`; anything else is `400 {"error":"invalid_request"}`, and a body that fails validation is `400 {"error":"invalid_fixture","issues":[{"path","message"}]}`.
 The `issues` list holds at most the first 100 issues and then, when there were that many, one more with the path `""` whose message begins `Validation stopped after 100 issues`.
+A body over 8 MiB is refused by the server's socket (see the settings above) and by the app's own cap of the same size, which answers `413 {"error":"payload_too_large","max_bytes":N}` when it is the first to refuse: before reading the body when its `Content-Length` says it is too large, and otherwise as soon as the bytes that arrive pass the cap, whatever length the request declared.
+A body that breaks off part way is `400 {"error":"invalid_request"}`.
 
 | Request | Answer |
 |---|---|
-| `GET /__admin/health` | `200 {"status":"ok","users":n,"clients":n}`; exempt from the `Host` rule |
-| `POST /__admin/reset` | `200`, same body as health; users, clients, and counters return to the loaded file, codes, tokens, and sessions are cleared |
+| `GET /__admin/health` | `200 {"status":"ok","users":n,"clients":n}`; exempt from the `Host` rule and the token, for `GET` only |
+| `POST /__admin/reset` | `200`, same body as health; users, clients, and counters return to the baseline (the loaded file, or the last upload below), codes, tokens, and sessions are cleared |
+| `PUT /__admin/baseline` | body: a users file, validated as `USERS_FILE` is, with the same limits; replaces the baseline and resets to it, so a later `reset` returns to it (a Worker has no file system); `200`, same body as health; a file that fails is `400 invalid_fixture` and changes nothing |
 | `GET /__admin/users` | `200`, an array of users |
 | `GET /__admin/users/{iD}` | `200` the user, or `404` |
 | `POST /__admin/users` | create only; an omitted or empty `orcid` mints one; `201` with the user, or `409 {"error":"conflict"}` if the iD exists |
@@ -282,6 +360,14 @@ They are separate packages in this repository, [`clients/node`](clients/node) (`
   Handing them a users file is an error then, because a running instance's users cannot be set from outside: load them where it starts.
   The container classes themselves (`OrcidMockContainer`) always start a container.
   The mock's admin API refuses a `Host` that is neither a loopback name nor the host of its own `PUBLIC_BASE_URL` (`403 forbidden_host`), so the address in `ORCID_MOCK_URL` must be one of those, and a mock reached by another name needs `PUBLIC_BASE_URL` set to it ([The admin API](#the-admin-api)).
+- **`ORCID_MOCK_ADMIN_TOKEN`.**
+  A mock started with an admin token (`ADMIN_TOKEN` or `--admin-token-file`) refuses every admin call but `GET /__admin/health` without it.
+  The clients, the container classes, `startOrConnect`, and the fixtures take the token from an explicit option (`adminToken` in Node, `admin_token` in Python) or else from this variable (the pytest fixtures read only the variable, so a token never lands on a command line), and send it as `Authorization: Bearer <token>` on the admin calls only, never to the OAuth or record endpoints.
+  A container a helper starts with a token set gets it as `ADMIN_TOKEN`.
+  A refusal (`401`) raises the helper's `OrcidMockError` with a message that names `ORCID_MOCK_ADMIN_TOKEN` and never the token.
+  An empty value counts as not given everywhere, so the variable still applies; with neither the option nor the variable set, the helpers send no token, as before.
+  A token with a character the mock never accepts (a space, a trailing newline) is refused before any request, with the same kind of message.
+  With `ORCID_MOCK_URL` set, `startOrConnect` and the pytest fixtures make one admin call after the health check, so a missing or wrong token fails at setup.
 - **`ORCID_MOCK_IMAGE`.**
   Otherwise a helper starts a container from this image, and the default is `ghcr.io/nemarorg/orcid-mock:<the helper's version>`.
   An explicit option (a constructor argument, `withImage`, `--orcid-mock-image`) wins over the variable, which wins over the default.
@@ -295,7 +381,7 @@ They are separate packages in this repository, [`clients/node`](clients/node) (`
 - **Proxies.**
   A proxy named by `HTTP_PROXY` or `ALL_PROXY` must not capture the traffic to a mock on this machine, so the clients ignore those variables:
   the Python client sets `trust_env=False`,
-  and the Node client talks through `node:http` with an agent of its own, because Bun's `fetch` sends even a request to localhost through `HTTP_PROXY` (checked on Bun 1.4.2) and Node's does when `NODE_USE_ENV_PROXY` is set.
+  and the Node client talks through `node:http` with an agent of its own, because Bun's `fetch` sends even a request to localhost through `HTTP_PROXY` (checked on Bun 1.4.5) and Node's does when `NODE_USE_ENV_PROXY` is set.
   Your own code is not covered: an application under test that reaches the mock through a proxy needs `NO_PROXY=localhost`.
 - **Reset.**
   `reset()` restores the loaded file: users, clients, counters, and the clock, and clears codes, tokens, and sessions.
@@ -367,7 +453,7 @@ Set the container's image and users with `test.use({ orcidMockOptions: { image, 
 `signInAs(page, iD, { baseUrl })` is also exported for a plain Playwright `Page`; `baseUrl` is the address the browser reaches the mock at and the address the mock puts in its own URLs (`PUBLIC_BASE_URL`), which are the same for a container and can differ for a running instance, so pass both as an array then (the fixture does).
 
 - **Both runtimes.**
-  Playwright's runner loads the package under Node and under Bun (`bun --bun x playwright test`); both are tested, with `@playwright/test` 1.63.
+  Playwright's runner loads the package under Node and under Bun (`bun --bun x playwright test`); both are tested, with `@playwright/test` 1.65.
 - **A running instance is shared.**
   Workers get a container each, but with `ORCID_MOCK_URL` every worker talks to the same mock and its state, so set `workers: 1` in `playwright.config.ts` and call `orcidMock.client.reset()` between tests (and register your client again after it).
 - **Popups.**
@@ -465,7 +551,7 @@ Three grants are served:
 |---|---|
 | `authorization_code` | The code, the same `redirect_uri` as at authorize, and the same client; a used, expired, or unknown code is `400 invalid_grant`, and so is a code whose user has since been locked or deactivated; a `/read-limited` code for a client that is no longer a member is `400 invalid_scope`. Either way the code is spent. |
 | `refresh_token` | Rotates both tokens; `scope` may narrow but not widen; `revoke_old` defaults to true and `false` keeps the old tokens valid; a locked or deactivated user is `400 invalid_grant` (the refresh token is not spent), and keeping `/read-limited` for a client that is no longer a member is `400 invalid_scope`, so ask for a narrower `scope`. |
-| `client_credentials` | `/read-public` only; the response is `access_token`, `scope`, `"orcid": null`, `token_type`, and `expires_in`, with neither `name` nor `refresh_token`. |
+| `client_credentials` | `/read-public` only; the response is `access_token`, `scope`, `"orcid": ""`, `token_type`, and `expires_in`, with neither `name` nor `refresh_token`. The empty `orcid` is what ORCID's sandbox answered on 2026-11-30, while ORCID's tutorial, "Read data on a record", still shows `null` and is out of date ([ADR 0020](.context/decisions/0020-client-credentials-orcid.md)); to tell this reply from a signed-in one, look for `name` or `refresh_token`, not for a null `orcid`. |
 
 `POST /oauth/revoke` takes a `token` (access or refresh) and the same client credentials, revokes the pair, and answers 200 with an empty body.
 `POST /__admin/clock` moves the server's clock to expire codes (ten minutes), sessions (24 hours), and tokens (twenty years) without sleeping.
@@ -475,6 +561,8 @@ Three grants are served:
 These are orcid-mock's own choices, each marked "orcid-mock choice" where it is implemented:
 
 - A code lives ten minutes and a session 24 hours of server time; ORCID documents only that a code works once.
+- Expired codes and sessions are deleted as new ones are written, and each client keeps at most its newest 10,000 tokens, revoked and expired ones included: storing another deletes its oldest.
+  ORCID keeps a token for 20 years, but a mock reachable on the network cannot keep every token it issues.
 - The sign-in page and `login_as` are orcid-mock's own, and a locked or deactivated user is refused with a 400 where real ORCID would refuse the sign-in.
 - The session cookie is `Secure` when `PUBLIC_BASE_URL` is https.
 - A `login_as` or sign-in form `orcid` that is missing, names no user, or names a locked or deactivated one is a 400 `invalid_request` with `error_description` first, like the other errors of this endpoint, and in UTF-8 because it echoes the iD sent.
@@ -702,7 +790,7 @@ The cases are listed at the top of [`conformance/conformance.test.ts`](conforman
 
 | Group | Cases |
 |---|---|
-| `T` token endpoint | A client-credentials grant for `/read-public`: ORCID's keys in ORCID's order, with no `refresh_token`; `token_type` `bearer`, `orcid` null, no `name`, and a lifetime over ten years. |
+| `T` token endpoint | A client-credentials grant for `/read-public`: ORCID's keys in ORCID's order, with no `refresh_token`; `token_type` `bearer`, `orcid` the empty string, no `name`, and a lifetime over ten years. |
 | `A` anonymous reads | `personal-details`, `person`, `record`, `works`, `employments`, and `email` of one public record: status, `application/json`, every container's keys in order, every `path`, and the keys and value types of any item present. |
 | `B` reads with a token | The same six reads with the client-credentials bearer token. |
 | `E` error shapes | A wrong client secret (401), a JSON body at the token endpoint (415), a bad bearer (401, the token echoed, no `WWW-Authenticate`), an unknown iD and an iD with a wrong check character (404, error 9016), `Accept: text/csv` (406, error 9001, no `Content-Type`), and 101 put-codes on bulk works (400, error 9042). |
@@ -726,6 +814,7 @@ The target comes from the environment, and a missing or malformed variable stops
 | `CONFORMANCE_ANONYMOUS_ONLY` | `1` runs only the cases that need no registered client (groups `A` and `E`) and skips `T` and `B` with a message in the output. |
 | `CONFORMANCE_REQUIRE_ITEMS` | `1` fails a run whose works, employments, or email container is empty, so a record with nothing in it cannot pass as full coverage. |
 | `CONFORMANCE_DELAY_MS` | The least time between two requests; the default is 400 for the sandbox and 0 for the mock. |
+| `ORCID_MOCK_ADMIN_TOKEN` | The admin token of a mock started with `ADMIN_TOKEN` or `--admin-token-file`; the round trip sends it as `Authorization: Bearer <token>` on its admin calls. Unset for a mock without a token and for the sandbox. |
 
 Every read prints how many items it checked, for example `A4 works: 3 groups, 4 summaries checked`, so the output shows what a pass covered.
 The client retries a request once after a 429, 502, 503, or 504, waiting for `Retry-After` (at most 30 seconds), and says so when it does.
@@ -802,12 +891,42 @@ It runs only on a manual dispatch (input `job` set to `services-smoke` or `both`
 
 The second minimum viable product (MVP2) is planned to add member-API writes for works and employments, the hosted multi-tenant service, XML and other representations, webhooks, and rate-limit emulation.
 
+## Versioning
+
+orcid-mock follows semantic versioning from `1.0.0`, and `1.0.0` freezes this public surface:
+
+- the command-line commands, flags, and environment variables ([Run it from a checkout](#run-it-from-a-checkout));
+- the admin API ([The admin API](#the-admin-api));
+- the users-file schema, [`fixtures/users.schema.json`](fixtures/users.schema.json), with its limits;
+- the package exports in [`package.json`](package.json) (`orcid-mock`, `orcid-mock/bootstrap`, `orcid-mock/server`, and the two fixture files);
+- the image tags ([As a container](#as-a-container));
+- the GitHub Action's inputs and outputs ([`action.yml`](action.yml));
+- the public interfaces of the two helpers, `orcid-mock-testing` on npm and on PyPI ([Test helpers](#test-helpers)).
+
+An additive change to that surface is a minor version.
+A fidelity correction, which makes the mock answer more like ORCID does, is also a minor version, and the release notes call it out, because a test that relied on the old answer may need a change.
+Anything that breaks the named surface is a major version.
+[`SECURITY.md`](SECURITY.md) says which versions get security fixes, and [`RELEASING.md`](RELEASING.md) how a release is cut.
+
+### Upgrading to 1.1.0
+
+1.1.0 adds the self-hosted Worker (path 3) and an optional admin token; paths 1 and 2 behave as before unless you set the token, except for two changes below: the 2,000-character cap, a fidelity correction ([Versioning](#versioning)), and the bounds on stored codes, sessions, and tokens.
+
+- The admin token is optional for local and CI use: without `ADMIN_TOKEN` or `--admin-token-file`, the admin API needs none, as in 1.0.0.
+  The Worker requires it.
+- A `401 {"error":"unauthorized"}` from the admin API means the mock you reach has a token: set `ORCID_MOCK_ADMIN_TOKEN` to it, and the helpers and the conformance suite send it.
+  The helpers send it from `1.1.0` on, so an earlier helper cannot manage a mock that has a token.
+- `/oauth/authorize` now refuses a `nonce` or a `redirect_uri` longer than 2,000 characters, because ORCID cannot store one (its `nonce` column holds 2,000 characters, its `redirect_uri` column 355):
+  such a `nonce` goes back to the redirect URI as `#error=invalid_request`, and such a `redirect_uri` is the `400` of an unregistered one.
+- In every mode, expired codes and sessions are deleted as new ones are written, and each client keeps its newest 10,000 tokens, so a mock that has issued more since its last reset has deleted that client's oldest ([OAuth: where ORCID is undocumented or unobserved](#oauth-where-orcid-is-undocumented-or-unobserved)).
+- The Worker entry is no longer a portability check: `src/worker.ts` and `wrangler.toml` are the self-hosted mode, and the binding `TENANT`, the class `OrcidMockTenant`, and the storage it writes are part of the public surface from 1.1.0 on ([ADR 0011](.context/decisions/0011-cloudflare-durable-objects-hosting.md)).
+
 ## Contributing
 
 Report a vulnerability privately, as [`SECURITY.md`](SECURITY.md) describes.
 Maintainers cut releases as [`RELEASING.md`](RELEASING.md) describes.
 
-Bun for JavaScript and TypeScript and `uv` for Python, never `npm`, `npx`, or `pip`, except the npm command line in the Release workflow's `npm` job, which publishes through npm trusted publishing ([ADR 0010](.context/decisions/0010-npm-trusted-publishing.md)).
+Bun for JavaScript and TypeScript and `uv` for Python, never `npm`, `npx`, or `pip`, except the npm command line in the Release workflow's `npm` job, which publishes through npm trusted publishing ([ADR 0010](.context/decisions/0010-npm-trusted-publishing.md)), and the owner's npm commands run by hand through npm's web login with no token: a new package's first publish, a deprecation, or a dist-tag move the `npm` job prints ([ADR 0021](.context/decisions/0021-npm-hand-publish.md)).
 Each gate is green before a commit:
 
 | Where | Gates |

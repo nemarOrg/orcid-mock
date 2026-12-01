@@ -1,6 +1,6 @@
 # Architecture Decision Record (ADR) 0004: OAuth surface and orcid-mock choices
 
-**Status:** accepted
+**Status:** accepted; amended by [ADR 0012](0012-durable-object-store.md), which refuses a `nonce` or `redirect_uri` longer than 2,000 characters at `/oauth/authorize`
 **Date:** 2026-10-01
 **Owner:** Seyed Yahya Shirazi
 

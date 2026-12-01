@@ -1,6 +1,6 @@
 # Architecture Decision Record (ADR) 0009: The admin API guard, and what admin changes do to live state
 
-**Status:** accepted; amends [ADR 0007](0007-record-api-fidelity-and-deviations.md) and [ADR 0008](0008-client-helpers.md)
+**Status:** accepted; amends [ADR 0007](0007-record-api-fidelity-and-deviations.md) and [ADR 0008](0008-client-helpers.md); amended by [ADR 0014](0014-admin-token-baseline-and-body-cap.md), which adds an optional bearer token after the `Origin` and `Host` rules and enforces all three in a `fetch` wrapper before Hono's router, keeping the middleware as a second layer
 **Date:** 2026-10-02
 **Owner:** Seyed Yahya Shirazi
 

@@ -54,17 +54,24 @@ export interface SignedInTokenBody {
 
 /**
  * The reply to a client-credentials grant, keys in the order written: there is no user, so no
- * `name` and an explicit `orcid` null, and no `refresh_token` (ADR 0019).
+ * `name`, an `orcid` that is the empty string, and no `refresh_token` (ADR 0019 and 0020).
  */
 export interface ClientCredentialsTokenBody {
   access_token: string;
   scope: string;
-  orcid: null;
+  /**
+   * Always `""`: sandbox.orcid.org wrote the empty string in conformance run 46457195670 on
+   * 2026-11-30, and ORCID's registry treats a blank `orcid` as a token without a user (ADR 0020).
+   */
+  orcid: "";
   token_type: "bearer";
   expires_in: number;
 }
 
-/** The response body; `orcid` tells the two replies apart. */
+/**
+ * The response body. Both replies carry `orcid` as a string, so `name` and `refresh_token`, which
+ * only a signed-in reply has, tell the two apart.
+ */
 export type TokenResponseBody = SignedInTokenBody | ClientCredentialsTokenBody;
 
 /**
@@ -73,11 +80,13 @@ export type TokenResponseBody = SignedInTokenBody | ClientCredentialsTokenBody;
  * https://github.com/ORCID/ORCID-Source/blob/0a3c899794a694441c89ac47e29cbcc40de0721b/orcid-core/src/main/java/org/orcid/core/oauth/authorizationServer/AuthorizationServerUtil.java#L341-L344
  * That server's source is not public (ADR 0004), so each order is the one observed, written out
  * as a literal (ADR 0019):
- * - Client credentials: `access_token`, `scope`, `orcid` (null), `token_type`, `expires_in`, with
- *   no `name` and no `refresh_token`, as sandbox.orcid.org answered in conformance run 46390274230
- *   on 2026-11-30 (https://github.com/nemarOrg/orcid-mock/actions/runs/46390274230). ORCID's
- *   current tutorial shows the same five keys, in another order, with `"token_type":"bearer"`,
- *   `"expires_in":631138518`, `"scope":"/read-public"`, and `"orcid":null`
+ * - Client credentials: `access_token`, `scope`, `orcid`, `token_type`, `expires_in`, with no
+ *   `name` and no `refresh_token`, as sandbox.orcid.org answered in conformance run 46390274230
+ *   on 2026-11-30 (https://github.com/nemarOrg/orcid-mock/actions/runs/46390274230). Its `orcid`
+ *   is the empty string, as conformance run 46457195670 observed on 2026-11-30
+ *   (https://github.com/nemarOrg/orcid-mock/actions/runs/46457195670, ADR 0020). ORCID's current
+ *   tutorial shows the same five keys, in another order, with `"token_type":"bearer"`,
+ *   `"expires_in":631138518`, `"scope":"/read-public"`, and an out-of-date `"orcid":null`
  *   (https://info.orcid.org/documentation/api-tutorials/api-tutorial-read-data-on-a-record/,
  *   read 2026-11-30), and RFC 6749 section 4.4.3 says "A refresh token SHOULD NOT be included".
  * - Authorization code: `access_token`, `refresh_token`, `scope`, `name`, `orcid`, `token_type`,
@@ -110,11 +119,13 @@ export async function buildTokenResponse(input: TokenResponseInput): Promise<Tok
   const scope = formatScopes(token.scopes);
   if (user === null) {
     // The token record holds a refresh token, which the `Store` contract requires of every token,
-    // and the reply leaves it out (ADR 0019).
+    // and the reply leaves it out (ADR 0019). The record's `orcid` stays null, which tells the
+    // record API and the store that the token has no user; the reply writes the empty string,
+    // as ORCID's sandbox does (ADR 0020).
     return {
       access_token: token.access_token,
       scope,
-      orcid: null,
+      orcid: "",
       token_type: "bearer",
       expires_in: EXPIRES_IN_SECONDS,
     };

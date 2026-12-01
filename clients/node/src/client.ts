@@ -2,13 +2,14 @@
 // It has no dependencies; the Testcontainers module and the Playwright fixture build on it.
 //
 // It talks through `node:http` and `node:https` with an agent of its own, not through `fetch`:
-// Bun's `fetch` honors HTTP_PROXY and ALL_PROXY even for localhost (Bun 1.4.2 sends a request to
+// Bun's `fetch` honors HTTP_PROXY and ALL_PROXY even for localhost (Bun 1.4.5 sends a request to
 // http://localhost:9700 to the proxy unless NO_PROXY names it), and Node's `fetch` and global agent
 // do the same when NODE_USE_ENV_PROXY is set. A proxy must not capture the traffic to a mock on
 // this machine, and neither runtime's own agent can be told to ignore the environment per request.
 import type { IncomingHttpHeaders } from "node:http";
 import { Agent as HttpAgent, request as httpRequest } from "node:http";
 import { Agent as HttpsAgent, request as httpsRequest } from "node:https";
+import { ADMIN_TOKEN_VARIABLE, adminTokenProblem, resolveAdminToken } from "./shared.js";
 
 /** The users-file visibility levels. */
 export type Visibility = "public" | "limited" | "private";
@@ -97,7 +98,15 @@ export const STARTER_REDIRECT_URI = "http://localhost:3000/callback";
 export interface OrcidMockClientOptions {
   /** Per-request timeout. Default 30 seconds. */
   timeoutMs?: number;
+  /**
+   * The admin API's bearer token, for a mock started with `ADMIN_TOKEN` or `--admin-token-file`.
+   * Default: `ORCID_MOCK_ADMIN_TOKEN`; with neither, no `Authorization` header is sent. An empty
+   * string counts as not given. A token that is not all visible ASCII throws an `OrcidMockError`.
+   */
+  adminToken?: string;
 }
+
+const ADMIN_PREFIX = "/__admin";
 
 interface Reply {
   status: number;
@@ -132,10 +141,14 @@ export class OrcidMockError extends Error {
 export class OrcidMockClient {
   readonly baseUrl: string;
   readonly #timeoutMs: number;
+  readonly #adminToken: string | undefined;
 
   constructor(baseUrl: string, options: OrcidMockClientOptions = {}) {
     this.baseUrl = baseUrl.replace(/\/+$/, "");
     this.#timeoutMs = options.timeoutMs ?? 30_000;
+    this.#adminToken = resolveAdminToken(options.adminToken);
+    const problem = adminTokenProblem(this.#adminToken);
+    if (problem !== undefined) throw new OrcidMockError(problem, 0, "");
   }
 
   /** `GET /__admin/health`. */
@@ -273,6 +286,10 @@ export class OrcidMockClient {
     const url = new URL(`${this.baseUrl}${path}`);
     const secure = url.protocol === "https:";
     const headers: Record<string, string | number> = {};
+    // Only the admin API takes this token; the OAuth and record endpoints never see it.
+    if (this.#adminToken !== undefined && isAdminPath(path)) {
+      headers.authorization = `Bearer ${this.#adminToken}`;
+    }
     if (body !== undefined) {
       headers["content-type"] = contentType ?? "application/json";
       headers["content-length"] = Buffer.byteLength(body);
@@ -310,6 +327,14 @@ export class OrcidMockClient {
       path,
       body === undefined ? undefined : JSON.stringify(body),
     );
+    if (reply.status === 401 && isAdminPath(path)) {
+      // The server's body is `{"error":"unauthorized"}`; the token itself is never repeated here.
+      const hint =
+        this.#adminToken === undefined
+          ? `the mock requires an admin token: set ${ADMIN_TOKEN_VARIABLE} (or the adminToken option) to the token it was started with`
+          : `the mock refused the admin token: check that ${ADMIN_TOKEN_VARIABLE} (or the adminToken option) is the token it was started with`;
+      throw new OrcidMockError(`${method} ${path} answered 401: ${hint}`, reply.status, reply.text);
+    }
     if (reply.status < 200 || reply.status >= 300) {
       throw new OrcidMockError(
         `${method} ${path} answered ${reply.status}: ${reply.text}`,
@@ -323,4 +348,9 @@ export class OrcidMockClient {
   async #json<T>(method: string, path: string, body?: unknown): Promise<T> {
     return JSON.parse((await this.#request(method, path, body)).text) as T;
   }
+}
+
+/** `/__admin` itself or a path under it, which is what the server guards with the token. */
+function isAdminPath(path: string): boolean {
+  return path === ADMIN_PREFIX || path.startsWith(`${ADMIN_PREFIX}/`);
 }
