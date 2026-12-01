@@ -145,9 +145,15 @@ jobs:
           check(config, "The top level", settings | bindings | {"env"})
           for name, scope in config.get("env", {}).items():
               check(scope, f"[env.{name}]", settings | bindings)
-          named = config.get("env", {}).get(env, {}).get("name") if env else config.get("name")
-          if named != worker:
-              problems.append(f"It names the Worker '{named}' for this environment, not {worker}.")
+          scope = config.get("env", {}).get(env, {}) if env else config
+          if scope.get("name") != worker:
+              problems.append(f"It names the Worker '{scope.get('name')}' for this environment, not {worker}.")
+          # What this environment deploys, for the log: Wrangler's own listing shows neither the
+          # rate limits' namespace ids nor the migrations.
+          objects = [f"{b.get('name')} ({b.get('class_name')})" for b in scope.get("durable_objects", {}).get("bindings", [])]
+          limits = [f"{r.get('name')} (namespace {r.get('namespace_id')})" for r in scope.get("ratelimits", [])]
+          migrations = [str(m.get("tag")) for m in scope.get("migrations", [])]
+          print(f"{worker}: Durable Objects {', '.join(objects) or 'none'}; rate limits {', '.join(limits) or 'none'}; migrations {', '.join(migrations) or 'none'}", file=sys.stderr)
           print(" ".join(problems))
           PY
           )" || fail "wrangler.hosted.toml could not be read as TOML."
