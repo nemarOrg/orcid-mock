@@ -40,6 +40,8 @@ The deploy workflow's gate, a job with no environment and no secret, reads each 
 Production deploys only the highest stable release: a tag `vX.Y.Z` whose commit is a first-parent commit of `main` and which equals `package.json`'s version, and no prerelease; a rollback is a new patch release (the owner's answer QC3).
 The same gate refuses a `wrangler.hosted.toml` with any binding kind but Durable Objects of the Worker's own classes, migrations, variables, observability, and rate limits, so a deploy through the workflow cannot add another binding kind without a reviewed change to the workflow itself; a stolen token used elsewhere is not stopped by it, which leaves the risk below.
 The residual risk is in bindings: "You do not need separate permissions on the bound resources to deploy the Worker", so a compromised hosted deploy could still bind any key-value, object-storage, or database resource of the account (Workers KV, R2, or D1) and read or write another project's data.
+Cloudflare's documentation says nothing either way of a Durable Object binding to another Worker's class (`script_name`) or of a service binding to another Worker, so the security review (step C4) assumes both possible: such a deploy could call `nemar-api`, and its Durable Objects under any name, through their own interfaces.
+The deploy workflow's gate refuses both in `wrangler.hosted.toml`, as it refuses every binding kind above, and a stolen token used elsewhere is not stopped by it.
 That is the cost of Q9's answer, accepted with it.
 
 **Creation.**
@@ -113,7 +115,7 @@ the tag key, the hash-based message authentication code (HMAC) with SHA-256 unde
 and the creator key, HMAC-SHA-256(`K`, `orcid-mock/v1/creator`).
 A tenant id's tag is the first 16 bytes of HMAC-SHA-256 under the tag key over the id's 16 random bytes, which amends ADR 0013, whose tag was computed under `TENANT_ID_KEY` itself.
 A creator pseudonym is HMAC-SHA-256 under the creator key over the decimal `repository_id`, in lowercase hexadecimal.
-Rotating `TENANT_ID_KEY` makes every tenant id fail verification at once (ADR 0013), which is also the way to cut off every tenant; because the creator key derives from it, rotation resets every creator's quota as well.
+Rotating `TENANT_ID_KEY` makes every tenant id fail verification at once (ADR 0013), which is also the way to cut off every tenant, though each tenant's registry row still counts as live until it expires or the operator deletes it; because the creator key derives from it, rotation resets every creator's hourly quota as well.
 The owner rotates it with C6's secret step.
 Until both `TENANT_ID_KEY` and the operator `ADMIN_TOKEN` are set and valid, the hosted Worker answers every request `500 {"error":"misconfigured"}`, naming the missing secret, and addresses no object, as ADR 0014 requires of every Worker entry.
 
@@ -134,7 +136,7 @@ There are no analytics.
 - The global caps bound cost, not fairness: one actor with many repositories can hold all 100 live tenants, renewing them for up to 7 days, and lock everyone else out until the operator finds them by their creator pseudonym and deletes them.
 - The creator pseudonym keeps the repository id out of storage and logs, and only a holder of `TENANT_ID_KEY` can link it to a repository; it changes when the key is rotated, so quotas and registry rows from before a rotation no longer match their creators.
 - Members of the shared account who hold `Metadata Read-Only` or more on a hosted Worker can read its logs and run `wrangler tail` on it, which `invocation_logs = false` does not stop and which shows request URLs, tenant ids included; a tenant id is a bearer secret, so they can learn tenant ids, and SECURITY.md says so.
-- A hosted deploy token reaches only its own Worker, but any key-value, object-storage, or database resource of the account through a binding; the deploy workflow's gate refuses those binding kinds in `wrangler.hosted.toml`, which a stolen token does not stop, and C4 reviews both exposures.
+- A hosted deploy token reaches only its own Worker, but any key-value, object-storage, or database resource of the account through a binding, and, as C4's review assumes, other Workers' Durable Object classes and services; the deploy workflow's gate refuses those binding kinds in `wrangler.hosted.toml`, which a stolen token does not stop.
 - The scheduled probe (C5) creates a tenant every 6 hours, 4 of the 300 daily creations.
 - C2 to C6 build and deploy what this records; the policy text that the owner approves is C4's.
 
