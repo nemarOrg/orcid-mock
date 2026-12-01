@@ -97,6 +97,7 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-01T01:04-08:00 | lead-cp4-2: no schema version 2; hosted request budgets keep the slow paths out of reach | lead | CP2/CP4, plan 5ba495c |
 | 2026-12-01T01:22-08:00 | C1: refused traffic cached per isolate till 00:00 UTC plus a zone rule 200 req/10 s per address; creator pseudonym HMAC-SHA-256 under TENANT_ID_KEY; registry keeps the DO id, delete by digest. A5.8's round also spells out wrangler.toml abbreviations, names the TENANT-binding 500, corrects README:923 | lead | lead-c1-1, lead-c1-2 |
 | 2026-12-01T01:24-08:00 | A6: the fault-only 5xx stand-in stays for exactly three outage cases (one helper, 5xx only, counts requests, commented); web-email-verification gets a name-refresh case that the fetchOrcidName mutation must fail; a mock fault mode carried to CP6 | lead | lead-a6-1 |
+| 2026-12-01T01:42-08:00 | Fix first. F4 real (forged id passes the tag check but reaches an uncreated object, 404): separate keys by HMAC(K,label)/HKDF, ADR 0015 amends ADR 0013. F2: Cloudflare has per-Worker tokens since 2026-09-15, so use per-Worker Editor tokens, owner creates each Worker once; residual N1: a hosted deploy can still bind NEMAR's KV/R2/D1. Also N2 provision only by RPC, N3 define the digest, N4 tail shows tenant ids, N5 lockfile-pinned Wrangler, N6 OIDC checks. Owner questions QA (deploy credentials) and QB (account roles) | advisor | advisor consult 1, lead tier, on C1 PR #150 findings 2 and 4 |
 
 ## Log
 

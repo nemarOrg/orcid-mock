@@ -126,6 +126,8 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | Q9 | CP2 | Which Cloudflare account and plan host it? | Dedicated account on Workers Paid with a billing alert and the kill switches (Recommended) / dedicated account on Free / NEMAR's existing account | none | 2027-01-08 | answered | Neither dedicated option: the existing organization Cloudflare account that hosts NEMAR and other projects; no second account (owner, 2026-12-01) (owner, 2026-12-01T00:02-08:00) |
 | Q10 | CP2 | Who approves the hosted service's policy text? | You, from C4's draft (Recommended) / NEMAR institutional review as well | none | 2027-01-08 | answered | The owner approves, from C4's draft (owner, 2026-12-01) (owner, 2026-12-01T00:02-08:00) |
 | Q15 | C1 | Is the shared lab Cloudflare account (Q9) on Workers Paid? Yes or no only | Yes, Workers Paid / No, Free plan (lead re-plans path 4) | none | 2026-12-08T00:00 | answered | Yes, Workers Paid (owner, 2026-12-01) (owner, 2026-12-01T01:04-08:00) |
+| QA | C6 | Deploy credentials for the hosted Workers on the shared account? | Per-Worker tokens, you create each Worker once (Recommended) / Account-wide Workers Scripts Edit / A dedicated account | none | 2026-12-08T00:00 | open |  |
+| QB | C6 | Do you hold the account roles to create per-Worker tokens and Workers (Super Admin or API Token Provisioning, plus Workers Admin)? | Yes (Recommended) / No, someone else runs C6 steps 1, 2, 5 / No, use a dedicated account | none | 2026-12-08T00:00 | open |  |
 
 ## Proposals
 
