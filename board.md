@@ -47,7 +47,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 
 | Item | Limit | Used | Resets | Notes |
 |---|---|---|---|---|
-| Agents today | 60 | 55 | daily | owner raised to 60 on 2026-11-30 19:3x (in session); was 30 (template 40) |
+| Agents today | 60 | 56 | daily | owner raised to 60 on 2026-11-30 19:3x (in session); was 30 (template 40) |
 | Agents this wave | 15 | 0 | wave | template default; no named waves in this plan (D13); applies only if a checkpoint names one |
 | Advisor consults | 10 | 0 | never | whole plan; lead tier, or Fable on the plan's frontier triggers (section 0.6); each also spends Agents today |
 
@@ -103,7 +103,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | A2.4 | [Client-credentials orcid (ADR 0020)](../orcid-mock-plan/.context/plans/production/cards/A2.4.md) | - | worker | network | claude-worker | done | - | 124 | r1 clean, 3 nits fixed; manager verified | 2026-11-30T07:46 | 4h | merged a44c951 (#124); sandbox 46464060382 green, 12 checked, T1 pass |
 | A5.5 | [Track A seam fixes, ADR 0021](../orcid-mock-plan/.context/plans/production/cards/A5.5.md) | - | worker | network | claude-worker | done | A5.2 | 127 | r1 fix first (lead-a55-1); fix round verified by manager | 2026-11-30T19:15 | 4h | merged 9cbe22c (#127); delta seam review of goals 6-7 running (A5.2's reviewer) |
 | A5.6 | [Release records, ADR 0022](../orcid-mock-plan/.context/plans/production/cards/A5.6.md) | - | worker-light | network | claude-worker | done | A5.4 | 131 | r1 fix first; fix round verified by manager | 2026-11-30T21:30 | 2h | merged dd42b42 (#131); next epic sync takes ADR 0022 in by script |
-| B6.1 | [Sweep expired codes and sessions, cap tokens](../orcid-mock-plan/.context/plans/production/cards/B6.1.md) | - | worker-hard | network | claude-worker | review | - | 133 | - | 2026-11-30T21:40 | 1d | lead-b61-1 accepted 6a510f6 and cost; r1 panel of 2 (code+tests; errors+seam), Opus medium |
+| B6.1 | [Sweep expired codes and sessions, cap tokens](../orcid-mock-plan/.context/plans/production/cards/B6.1.md) | - | worker-hard | network | claude-worker | review | - | 133 | r1 panel (2): no critical/important; 6 suggestions, 2 nits | 2026-11-30T21:40 | 1d | fix round 1 with the worker (8 items) |
 
 ## Questions
 
