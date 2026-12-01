@@ -64,7 +64,7 @@ Tags, publishing, deploys, account and secret settings, and the release freeze s
 |---|---|---|
 | P0, the pack PR from `docs/production-plan` (it also changes `AGENTS.md` and `.context/plan.md`) | the manager, under the owner's rule (it merged #69 on 2026-11-28) | regular merge |
 | A later checkpoint docs PR from `docs/production-plan` | the manager, after a one-reviewer review | regular merge |
-| A Track A step PR into `main` that is not a release cut (A1.1 to A1.6, A2.3, A2.4, A4.1, A5.1, A5.5) | the manager, after the merge gate | squash |
+| A Track A step PR into `main` that is not a release cut (A1.1 to A1.6, A2.3, A2.4, A4.1, A5.1, A5.5, A5.6) | the manager, after the merge gate | squash |
 | An Epic B or Epic C phase PR into its epic branch | the manager, after the merge gate | squash |
 | A review-fix or lead fix-card PR into the branch it fixes | the manager, after its review | squash |
 | A release-cut PR (A3.1, A4.2, A5.3, B7, C8): the version bump that the owner tags next | the manager, after the merge gate and outside a release freeze, before the owner step that follows, which then skips its merge step | squash |
@@ -419,6 +419,12 @@ Goal and gate as A3.1, for `1.0.0`; the same PR deletes README's prerelease para
 **A5.4 Owner: tag `v1.0.0` and the post-release checks** · host `owner` · depends A5.3 · [card](cards/A5.4.md)
 Goal: `1.0.0` is public, the floating tags point at it, `next` no longer points below it, and paths 1 and 2 meet section 1.
 Gate: the registry checks for `1.0.0` (npm `latest` and `next`, PyPI, anonymous manifests for `1.0.0`, `1`, and `latest`), `git ls-remote https://github.com/nemarOrg/orcid-mock refs/tags/v1 'refs/tags/v1.0.0^{}'` shows one commit, `gh attestation verify oci://ghcr.io/nemarorg/orcid-mock:1.0.0 --repo nemarOrg/orcid-mock` succeeds, and the services smoke run on `:1` exits 0.
+
+**A5.6 Release records after `1.0.0`, ADR 0022** · host `claude` · tier worker-light · depends A5.4 · [card](cards/A5.6.md)
+Goal: `RELEASING.md` and the decision records say that a pushed `v*.*.*` tag publishes with no environment approval (decision D19), and that `1.0.0` is out.
+Written by the lead on 2026-11-30 after A5.4 (ruling lead-rel-2), with PR #128's two review notes (line 7 of `RELEASING.md`, and "Done" notes on checklist items 10 and 11).
+Gate: `SERVER_GATES`; the card's greps.
+Owns: ADR 0022 (new), the status lines and index entries of ADRs 0005 and 0010, and in `RELEASING.md` line 7, "Cutting a release" step 4, and owner checklist items 4, 5, 10, and 11.
 
 **A6 Adopt orcid-mock in nemar-cli (#17)** · host `claude` · tier worker · depends A5.4 · **outline** · [card](cards/A6.md)
 Goal: no nemar-cli backend test starts its own ORCID stand-in; they use `orcid-mock` pinned to `1.0.0`.
