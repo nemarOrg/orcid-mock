@@ -272,3 +272,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-30T19:33-08:00 | cleanup at owner's ask: deleted ~/.wrangler/logs files older than 2026-11-30 (219M, 29k files); worktrees kept (a5-5 PR open, epic-worker for Epic B) |
 | 2026-11-30T19:40-08:00 | A5.5 merged 9cbe22c (#127) after manager verified fix round 1 at 90c12ac (checks green); worktree removed; delta seam review dispatched |
 | 2026-11-30T19:40-08:00 | A5.2 delta seam review: goals 6 and 7 met, no new findings, verdict ready; open owner item: deprecate 0.0.0-stage (A5.4 step 6) |
+| 2026-11-30T19:50-08:00 | A5.3 PR #128 opened; patch notes: card acceptance should say uvx uv@PIN lock --check; dry run's 'Empty workdir' warning is the pypi job's setup-uv with no checkout (benign, also optional ignore-empty-workdir) |
