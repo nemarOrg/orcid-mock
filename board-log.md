@@ -79,6 +79,7 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-30T08:25-08:00 | lead-b4-3: S4 rejection accepted; document the up-to-300s old-token window and rotation with --durable-objects-code-update-mode immediate in SECURITY.md and README path 3; B5 checks rotation (9626b6c) | lead |  |
 | 2026-11-30T08:25-08:00 | lead-b4-4: 39772da retry is not a weakened assertion; untested Worker catch (S1, S2) accepted as unchecked | lead |  |
 | 2026-11-30T08:50-08:00 | Owner: pushes tag v1.0.0-rc.2 personally after adding both npm trusted publishers (A4.3) | owner |  |
+| 2026-11-30T19:06-08:00 | Runbook section 9 exception: the manager runs B5 itself (wrangler login with the owner approving in the browser, deploy, secret put via stdin from a 0600 file never printed, delete of orcid-mock-scratch), and later Cloudflare steps once the lead names this exception in the runbook; npm and GitHub environment approvals stay the owner's | owner | owner, in session 2026-11-30 19:1x: 'You can drive all of those for me'; structured answer 'Yes, and future deploys too' |
 
 ## Log
 
