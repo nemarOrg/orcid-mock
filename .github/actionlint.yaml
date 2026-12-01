@@ -1,0 +1,14 @@
+# actionlint configuration. actionlint finds it here when run from anywhere in the repository:
+#
+#   actionlint .github/workflows/*.yml
+#
+# Every ignore is a finding that was looked at and accepted, with the reason beside it.
+paths:
+  # The real deploy jobs queue behind each other with `concurrency.queue: max`, so a later deploy,
+  # a kill-switch flip included, never cancels or replaces one that waits (GitHub's workflow syntax,
+  # "Queueing multiple pending runs"). actionlint 1.7.12, the latest release on 2026-12-01, does not
+  # know the key yet: rhysd/actionlint issues 654 and 657 are open. Only that message is ignored, and
+  # only in this file.
+  .github/workflows/deploy-hosted.yml:
+    ignore:
+      - 'unexpected key "queue" for "concurrency" section'

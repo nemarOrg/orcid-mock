@@ -1,0 +1,9 @@
+{
+  "name": "orcid-mock-deploy",
+  "private": true,
+  "description": "The exact Wrangler that deploy-hosted.yml deploys the hosted Workers with, apart from the repository's test pin (ADR 0011; RELEASING.md, Pins)",
+  "license": "MIT",
+  "devDependencies": {
+    "wrangler": "4.168.0"
+  }
+}

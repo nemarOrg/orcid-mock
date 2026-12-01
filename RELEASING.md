@@ -101,6 +101,86 @@ A `coverage` job in the same workflow compares the names in `SHA256SUMS` with th
 Before then, remove its matrix entry from `smoke-binaries.yml` and put `orcid-mock-darwin-x64` in the `UNEXECUTED` variable of the `coverage` job, or every release and every packaging change will queue on a runner label that no longer exists.
 Add the same fact to [ADR 0005](.context/decisions/0005-distribution-and-release.md), whose amendment already says that nothing can execute the darwin x64 binary in CI after that date.
 
+## The hosted service
+
+The hosted mode (path 4, from `1.2.0`) runs as two Cloudflare Workers on the lab organization's shared Cloudflare account, each with its own Durable Objects, secrets, hostname, and deploy token ([ADR 0015](.context/decisions/0015-hosted-policy.md)):
+`orcid-mock-hosted-staging`, the `staging` environment of [`wrangler.hosted.toml`](wrangler.hosted.toml), and `orcid-mock-hosted`, production, its top level.
+Only [`deploy-hosted.yml`](.github/workflows/deploy-hosted.yml) deploys them.
+For each Worker, the owner does three things by hand, once and in this order (step C6 of the production plan):
+creates the Worker, because a token limited to one Worker can update it but cannot create it;
+attaches its hostname under the dedicated domain as a Custom Domain, which creates the hostname's Domain Name System record and certificate;
+and creates its deploy token, the `Editor` role on that one Worker, expiring within 90 days, with no zone permission, because a deploy places no route.
+
+| Setting | Kind | What it holds |
+|---|---|---|
+| `hosted-staging` | GitHub environment | A required reviewer, admin bypass off, and the deployment branches `main` and the Epic C branch; the secrets `CLOUDFLARE_API_TOKEN` (staging's token) and `CLOUDFLARE_ACCOUNT_ID`; the variable `HOSTED_HOSTNAME` (staging's bare hostname). |
+| `hosted-production` | GitHub environment | A required reviewer, admin bypass off, and the deployment tags `v*.*.*` only; the same two secrets, with production's token; the variable `HOSTED_HOSTNAME` (production's bare hostname). |
+| `HOSTED_HOSTNAME_STAGING`, `HOSTED_HOSTNAME_PRODUCTION` | Repository variables | The hostnames the probe reads; a Worker is probed on schedule once its variable is set. |
+| `TENANT_ID_KEY`, `ADMIN_TOKEN` | Each Worker's secrets, in Cloudflare | Set by the owner in a terminal, never by a workflow (below). |
+
+Unlike the `release` environment ([ADR 0022](.context/decisions/0022-release-without-approval.md)), both hosted environments require a reviewer and keep "Allow administrators to bypass configured protection rules" off, because a hosted deploy writes to an account that other projects share; the workflow refuses to deploy through either one otherwise.
+
+### How a deploy runs
+
+- **The gate.** Every run starts with a `gate` job that has no environment and no secret and installs nothing, and that fails, rather than skips, on anything it refuses, so a refused run never reaches an environment's approval.
+  It checks the ref (below); that `wrangler.hosted.toml` names each environment's Worker; and that the file has no binding kind but Durable Objects of the Worker's own classes, migrations, `vars`, `observability`, and rate limits, because a deploy token can bind any key-value, object-storage, or database resource of the shared account.
+  For a real deploy, it reads the environment through GitHub's interface and refuses unless the environment exists, requires a reviewer, has a deployment branch or tag policy, and keeps admin bypass off; it logs only the rule types and counts.
+  A dry run only reports what that check would find.
+- **Staging** is a hand dispatch from the Epic C branch until it merges, and from `main` after:
+  `gh workflow run deploy-hosted.yml --repo nemarOrg/orcid-mock --ref feature/issue-137-epic-hosted -f environment=staging`, or `--ref main`.
+  The run waits for the `hosted-staging` reviewer, then deploys.
+- **Production** deploys from a release tag `vX.Y.Z`, in digits only; a prerelease tag such as `v1.2.0-rc.1` starts nothing.
+  Pushing the tag starts the Release workflow and, beside it, `deploy-hosted.yml`, whose gate requires that the run's commit is a first-parent commit of `main`, that the tag is `v` and `package.json`'s version, and that it is the highest such tag in the repository: production runs only the highest stable release, and a rollback is a new patch release.
+  The production job then waits for the `hosted-production` reviewer, who approves only after confirming that the run's commit is `main`'s and that the tag's Release run is green.
+  `1.2.0`'s tag is the first: after the reviewer approves, it deploys production.
+- Each deploy installs the Worker's runtime dependencies (`--production`, so not the tests' Wrangler) and the deploy's own Wrangler from `deploy/` ([Pins](#pins)) in steps that hold no token,
+  and runs `wrangler deploy` with `--name` set to that Worker, `PUBLIC_BASE_URL` set to `https://HOSTED_HOSTNAME`, both kill switches, and `--durable-objects-code-update-mode immediate`, and with no route, so the Worker's Custom Domain stays as the owner attached it.
+  The token and the account id reach only that last step, and neither is printed.
+  The Worker's secrets survive a deploy; a variable set in the dashboard does not.
+  No deploy sets a `TEST_ONLY_` setting, with which the Worker answers `500`.
+  Real deploys to one environment queue behind each other, and none is cancelled or replaced while it waits, a kill-switch flip included.
+- **A dry run**, `-f dry-run=true`, runs from any branch: it bundles the Worker with the same arguments and a placeholder hostname under `.invalid`, with `--dry-run`, so nothing is uploaded, and it uses no environment and no secret.
+
+### How to flip a kill switch
+
+`CREATION_ENABLED` (creating tenants) and `SERVING_ENABLED` (every tenant request) are deploy variables, and each answers `503` while it is `false`, so a switch is a deploy.
+Real deploys to one environment queue behind each other, so before dispatching a flip, reject any run that is waiting in that environment's group, `deploy-hosted-production` (or `deploy-hosted-staging`), such as a tag's deploy awaiting approval (the run's page, Review deployments, Reject), or the flip waits behind it.
+For production, dispatch on the current release tag, the highest `vX.Y.Z`, and approve the run:
+`gh workflow run deploy-hosted.yml --repo nemarOrg/orcid-mock --ref vX.Y.Z -f environment=production -f serving=false`, or `-f creation=false`.
+For staging, the same with `-f environment=staging` and `--ref feature/issue-137-epic-hosted` until Epic C merges, then `--ref main`.
+The switch takes effect at once, because the immediate code update restarts every Durable Object on the new version.
+
+- Every deploy sets both switches, and an input left out is `true`, so a dispatch names each switch that must stay `false`; to turn one back on, dispatch with it `true`.
+- A pushed tag deploys with both switches on, so while a switch must stay off, reject the tag's run and dispatch on the new tag with the switch off instead.
+- To check a switch from outside: while `SERVING_ENABLED` is `false`, a tenant request answers `503` before its id is checked, so `curl -s -o /dev/null -w '%{http_code}\n' "https://HOSTED_HOSTNAME/t/$(openssl rand -hex 32)/"` prints `503`, and `404` once serving is back on;
+  while `CREATION_ENABLED` is `false`, `curl -s -o /dev/null -w '%{http_code}\n' -X POST "https://HOSTED_HOSTNAME/tenants"` prints `503`, and `401` once creation is back on, because that request carries no token.
+- `GET /tenants/metrics`, with the Worker's operator token, reports `creation_enabled` and `serving_enabled` as the Worker reads them.
+- A probe that runs while either switch is off fails, by design: during a drill, that red run is expected, and the probe passes again once both are on.
+
+### How to rotate a token
+
+Each deploy token expires within 90 days.
+Before it does, the owner creates its replacement in Cloudflare with the same policy (the `Editor` role on that one Worker, no zone permission, expiring within 90 days; step C6),
+stores it with `gh secret set CLOUDFLARE_API_TOKEN --env hosted-staging --repo nemarOrg/orcid-mock` (or `--env hosted-production`), pasting the value at the prompt and never as an argument,
+proves it with a deploy (for production, a dispatch on the current release tag with the switches as they are),
+and then deletes the old token in Cloudflare.
+An expired token fails the deploy step and changes nothing.
+
+`TENANT_ID_KEY` and the operator `ADMIN_TOKEN` are each Worker's own secrets.
+The owner sets or rotates one in a terminal, from a file and on standard input, never as an argument, with the deploy's Wrangler:
+`bun x wrangler@4.168.0 secret put NAME --config wrangler.hosted.toml --env staging`, without `--env staging` for production, and with `CLOUDFLARE_ACCOUNT_ID` exported in that shell;
+then a deploy restarts every object on the new value.
+Rotating `TENANT_ID_KEY` cuts off every tenant and resets every creator's quota (ADR 0015).
+
+### The probe
+
+[`probe-hosted.yml`](.github/workflows/probe-hosted.yml) runs [`scripts/probe-hosted.sh`](scripts/probe-hosted.sh) every 6 hours for each Worker whose repository variable is set, and by hand with `gh workflow run probe-hosted.yml --repo nemarOrg/orcid-mock -f environment=staging` (or `production`, the default; add `--ref feature/issue-137-epic-hosted` until Epic C merges).
+It holds no secret: it creates a tenant with the job's GitHub Actions OpenID Connect token, whose audience is the Worker's name, loads the starter fixture, runs the conformance suite against the tenant with `CONFORMANCE_REQUIRE_ITEMS=1`, and checks that a made-up tenant id answers `404`; the tenant expires after 24 hours.
+Only the script's token request can mint an OpenID Connect token: the install and the suite run without the variables that allow one.
+The tenant id, its admin token, and the OpenID Connect token are masked in the log, each after its form is checked.
+A failed run is the uptime alert; GitHub sends a scheduled run's failure notice to the user who last changed the workflow's `cron` line, or who last turned the workflow back on.
+GitHub turns off a public repository's scheduled workflows after 60 days with no activity in it; turn the probe back on in the Actions tab.
+
 ## Pins
 
 ### What Dependabot proposes
@@ -108,8 +188,11 @@ Add the same fact to [ADR 0005](.context/decisions/0005-distribution-and-release
 Each proposal waits seven days after the release, and each is a pull request to review, not an automatic merge.
 
 - **GitHub Actions:** the full commit hash and the version comment of every `uses:` line in `.github/workflows/`.
-- **Bun packages:** the exact dependencies in `package.json` and in `clients/node/package.json`, with their lockfiles.
+- **Bun packages:** the exact dependencies in `package.json`, in `clients/node/package.json`, and in `deploy/package.json`, with their lockfiles.
   That includes `@types/bun`, which must not be merged alone: see the Bun row below.
+  It also includes the hosted deploy's Wrangler in `deploy/` (4.168.0, published 2026-11-24), apart from the repository's own Wrangler 4.116.0, which only the tests use ([ADR 0011](.context/decisions/0011-cloudflare-durable-objects-hosting.md)).
+  Before merging a proposal for it, check that `deploy/node_modules/.bin/wrangler deploy --help` still lists `--durable-objects-code-update-mode` and that its `engines.node` admits the pinned Node 24, dispatch a dry run (`-f dry-run=true`) for each environment on the proposal's branch, and change the version in this item and in the `secret put` command of [The hosted service](#the-hosted-service).
+  `deploy/bunfig.toml` keeps the seven-day rule for a `bun install` or `bun add` run there by hand, which the root `bunfig.toml` does not reach.
 - **Python packages:** the dependencies of `clients/python` and `uv.lock`.
 
 ### What stays manual
@@ -127,7 +210,7 @@ For the Docker Hub images (every pinned image except distroless), `curl -s https
 | Alpine image (`ALPINE_IMAGE`), with its digest | `smoke-binaries.yml` | The same, for `alpine:<tag>`. |
 | Bun | `packageManager` and `@types/bun` in `package.json` and in `clients/node/package.json`; the `oven/bun` tag and digest in `Dockerfile` | These five move together, in one pull request: when Dependabot proposes `@types/bun`, add the rest to its branch (or bump all five by hand), then run `bun install` in both directories to refresh the lockfiles. The workflows read the version from `package.json`. |
 | `setup-uv` `version` (uv itself) | every `astral-sh/setup-uv` step in `ci.yml` and `release.yml` | Change them all to the same release (`grep -n 'version: "0' .github/workflows/*.yml` finds them), and run `uv lock --check` in `clients/python`. |
-| Node | the two `node-version` lines of `actions/setup-node` in `ci.yml` (24 and 22), and the one in the `npm` job of `release.yml` (24) | Take the newest release of each line from <https://nodejs.org/dist/index.json> that is at least seven days old. The Node 24 value in `release.yml` moves with `ci.yml`'s, in the same pull request. The helper's `engines.node` (`>=22`) is the range it supports, not a pin. |
+| Node | the two `node-version` lines of `actions/setup-node` in `ci.yml` (24 and 22), the one in the `npm` job of `release.yml` (24), and the one in each job of `deploy-hosted.yml` (24) | Take the newest release of each line from <https://nodejs.org/dist/index.json> that is at least seven days old. The Node 24 values in `release.yml` and `deploy-hosted.yml` move with `ci.yml`'s, in the same pull request. The helper's `engines.node` (`>=22`) is the range it supports, not a pin. |
 | npm (`NPM_VERSION`) and its integrity (`NPM_INTEGRITY`, `5Cf+jE+XctbhH/zjOOqXC+ity7eec/Tkk4Ql38tf6w+1htp2wYPHmE4c1R1Es3DY227Ac14+SLrlYJwkBicbTg==` for 11.21.3) | `release.yml`, the `npm` job | Take the newest npm 11 release that is at least seven days old (`curl -s https://registry.npmjs.org/npm \| jq -r '.time \| to_entries[] \| select(.key \| test("^11\\.[0-9]+\\.[0-9]+$")) \| "\(.value) \(.key)"' \| sort \| tail -3`), never below 11.21.0, which managing dist-tags under OpenID Connect (OIDC) needs; set `NPM_INTEGRITY` to its `dist.integrity` in the same commit (`curl -s https://registry.npmjs.org/npm/VERSION \| jq -r .dist.integrity`, without the `sha512-` prefix), and the integrity in this row with it; check that its `engines.node` admits the pinned Node 24, and that a release dry run's `npm` job prints the new version and that its tarball matches `NPM_INTEGRITY`. |
 | zizmor | `uvx zizmor@<version>` in `ci.yml`, and the comment in `.github/zizmor.yml` | Change both, run `uvx zizmor@<version> --offline .github/workflows action.yml`, and fix or document any new finding. |
 

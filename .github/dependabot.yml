@@ -1,6 +1,7 @@
 # Version updates for what Dependabot can see: GitHub Actions (pinned by full commit hash), Bun
-# packages (exact versions in package.json and bun.lock) for the server and for the Node helper in
-# clients/node, and Python packages for the Python helper in clients/python (uv.lock).
+# packages (exact versions in package.json and bun.lock) for the server, for the Node helper in
+# clients/node, and for the hosted deploy's Wrangler in deploy/, and Python packages for the Python
+# helper in clients/python (uv.lock).
 #
 # The `docker` entry reads the Dockerfile's two `FROM image:tag@digest` lines and proposes new tags
 # and digests for both base images. The image digests and tool versions written into the workflows,
@@ -9,8 +10,8 @@
 #
 # Every update waits seven days after its release before Dependabot proposes it, so a compromised
 # release has a week to be caught first. The cooldown applies to version updates only: security
-# updates are not delayed. bunfig.toml holds the same seven-day rule for `bun install`, and
-# clients/python/pyproject.toml the same for uv (`exclude-newer`).
+# updates are not delayed. bunfig.toml (and deploy/bunfig.toml) holds the same seven-day rule for
+# `bun install`, and clients/python/pyproject.toml the same for uv (`exclude-newer`).
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -49,6 +50,17 @@ updates:
 
   - package-ecosystem: bun
     directory: /clients/node
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: chore
+
+  # The exact Wrangler that deploy-hosted.yml deploys with, apart from the repository's test pin
+  # above, so it has no Miniflare ignore (ADR 0011).
+  - package-ecosystem: bun
+    directory: /deploy
     schedule:
       interval: weekly
     cooldown:

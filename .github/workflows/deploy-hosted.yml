@@ -1,0 +1,422 @@
+name: Deploy hosted
+
+# The hosted service (path 4, from 1.2.0) is deployed only from here; the one deploy by hand is the
+# owner's creation of each hosted Worker, once (Architecture Decision Record (ADR) 0015;
+# RELEASING.md, "The hosted service").
+#
+#   staging      a hand dispatch with environment=staging, from main or the Epic C branch, through
+#                the hosted-staging environment, to the Worker orcid-mock-hosted-staging
+#   production   a pushed release tag vX.Y.Z (digits only), or a hand dispatch with
+#                environment=production on such a tag, through the hosted-production environment,
+#                to the Worker orcid-mock-hosted
+#   dry run      a hand dispatch with dry-run on, from any branch: the same arguments with a
+#                placeholder hostname and --dry-run, so nothing is uploaded; no environment, no
+#                Cloudflare token, no account id
+#
+# The gate job decides which of the three a run is, with no environment and no secret, and fails,
+# never skips, on anything it refuses, so nothing it refuses reaches an environment's approval:
+# the ref, the Worker each environment names, the binding kinds of wrangler.hosted.toml, and for a
+# real deploy the environment's own protection. A production deploy needs a tag on main's
+# first-parent history that equals package.json's version and is the highest stable tag; a
+# rollback is a new patch release (the lead's ruling lead-c5-2).
+#
+# Each environment requires a reviewer and holds its own Cloudflare token, which can deploy only its
+# own Worker, because the account is shared with other projects. A deploy places no route: the
+# owner attaches each Worker's hostname once as a Custom Domain, which a deploy leaves in place. The
+# kill switches CREATION_ENABLED and SERVING_ENABLED are inputs, true unless set false; a pushed
+# tag sets both true. --durable-objects-code-update-mode immediate restarts every Durable Object on
+# the new version, so a switch takes effect at once (the lead's ruling lead-b4-3). A deploy never
+# sets a TEST_ONLY_ setting, with which the Worker answers 500.
+#
+# The deploy's Wrangler is the exact version in deploy/package.json and deploy/bun.lock, apart from
+# the repository's own test pin (ADR 0011); the install steps hold no token.
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Which hosted Worker. Production deploys only from the highest release tag (Use workflow from, Tags).
+        type: choice
+        options:
+          - staging
+          - production
+        default: staging
+      creation:
+        description: CREATION_ENABLED, the kill switch for creating tenants
+        type: boolean
+        default: true
+      serving:
+        description: SERVING_ENABLED, the kill switch for every tenant request
+        type: boolean
+        default: true
+      dry-run:
+        description: Build with the same arguments and upload nothing; uses no environment and no secret
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  WRANGLER_SEND_METRICS: "false"
+
+jobs:
+  gate:
+    name: Gate (no environment)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      target: ${{ steps.gate.outputs.target }}
+      worker: ${{ steps.gate.outputs.worker }}
+      wrangler-env: ${{ steps.gate.outputs.wrangler-env }}
+      creation: ${{ steps.gate.outputs.creation }}
+      serving: ${{ steps.gate.outputs.serving }}
+    steps:
+      # Every branch and tag, for the first-parent and highest-tag checks; nothing is installed.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Decide the target, or refuse
+        id: gate
+        env:
+          INPUT_ENVIRONMENT: ${{ inputs.environment }}
+          INPUT_DRY_RUN: ${{ inputs.dry-run }}
+          INPUT_CREATION: ${{ inputs.creation }}
+          INPUT_SERVING: ${{ inputs.serving }}
+          # Reads the hosted environment's protection; this job's token may only read.
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error title=Deploy refused::$1"; exit 1; }
+
+          # A push is a tag that the trigger admitted, so production; a dispatch says what it is.
+          if [ "${GITHUB_EVENT_NAME}" = push ]; then
+            target=production dry_run=false creation=true serving=true
+          elif [ "${GITHUB_EVENT_NAME}" = workflow_dispatch ]; then
+            target="${INPUT_ENVIRONMENT}" dry_run="${INPUT_DRY_RUN}"
+            creation="${INPUT_CREATION}" serving="${INPUT_SERVING}"
+          else
+            fail "Unexpected event ${GITHUB_EVENT_NAME}."
+          fi
+          for value in "${dry_run}" "${creation}" "${serving}"; do
+            [ "${value}" = true ] || [ "${value}" = false ] || fail "A switch or dry-run must be true or false."
+          done
+          case "${target}" in
+            staging) worker=orcid-mock-hosted-staging wrangler_env=staging environment=hosted-staging ;;
+            production) worker=orcid-mock-hosted wrangler_env="" environment=hosted-production ;;
+            *) fail "Unknown environment '${target}'." ;;
+          esac
+
+          # wrangler.hosted.toml names this environment's Worker and has no binding kind but Durable
+          # Objects of the Worker's own classes, migrations that only create those classes, vars,
+          # observability, and rate limits with only a name, a namespace, and a limit, because a
+          # deploy token can bind any key-value, object-storage, or database resource of the shared
+          # account, and a migration could take over another Worker's objects (ADR 0015). Any other
+          # key is refused, so a new kind is a deliberate change here. The runner's Python (3.11 or
+          # later) reads TOML; nothing is installed.
+          problems="$(python3 -I - "${wrangler_env}" "${worker}" <<'PY'
+          import sys
+          import tomllib
+
+          env, worker = sys.argv[1], sys.argv[2]
+          with open("wrangler.hosted.toml", "rb") as file:
+              config = tomllib.load(file)
+          settings = {"name", "main", "compatibility_date", "compatibility_flags", "workers_dev", "preview_urls"}
+          bindings = {"durable_objects", "migrations", "vars", "observability", "ratelimits"}
+          # The Worker's own Durable Object classes, the only ones a binding or a migration may name.
+          classes = {"OrcidMockHostedTenant", "OrcidMockDirectory", "OrcidMockLimiter"}
+          problems = []
+
+
+          def check(scope, where, allowed):
+              for key in scope:
+                  if key not in allowed:
+                      problems.append(f"{where} has '{key}', which the gate does not admit.")
+              objects = scope.get("durable_objects", {})
+              for key in objects:
+                  if key != "bindings":
+                      problems.append(f"{where} has durable_objects.{key}.")
+              for binding in objects.get("bindings", []):
+                  if set(binding) != {"name", "class_name"}:
+                      problems.append(f"{where}: Durable Object binding '{binding.get('name')}' must name only its own class.")
+                  elif binding["class_name"] not in classes:
+                      problems.append(f"{where}: Durable Object binding '{binding['name']}' names the class '{binding['class_name']}'.")
+              # A migration only creates the Worker's own classes: no transfer from another Worker, no
+              # deletion, and no rename until a migration needs one.
+              for migration in scope.get("migrations", []):
+                  extra = sorted(set(migration) - {"tag", "new_sqlite_classes"})
+                  if extra:
+                      problems.append(f"{where}: migration '{migration.get('tag')}' has {', '.join(extra)}.")
+                  for name in migration.get("new_sqlite_classes", []):
+                      if name not in classes:
+                          problems.append(f"{where}: migration '{migration.get('tag')}' names the class '{name}'.")
+              for limit in scope.get("ratelimits", []):
+                  extra = sorted(set(limit) - {"name", "namespace_id", "simple"})
+                  if extra:
+                      problems.append(f"{where}: rate limit '{limit.get('name')}' has {', '.join(extra)}.")
+
+
+          check(config, "The top level", settings | bindings | {"env"})
+          for name, scope in config.get("env", {}).items():
+              check(scope, f"[env.{name}]", settings | bindings)
+          scope = config.get("env", {}).get(env, {}) if env else config
+          if scope.get("name") != worker:
+              problems.append(f"It names the Worker '{scope.get('name')}' for this environment, not {worker}.")
+          # What this environment deploys, for the log: Wrangler's own listing shows neither the
+          # rate limits' namespace ids nor the migrations.
+          objects = [f"{b.get('name')} ({b.get('class_name')})" for b in scope.get("durable_objects", {}).get("bindings", [])]
+          limits = [f"{r.get('name')} (namespace {r.get('namespace_id')})" for r in scope.get("ratelimits", [])]
+          migrations = [str(m.get("tag")) for m in scope.get("migrations", [])]
+          print(f"{worker}: Durable Objects {', '.join(objects) or 'none'}; rate limits {', '.join(limits) or 'none'}; migrations {', '.join(migrations) or 'none'}", file=sys.stderr)
+          print(" ".join(problems))
+          PY
+          )" || fail "wrangler.hosted.toml could not be read as TOML."
+          [ -z "${problems}" ] || fail "wrangler.hosted.toml: ${problems}"
+
+          # The environment's protection, read through the API and never written: a required
+          # reviewer, a deployment branch or tag policy, and admin bypass off. Only rule types and
+          # counts are logged.
+          protection() {
+            local reply="${RUNNER_TEMP}/environment.json" status
+            status="$(curl -sS --max-time 30 -o "${reply}" -w '%{http_code}' \
+              -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" \
+              "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/environments/${environment}")"
+            if [ "${status}" != 200 ]; then
+              echo "${environment}: GET answered ${status}"
+              return 1
+            fi
+            jq -r --arg name "${environment}" '
+              "\($name): rules \([.protection_rules[]?.type] | sort | join(","))"
+              + "; reviewers \([.protection_rules[]? | select(.type == "required_reviewers") | .reviewers | length] | add // 0)"
+              + "; admin bypass \(if .can_admins_bypass == false then "off" else "on" end)"' "${reply}"
+            jq -e '
+              any(.protection_rules[]?; .type == "required_reviewers" and (.reviewers | length) > 0)
+              and any(.protection_rules[]?; .type == "branch_policy")
+              and .can_admins_bypass == false' "${reply}" > /dev/null
+          }
+
+          if [ "${dry_run}" = true ]; then
+            # A dry run uses no environment, so it only reports what a real deploy would find.
+            if summary="$(protection)"; then
+              echo "::notice title=Dry run::${summary}: a real deploy would pass this check."
+            else
+              echo "::notice title=Dry run::${summary}: a real deploy would be refused here."
+            fi
+            target=dry-run
+          else
+            [ "${GITHUB_REPOSITORY}" = nemarOrg/orcid-mock ] || fail "Deploys run only in nemarOrg/orcid-mock."
+            if [ "${target}" = staging ]; then
+              [[ "${GITHUB_REF}" == refs/heads/main || "${GITHUB_REF}" =~ ^refs/heads/feature/issue-[0-9]+-epic-hosted$ ]] ||
+                fail "Staging deploys from main or the Epic C branch, not from ${GITHUB_REF}."
+            else
+              # release.yml's version pattern without its prerelease part: a stable tag only.
+              [[ "${GITHUB_REF}" =~ ^refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
+                fail "Production deploys only from a release tag vX.Y.Z, not from ${GITHUB_REF}."
+              tag="${GITHUB_REF#refs/tags/}"
+              # The run's own commit on main's first-parent history: a commit made on main, not one
+              # that reached it through a merge. grep without -q reads to the end, so the pipe never
+              # fails on a reader that closed early.
+              git rev-list --first-parent origin/main | grep -Fx "${GITHUB_SHA}" > /dev/null ||
+                fail "${tag}'s commit is not a first-parent commit of main."
+              version="$(jq -er .version package.json)"
+              [ "${tag}" = "v${version}" ] || fail "${tag} does not equal v${version} from package.json."
+              highest="$(git tag --list 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)"
+              [ "${tag}" = "${highest}" ] ||
+                fail "${tag} is not the highest stable tag, ${highest}; production deploys only the highest, and a rollback is a new patch release."
+            fi
+            summary="$(protection)" ||
+              fail "${summary}. ${environment} must exist, require a reviewer, have a deployment branch or tag policy, and keep admin bypass off."
+            echo "${summary}"
+          fi
+
+          echo "Target: ${target} (${worker}); CREATION_ENABLED=${creation} SERVING_ENABLED=${serving}"
+          {
+            echo "target=${target}"
+            echo "worker=${worker}"
+            echo "wrangler-env=${wrangler_env}"
+            echo "creation=${creation}"
+            echo "serving=${serving}"
+          } >> "${GITHUB_OUTPUT}"
+
+  dry-run:
+    name: Dry run (no environment)
+    needs: gate
+    if: needs.gate.outputs.target == 'dry-run'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    # Dry runs have their own group per ref and environment, so one never waits on, or replaces, a
+    # real deploy or the other environment's dry run; a newer one for the same pair replaces it.
+    concurrency:
+      group: deploy-hosted-dry-run-${{ github.ref }}-${{ inputs.environment }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+          no-cache: true
+      # Wrangler runs on Node; the Node 24 that ci.yml pins.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24.22.3"
+          package-manager-cache: false
+      # The Worker's runtime dependencies, which the bundle imports, and not the repository's test
+      # Wrangler, a development dependency; then the deploy's own Wrangler. Neither step holds a token.
+      - name: Install the Worker's dependencies
+        run: bun install --frozen-lockfile --production
+      - name: Install the deploy's Wrangler
+        working-directory: deploy
+        run: bun install --frozen-lockfile
+      - name: Bundle the Worker with the deploy's arguments, and upload nothing
+        env:
+          WORKER: ${{ needs.gate.outputs.worker }}
+          WRANGLER_ENV: ${{ needs.gate.outputs.wrangler-env }}
+          CREATION: ${{ needs.gate.outputs.creation }}
+          SERVING: ${{ needs.gate.outputs.serving }}
+          # A placeholder under .invalid, a top-level domain that can never resolve (RFC 6761).
+          HOSTED_HOSTNAME: hosted.orcid-mock.invalid
+        run: |
+          set -euo pipefail
+          deploy/node_modules/.bin/wrangler --version
+          deploy/node_modules/.bin/wrangler deploy --dry-run --outdir dist/hosted \
+            --config wrangler.hosted.toml --env "${WRANGLER_ENV}" --name "${WORKER}" \
+            --var "PUBLIC_BASE_URL:https://${HOSTED_HOSTNAME}" \
+            --var "CREATION_ENABLED:${CREATION}" --var "SERVING_ENABLED:${SERVING}" \
+            --durable-objects-code-update-mode immediate
+          test -s dist/hosted/hosted.js
+
+  staging:
+    name: Deploy staging
+    needs: gate
+    if: needs.gate.outputs.target == 'staging'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: hosted-staging
+    permissions:
+      contents: read
+    # One real deploy per environment at a time; a later one waits its turn, and never cancels or
+    # replaces one that is queued, a kill-switch flip included. actionlint does not know `queue`
+    # yet (.github/actionlint.yaml).
+    concurrency:
+      group: deploy-hosted-staging
+      cancel-in-progress: false
+      queue: max
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+          no-cache: true
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24.22.3"
+          package-manager-cache: false
+      - name: Check the hostname
+        env:
+          HOSTED_HOSTNAME: ${{ vars.HOSTED_HOSTNAME }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error title=Deploy refused::$1"; exit 1; }
+          [ -n "${HOSTED_HOSTNAME}" ] || fail "The hosted-staging environment has no variable HOSTED_HOSTNAME."
+          [[ "${HOSTED_HOSTNAME}" =~ ^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$ ]] ||
+            fail "HOSTED_HOSTNAME must be a lowercase hostname, with no scheme, port, or path."
+      - name: Install the Worker's dependencies
+        run: bun install --frozen-lockfile --production
+      - name: Install the deploy's Wrangler
+        working-directory: deploy
+        run: bun install --frozen-lockfile
+      # The only step that holds the token and the account id; neither is ever echoed. No route: the
+      # Worker's Custom Domain, attached once by the owner, stays as it is.
+      - name: Deploy orcid-mock-hosted-staging
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          HOSTED_HOSTNAME: ${{ vars.HOSTED_HOSTNAME }}
+          WORKER: ${{ needs.gate.outputs.worker }}
+          CREATION: ${{ needs.gate.outputs.creation }}
+          SERVING: ${{ needs.gate.outputs.serving }}
+        run: |
+          set -euo pipefail
+          if [ -z "${CLOUDFLARE_API_TOKEN}" ] || [ -z "${CLOUDFLARE_ACCOUNT_ID}" ]; then
+            echo "::error title=Deploy refused::The hosted-staging environment lacks the secret CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID."
+            exit 1
+          fi
+          echo "CREATION_ENABLED=${CREATION} SERVING_ENABLED=${SERVING}"
+          deploy/node_modules/.bin/wrangler deploy \
+            --config wrangler.hosted.toml --env staging --name "${WORKER}" \
+            --var "PUBLIC_BASE_URL:https://${HOSTED_HOSTNAME}" \
+            --var "CREATION_ENABLED:${CREATION}" --var "SERVING_ENABLED:${SERVING}" \
+            --durable-objects-code-update-mode immediate
+
+  production:
+    name: Deploy production
+    needs: gate
+    if: needs.gate.outputs.target == 'production'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: hosted-production
+    permissions:
+      contents: read
+    concurrency:
+      group: deploy-hosted-production
+      cancel-in-progress: false
+      queue: max
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+          no-cache: true
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24.22.3"
+          package-manager-cache: false
+      - name: Check the hostname
+        env:
+          HOSTED_HOSTNAME: ${{ vars.HOSTED_HOSTNAME }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error title=Deploy refused::$1"; exit 1; }
+          [ -n "${HOSTED_HOSTNAME}" ] || fail "The hosted-production environment has no variable HOSTED_HOSTNAME."
+          [[ "${HOSTED_HOSTNAME}" =~ ^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$ ]] ||
+            fail "HOSTED_HOSTNAME must be a lowercase hostname, with no scheme, port, or path."
+      - name: Install the Worker's dependencies
+        run: bun install --frozen-lockfile --production
+      - name: Install the deploy's Wrangler
+        working-directory: deploy
+        run: bun install --frozen-lockfile
+      # The only step that holds the token and the account id; neither is ever echoed. Production
+      # is Wrangler's top-level environment, `--env ""`; no route, as for staging.
+      - name: Deploy orcid-mock-hosted
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          HOSTED_HOSTNAME: ${{ vars.HOSTED_HOSTNAME }}
+          WORKER: ${{ needs.gate.outputs.worker }}
+          CREATION: ${{ needs.gate.outputs.creation }}
+          SERVING: ${{ needs.gate.outputs.serving }}
+        run: |
+          set -euo pipefail
+          if [ -z "${CLOUDFLARE_API_TOKEN}" ] || [ -z "${CLOUDFLARE_ACCOUNT_ID}" ]; then
+            echo "::error title=Deploy refused::The hosted-production environment lacks the secret CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID."
+            exit 1
+          fi
+          echo "CREATION_ENABLED=${CREATION} SERVING_ENABLED=${SERVING}"
+          deploy/node_modules/.bin/wrangler deploy \
+            --config wrangler.hosted.toml --env "" --name "${WORKER}" \
+            --var "PUBLIC_BASE_URL:https://${HOSTED_HOSTNAME}" \
+            --var "CREATION_ENABLED:${CREATION}" --var "SERVING_ENABLED:${SERVING}" \
+            --durable-objects-code-update-mode immediate
