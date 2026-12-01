@@ -45,6 +45,10 @@ Notes the lead left for a named checkpoint; the lead reads each at that checkpoi
 - **CP4, for C1.**
   ADR 0016 (A1.4) says the hosted mode may set fixture limits lower than its own, recorded in ADR 0015, so ADR 0015 names them (A1.4's patch note); the hosted entry's body cap is at most path 3's 2 MiB (B4, plan decision D10), because A1.4 measured about 94 MB of memory to parse an 8 MiB users file and a Worker isolate has 128 MB.
   C1 is an outline, so this lands in its card when the lead completes it.
+- **CP4, for C2, indexes for the growth bounds** (the lead's ruling lead-b61-1 of 2026-11-30, on B6.1's pull request #133).
+  B6.1 bounds rows without a schema change, so its sweeps read `expires_at_ms`, `client_id`, and `issued_at_ms` from each row's JSON: measured in local Miniflare, `putCode` takes 17.3 ms at 10,000 live codes (0.9 ms at up to 1,000) and `putTokens` 19.7 ms at a client's 10,000-token bound (0.3 ms below it).
+  Both slow paths need abuse-level traffic, which the hosted mode (path 4) invites more than path 3, so C2's card weighs a schema version 2 that adds indexes on codes and sessions by expiry and on tokens by client and issue time, as a forward-only migration that still opens `tests/fixtures/do-storage-v1`, against B5's and CP2's CPU-time readings (decision D7).
+  C2 is an outline, so this lands in its card when the lead completes it.
 - **CP4, for C2, a stored signing key** (the lead's ruling lead-b4-2 of 2026-11-30, on B4's pull request #122).
   B4's storage fixture `tests/fixtures/do-storage-v1/` holds no signing key, because its sign-in asks only `/authenticate`, so no private key is committed; no committed fixture may ever hold a private key that a release generated.
   A 1.2.0 that cannot read a 1.1.0 tenant's stored signing key breaks that tenant (risk R19), so C2's card covers the key row once: a fixture made by the `v1.1.0` tag's own code through an `openid` sign-in, so the row's format is that release's,
