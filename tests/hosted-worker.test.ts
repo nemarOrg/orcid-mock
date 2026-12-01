@@ -354,8 +354,10 @@ describe("creation", () => {
     const after = await metrics();
     expect(after.creations_today).toBe(before.creations_today + 1);
     expect(after.refusals_today.missing_token ?? 0).toBe(before.refusals_today.missing_token ?? 0);
+    // Neither the missing token nor the value that is not three base64url segments is counted:
+    // the header-only check refuses both before any count (the lead's ruling lead-c3-1).
     expect(after.refusals_today.invalid_token ?? 0).toBe(
-      (before.refusals_today.invalid_token ?? 0) + cases.length - 1,
+      (before.refusals_today.invalid_token ?? 0) + cases.length - 2,
     );
     expect(
       worker.logs.filter(

@@ -79,8 +79,13 @@ export class BudgetRefusals {
     return null;
   }
 
-  remember(digest: string, untilMs: number, nowMs: number): void {
+  /**
+   * Remembers a refusal until `untilMs`, never past one budget window (`windowMs`) from now,
+   * whatever the object's answer said.
+   */
+  remember(digest: string, untilMs: number, nowMs: number, windowMs: number): void {
     for (const [known, until] of this.#until) if (until <= nowMs) this.#until.delete(known);
-    if (untilMs > nowMs) this.#until.set(digest, untilMs);
+    const until = Math.min(untilMs, nowMs + windowMs);
+    if (until > nowMs) this.#until.set(digest, until);
   }
 }

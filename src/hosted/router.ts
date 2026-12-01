@@ -22,18 +22,17 @@ import {
   toHex,
   verifyTenantId,
 } from "./ids";
-import { verifyCreationToken } from "./oidc";
+import { bearerToken, verifyCreationToken } from "./oidc";
 import {
   BURST_PERIOD_SECONDS,
   type BudgetRefusals,
   CREATION_BURST_KEY,
   CREATOR_HOURLY_CREATIONS,
-  CREATOR_QUOTA_WINDOW_MS,
   retryAfterSeconds,
 } from "./quotas";
 import type { RefusalTally } from "./refusals";
 import { type HostedEnv, type HostedSettings, isTestHost, readHostedSettings } from "./settings";
-import { BUDGET_UNTIL_HEADER, tenantNotFound } from "./tenant";
+import { BUDGET_UNTIL_HEADER, INTERNAL_HEADER_PREFIX, RENEW_PATH, tenantNotFound } from "./tenant";
 import type { DirectoryStub } from "./types";
 
 /** The challenge of a refused creation token (RFC 6750, section 3). */
@@ -147,9 +146,9 @@ type CreationRefusal =
 /**
  * Logs a refused creation and answers it. A refusal with a token (an invalid one, or one whose
  * issuer's keys could not be had), a quota's, or the burst guard's is also counted, by its reason
- * and scope (`countRefusal`). A refusal while creation is off, or without a token, is only logged,
- * so neither the kill switch nor a flood of empty requests ever writes to the directory; a flood
- * that the burst guard meets first is counted in the isolate like the other refusals.
+ * and scope (`countRefusal`). A refusal while creation is off, without a token, or with a value
+ * that is not even shaped like a token (`counted` false) is only logged, so neither the kill switch
+ * nor a flood of requests that never carried a token ever writes to the directory.
  */
 function refuseCreation(
   settings: HostedSettings,
@@ -157,6 +156,7 @@ function refuseCreation(
   ctx: ExecutionContextLike | undefined,
   refusal: CreationRefusal,
   response: Response,
+  counted = true,
 ): Response {
   const scope = "scope" in refusal ? refusal.scope : undefined;
   deps.log.info("tenant_creation_refused", {
@@ -164,7 +164,9 @@ function refuseCreation(
     ...(scope === undefined ? {} : { scope }),
     ...("creator" in refusal ? { creator: refusal.creator } : {}),
   });
-  if (refusal.reason === "creation_disabled" || refusal.reason === "missing_token") return response;
+  if (!counted || refusal.reason === "creation_disabled" || refusal.reason === "missing_token") {
+    return response;
+  }
   countRefusal(
     settings,
     deps,
@@ -173,6 +175,16 @@ function refuseCreation(
   );
   return response;
 }
+
+/** The 401 of a creation without a token (`presented` false) or with an invalid one. */
+function unauthorized(presented: boolean): Response {
+  return json({ error: presented ? "invalid_token" : "unauthorized" }, 401, {
+    "WWW-Authenticate": presented ? `${CREATION_REALM}, error="invalid_token"` : CREATION_REALM,
+  });
+}
+
+/** A JSON Web Signature in compact form: three base64url segments (RFC 7515, section 7.1). */
+const COMPACT_JWS = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
 
 /** A 429 with its body and `Retry-After` in whole seconds. */
 function tooMany(body: Record<string, string>, retryAfter: number): Response {
@@ -195,19 +207,26 @@ async function createTenant(
       json({ error: "disabled" }, 503),
     );
   }
-  // The burst guard before the token check, so a flood costs no signature verification
-  // (ADR 0015); approximate and per location, so the exact quotas below do the real work.
-  if (!(await settings.creationBurst.limit({ key: CREATION_BURST_KEY })).success) {
+  // A header-only check first: no Bearer credentials, or credentials that are not three base64url
+  // segments, answer 401 at once, spend no burst guard, and count nothing (the lead's ruling
+  // lead-c3-1), so a flood without a real token can neither lock creation out nor write anything.
+  const authorization = request.headers.get("authorization");
+  const presented = bearerToken(authorization);
+  if (presented === null) {
+    return refuseCreation(settings, deps, ctx, { reason: "missing_token" }, unauthorized(false));
+  }
+  if (!COMPACT_JWS.test(presented)) {
     return refuseCreation(
       settings,
       deps,
       ctx,
-      { reason: "rate_limited", scope: "creation" },
-      tooMany({ error: "rate_limited" }, BURST_PERIOD_SECONDS),
+      { reason: "invalid_token" },
+      unauthorized(true),
+      false,
     );
   }
   const keys = await deps.keys(settings.tenantIdKey);
-  const checked = await verifyCreationToken(request.headers.get("authorization"), {
+  const checked = await verifyCreationToken(authorization, {
     issuer: settings.issuer,
     audience: settings.audience,
     keys: deps.keySet(settings.jwksUrl),
@@ -228,15 +247,24 @@ async function createTenant(
         json({ error: "issuer_unavailable" }, 503, { "Retry-After": "30" }),
       );
     }
-    const presented = checked.reason === "invalid_token";
     return refuseCreation(
       settings,
       deps,
       ctx,
       { reason: checked.reason },
-      json({ error: presented ? "invalid_token" : "unauthorized" }, 401, {
-        "WWW-Authenticate": presented ? `${CREATION_REALM}, error="invalid_token"` : CREATION_REALM,
-      }),
+      unauthorized(checked.reason === "invalid_token"),
+    );
+  }
+  // The burst guard after the token check (the lead's ruling lead-c3-1), so only a verified
+  // creator spends it, and a flood without a valid token cannot lock a location out of creating;
+  // approximate and per location, so the exact quotas below do the real work.
+  if (!(await settings.creationBurst.limit({ key: CREATION_BURST_KEY })).success) {
+    return refuseCreation(
+      settings,
+      deps,
+      ctx,
+      { reason: "rate_limited", scope: "creation" },
+      tooMany({ error: "rate_limited" }, BURST_PERIOD_SECONDS),
     );
   }
 
@@ -245,7 +273,7 @@ async function createTenant(
   // The creator's hourly quota, in the creator's own limiter object (decision D11); keyed by the
   // verified token's repository, so no header, address, or location changes whose quota it is.
   const limiter = settings.limiter.get(settings.limiter.idFromName(creator));
-  const acquired = await limiter.acquire(CREATOR_HOURLY_CREATIONS, CREATOR_QUOTA_WINDOW_MS);
+  const acquired = await limiter.acquire(CREATOR_HOURLY_CREATIONS, settings.creatorWindowMs);
   if (!acquired.ok) {
     return refuseCreation(
       settings,
@@ -486,9 +514,13 @@ async function forward(
   failure.id = id;
   const digest = await tenantDigest(id);
   failure.tenant = digest;
+  const rest = end === -1 ? "/" : path.slice(end);
+  // A renewal is exempt from the budget, here and in the object, but not from the burst guard or
+  // the admin token, so a tenant that spent its window can still keep its state (lead-c3-1).
+  const renewal = request.method === "POST" && rest === RENEW_PATH;
   // A tenant this isolate saw refused for its budget is refused here until its window ends,
   // without a Durable Object request (the lead's ruling lead-c1-1).
-  const refusedUntil = deps.budgetRefusals.refusedUntil(digest, Date.now());
+  const refusedUntil = renewal ? null : deps.budgetRefusals.refusedUntil(digest, Date.now());
   if (refusedUntil !== null) {
     return refuseTenantRequest(
       settings,
@@ -509,9 +541,13 @@ async function forward(
       tooMany({ error: "rate_limited" }, BURST_PERIOD_SECONDS),
     );
   }
-  const rest = end === -1 ? "/" : path.slice(end);
   const origin = new URL(settings.baseUrl).origin;
   const forwarded = new Request(`${origin}${rest}${query}`, request);
+  // Headers named `x-orcid-mock-` are this entry's own, so none from the client reaches the
+  // object (the lead's ruling lead-c3-1).
+  for (const name of [...forwarded.headers.keys()]) {
+    if (name.toLowerCase().startsWith(INTERNAL_HEADER_PREFIX)) forwarded.headers.delete(name);
+  }
   const response = await settings.tenants.get(settings.tenants.idFromName(id)).fetch(forwarded);
   const until = response.headers.get(BUDGET_UNTIL_HEADER);
   if (until === null) return response;
@@ -519,8 +555,10 @@ async function forward(
   // and pass the answer on without the header, which is for this entry only.
   const untilMs = Number(until);
   if (response.status === 429 && Number.isSafeInteger(untilMs)) {
-    deps.budgetRefusals.remember(digest, untilMs, Date.now());
+    deps.budgetRefusals.remember(digest, untilMs, Date.now(), settings.budgetWindowMs);
     countRefusal(settings, deps, ctx, "budget_exceeded");
+  } else {
+    deps.log.warn("budget_header_invalid", { tenant: digest, status: response.status });
   }
   const headers = new Headers(response.headers);
   headers.delete(BUDGET_UNTIL_HEADER);
