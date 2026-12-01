@@ -95,6 +95,7 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-01T01:04-08:00 | lead-cp2-4: D7 hosted stays on Cloudflare (B5 1.1 ms median CPU; ~55 USD/month max at ADR 0015's bound) | lead | CP2/CP4, plan 5ba495c |
 | 2026-12-01T01:04-08:00 | lead-cp4-1: C1-C6 and C9 completed from Q7-Q10 and Q15 (OIDC tenants, quotas, kill switches, dedicated domain, shared account with own Worker names, scoped expiring tokens, reviewers on hosted environments, 20 USD alert) | lead | CP2/CP4, plan 5ba495c |
 | 2026-12-01T01:04-08:00 | lead-cp4-2: no schema version 2; hosted request budgets keep the slow paths out of reach | lead | CP2/CP4, plan 5ba495c |
+| 2026-12-01T01:22-08:00 | C1: refused traffic cached per isolate till 00:00 UTC plus a zone rule 200 req/10 s per address; creator pseudonym HMAC-SHA-256 under TENANT_ID_KEY; registry keeps the DO id, delete by digest. A5.8's round also spells out wrangler.toml abbreviations, names the TENANT-binding 500, corrects README:923 | lead | lead-c1-1, lead-c1-2 |
 
 ## Log
 
