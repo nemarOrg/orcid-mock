@@ -47,7 +47,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 
 | Item | Limit | Used | Resets | Notes |
 |---|---|---|---|---|
-| Agents today | 60 | 49 | daily | owner raised to 60 on 2026-11-30 19:3x (in session); was 30 (template 40) |
+| Agents today | 60 | 52 | daily | owner raised to 60 on 2026-11-30 19:3x (in session); was 30 (template 40) |
 | Agents this wave | 15 | 0 | wave | template default; no named waves in this plan (D13); applies only if a checkpoint names one |
 | Advisor consults | 10 | 3 | never | whole plan; lead tier, or Fable on the plan's frontier triggers (section 0.6); each also spends Agents today |
 
@@ -106,8 +106,8 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | B6.1 | [Sweep expired codes and sessions, cap tokens](../orcid-mock-plan/.context/plans/production/cards/B6.1.md) | - | worker-hard | network | claude-worker | done | - | 133 | r1 panel 2: 6 sugg 2 nits; fix round verified by manager | 2026-11-30T21:40 | 1d | merged into epic e6fc1d4 (#133); epic sync ba2c9a8, 1095 pass |
 | A5.7 | [Manual pins and release-run warnings](../orcid-mock-plan/.context/plans/production/cards/A5.7.md) | - | worker | network | claude-worker | done | - | 148 | r1 merge, 2 nits fixed; manager verified | 2026-12-01T01:06 | 4h | merged a2d9997 (#148) |
 | A5.8 | [Docs follow-ups after 1.1.0](../orcid-mock-plan/.context/plans/production/cards/A5.8.md) | - | worker-light | network | claude-worker | done | - | 149 | r1 merge, nits plus lead-c1-2 widening; manager verified | 2026-12-01T01:06 | 2h | merged 990e14c (#149) |
-| C10 | [Creation authorization by owner allowlist](../orcid-mock-plan/.context/plans/production/cards/C10.md) | - | worker-hard | network | - | todo | C3, C5 | - | - | - | 1d | issue #155 |
-| C11 | [Redirect interstitial](../orcid-mock-plan/.context/plans/production/cards/C11.md) | - | worker-hard | network | - | todo | C2 | - | - | - | 1d | issue #156 |
+| C10 | [Creation authorization by owner allowlist](../orcid-mock-plan/.context/plans/production/cards/C10.md) | - | worker-hard | network | claude-worker | active | C3, C5 | - | - | 2026-12-01T11:44 | 1d | issue #155 |
+| C11 | [Redirect interstitial](../orcid-mock-plan/.context/plans/production/cards/C11.md) | - | worker-hard | network | claude-worker | active | C2 | - | - | 2026-12-01T11:44 | 1d | issue #156 |
 | C12 | [A tenant deletes itself](../orcid-mock-plan/.context/plans/production/cards/C12.md) | - | worker-light | network | - | todo | C10 | - | - | - | 4h | issue #157 |
 
 ## Questions
