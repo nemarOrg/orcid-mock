@@ -51,11 +51,11 @@ The hosted service gives each CI job a tenant of its own: a mock with its own us
 ### Who can do what
 
 - Any GitHub Actions job, in any repository, can create a tenant with `POST /tenants` and a GitHub Actions OpenID Connect (OIDC) token whose audience is `orcid-mock-hosted`, within the quotas: 10 creations an hour per repository, 300 a day, and 100 live tenants in all.
-  It gets the tenant's base URL and admin token once; the service keeps only the token's SHA-256 digest and the repository id's digest.
+  It gets the tenant's base URL and admin token once; the service keeps only the token's SHA-256 digest and a keyed pseudonym of the repository id, a hash-based message authentication code (HMAC) under the secret `TENANT_ID_KEY`, which nobody without that key can link to the repository.
 - Anyone who has a tenant's URL can use its OAuth flow and record API, sign in as any of its fixture users, and read whatever its fixture makes public, as with the self-hosted Worker above.
   The tenant id is the only thing that keeps others out, so a tenant URL printed in a public CI log is public; keep fixture data fictional.
 - Only a tenant's admin token opens its admin API, and it opens no other tenant and no operator endpoint.
-- The operator token, the hosted Worker's own `ADMIN_TOKEN`, opens no tenant; it lists the registry (digests and times), deletes a tenant, and reads the metrics.
+- The operator token, the hosted Worker's own `ADMIN_TOKEN`, opens no tenant; it lists the registry (digests, pseudonyms, and times, never a tenant id), deletes a tenant by the digest that the registry and the logs show, and reads the metrics.
   The two kill switches and the deploys go through the repository's deploy workflow, behind a required reviewer.
 - A made-up, altered, or expired tenant id answers `404` and reaches no Durable Object ([ADR 0013](.context/decisions/0013-tenancy-and-issuer-urls.md)).
 
@@ -69,7 +69,8 @@ The hosted Workers run on a Cloudflare account that other projects share, among 
 - The account's members who can read its Workers can read the hosted Workers' logs, which hold digests and reasons, never a token, a request body, fixture data, or an address.
 - The bill is shared too.
   The per-tenant limits bound the traffic tenants serve at about 1 million requests a day, and a billing notification fires at 20 US dollars a month;
-  refused requests are not bounded by them (a request past a tenant's daily budget, refused by its object up to 20 a second, or one that names a made-up id), so the notification and the kill switches are the backstop.
+  refused requests are kept cheap instead: once a tenant's object has refused a request for its daily budget, each Worker isolate that saw it refuses that tenant itself until 00:00 Coordinated Universal Time, a made-up id costs one Worker request and no object, and a rate-limiting rule on the dedicated zone blocks any client address above 200 requests in 10 seconds, for 10 seconds, before the Worker runs.
+  The notification and the kill switches are the backstop for a flood spread over many addresses.
 
 ### Open redirects
 
@@ -86,6 +87,6 @@ The review checks both for anything that could pass as ORCID.
 ### Abuse
 
 - Report abuse of a tenant, with its URL, through private vulnerability reporting (above).
-- The operator can delete the tenant at once (`DELETE /tenants/{id}`, with the id from its URL), stop all creation (`CREATION_ENABLED=false`), or stop every tenant (`SERVING_ENABLED=false`); both switches take effect at once, and rotating `TENANT_ID_KEY` ends every live tenant.
-- The quotas bound cost, not fairness: one actor with many repositories can hold all 100 live tenants, renewing them for up to 7 days, until the operator deletes them.
+- The operator can delete the tenant at once (`DELETE /tenants/{digest}`, by the digest that the registry and the logs show, without seeing its id), stop all creation (`CREATION_ENABLED=false`), or stop every tenant (`SERVING_ENABLED=false`); both switches take effect at once, and rotating `TENANT_ID_KEY` ends every live tenant and resets every creator's quota.
+- The quotas bound cost, not fairness: one actor with many repositories can hold all 100 live tenants, renewing them for up to 7 days, until the operator finds them in the registry and deletes them.
 - Every tenant, and everything in it, is deleted when its lifetime ends; nothing is backed up.

@@ -38,7 +38,9 @@ The residual risk, a compromised deploy job overwriting another project's Worker
 
 **Creation.**
 `POST /tenants` with `Authorization: Bearer` and a GitHub Actions OIDC token, which the hosted entry verifies with `jose` against the issuer `https://token.actions.githubusercontent.com` and the keys it publishes, with the audience `orcid-mock-hosted` and an issue time (`iat`) at most 10 minutes old; anything else is `401`.
-The creator is the token's `repository_id` claim, kept only as its Secure Hash Algorithm 256 (SHA-256) digest, and any repository may create.
+The creator is the token's `repository_id` claim, kept only as a keyed pseudonym: a hash-based message authentication code (HMAC) with Secure Hash Algorithm 256 (SHA-256) of `creator:` followed by the `repository_id`, under `TENANT_ID_KEY` (the lead's ruling lead-c1-1).
+Repository ids are sequential integers, so an unkeyed digest of one could be reversed by enumeration; without the key, the pseudonym cannot.
+Any repository may create.
 The answer is `201` with the tenant's base Uniform Resource Locator (URL), its expiry, and its admin token, which is returned once and stored only as a digest ([ADR 0014](0014-admin-token-baseline-and-body-cap.md)).
 There is no page for people: the only pages the hosted mode serves are the sign-in page and C4's policy page, and its only other HyperText Markup Language (HTML) is two fixed error bodies copied from ORCID's.
 
@@ -48,7 +50,7 @@ A tenant lives 24 hours.
 At expiry its alarm deletes its storage, and a request that arrives first finds the stored expiry passed and answers `404` (ADR 0013).
 
 **Creation quotas.**
-At most 10 creations an hour per creator, counted in a limiter Durable Object keyed by the creator's digest (decision D11), because Cloudflare's rate-limit binding takes only periods of 10 or 60 seconds and counts approximately, per location.
+At most 10 creations an hour per creator, counted in a limiter Durable Object keyed by the creator's pseudonym (decision D11), because Cloudflare's rate-limit binding takes only periods of 10 or 60 seconds and counts approximately, per location.
 At most 300 creations a UTC day and 100 live tenants in all, kept by the directory object.
 Past any of them the answer is `429` with `Retry-After`.
 The rate-limit binding is only a 60-second burst guard, 60 creations a minute per location.
@@ -73,21 +75,29 @@ and 40 for rows written, at an assumed average of three per request (a sign-in w
 Durable Object duration is unmeasured, because B5's Durable Object metrics never reported, and an object that is idle and eligible for hibernation is not billed for it (ADR 0011).
 The billing notification fires well before that.
 
+**Refused traffic** is outside that bound, and is kept cheap instead (the lead's ruling lead-c1-1).
+Once a tenant's object has refused a request for its daily budget, the Worker isolate that saw the refusal remembers it until 00:00 UTC and refuses later requests to that tenant itself, without reaching the object (step C3); another isolate learns it from its own first refusal.
+A made-up id costs one Worker request and no object.
+One rate-limiting rule on the dedicated zone blocks any client address above 200 requests in 10 seconds, for 10 seconds, before the Worker runs (C6); the Free zone plan allows one such rule, with those periods.
+So the billing notification and the kill switches are the backstop for a distributed flood only.
+
 **Operations.**
 The hosted Worker's own `ADMIN_TOKEN` is the operator token, which opens no tenant (ADR 0014), and a tenant's admin token opens no operator endpoint.
-`GET /tenants` lists the registry: each tenant id's digest, its creator's digest, and its creation and expiry times.
-`DELETE /tenants/{id}` deletes one tenant at once, its storage and its registry row.
+`GET /tenants` lists the registry: each tenant id's digest, its creator's pseudonym, and its creation and expiry times.
+The registry also keeps each tenant's Durable Object id beside the id's digest, and never the tenant id itself (the lead's ruling lead-c1-1).
+`DELETE /tenants/{digest}` takes the digest that `GET /tenants` and the logs show and deletes that tenant at once, its storage and its registry row, so the operator deletes a tenant without ever seeing its id (C2).
 `GET /tenants/metrics` counts live tenants, today's creations, and refusals by reason.
 Two Worker variables are the kill switches, `true` when unset: with `CREATION_ENABLED=false` every creation answers `503`, and with `SERVING_ENABLED=false` every tenant request does.
 C5's deploy workflow changes either with `--durable-objects-code-update-mode immediate`, so it takes effect at once (the lead's ruling lead-b4-3).
 
 **The tenant id key**, whose keeping and rotation ADR 0013 left to this ADR.
 `TENANT_ID_KEY` is 32 random bytes written as 64 hexadecimal characters, a Worker secret of each hosted Worker, never in the repository.
-Rotating it makes every tenant id fail verification at once (ADR 0013), which is also the way to cut off every tenant; the owner rotates it with C6's secret step.
+Rotating it makes every tenant id fail verification at once (ADR 0013), which is also the way to cut off every tenant; because it keys the creator's pseudonym, rotation resets every creator's quota as well.
+The owner rotates it with C6's secret step.
 Until both `TENANT_ID_KEY` and the operator `ADMIN_TOKEN` are set and valid, the hosted Worker answers every request `500 {"error":"misconfigured"}`, naming the missing secret, and addresses no object, as ADR 0014 requires of every Worker entry.
 
 **Logging.**
-One structured line per creation, renewal, deletion, expiry, and refusal, with the event, the tenant id's digest, the creator's digest, and the reason; never a request body, a token, fixture data, or an address, network or email.
+One structured line per creation, renewal, deletion, expiry, and refusal, with the event, the tenant id's digest, the creator's pseudonym, and the reason; never a request body, a token, fixture data, or an address, network or email.
 Workers Logs keep them for their default period, 7 days on Workers Paid.
 Its invocation logs are turned off (`invocation_logs = false`, a key the pinned Wrangler 4.116.0 accepts), because each records a request's URL, which holds the tenant id and fixture iDs.
 There are no analytics.
@@ -98,12 +108,10 @@ There are no analytics.
 
 - A CI job gets a tenant with no secret and no sign-up; a job that needs it past 24 hours renews it, and none keeps it past 7 days.
 - The hosted limits are this service's policy, not the fixture contract: a fixture that loads in paths 1 to 3 is refused here past 200 users, 5 clients, or 256 KiB, and C4's policy text says so.
-- The bound covers the traffic tenants serve, not traffic that is refused.
-  A request past a tenant's daily budget still reaches its object, up to the burst guard's rate, and costs a Worker request and a Durable Object request though it writes no row;
-  a request that a burst guard refuses, or that names a made-up id, costs a Worker request only.
-  The billing notification and the kill switches are the backstop, and C4 weighs more.
-- The global caps bound cost, not fairness: one actor with many repositories can hold all 100 live tenants, renewing them for up to 7 days, and lock everyone else out until the operator deletes them.
-- The creator's digest keeps the raw repository id out of storage and logs, but it is a pseudonym, not a secret: repository ids are integers, so a digest can be reversed by enumeration.
+- The bound covers the traffic tenants serve; a request that the Worker refuses still costs a Worker request, at 0.30 US dollars a million, and each isolate's first refusal of a tenant past its budget also costs a Durable Object request, though it writes no row.
+  The zone rule stops one source early, but a flood spread over many addresses meets only the burst guards, the billing notification, and the kill switches.
+- The global caps bound cost, not fairness: one actor with many repositories can hold all 100 live tenants, renewing them for up to 7 days, and lock everyone else out until the operator finds them by their creator's pseudonym and deletes them.
+- The creator's pseudonym keeps the repository id out of storage and logs, and only a holder of `TENANT_ID_KEY` can link it to a repository; it changes when the key is rotated, so quotas and registry rows from before a rotation no longer match their creators.
 - The shared account's members who can read its Workers can read the hosted Workers' logs and settings, and its deploy tokens reach every Worker there; C4 reviews both.
 - The scheduled probe (C5) creates a tenant every 6 hours, 4 of the 300 daily creations.
 - C2 to C6 build and deploy what this records; the policy text that the owner approves is C4's.
@@ -115,6 +123,9 @@ There are no analytics.
 - **The `workers.dev` address** (Q8's other option): it would expose the shared account's subdomain; and a subdomain of `nemar.org`, which the plan never offered, would put tenant-registered redirects under NEMAR's name and its Cross-Origin Resource Sharing (CORS) policy (decision D12).
 - **A page for people behind Cloudflare Turnstile** (Q7's other options): a CI job cannot pass it, and the probe would need a credential of its own.
 - **The rate-limit binding for the hourly quota:** its periods are 10 or 60 seconds, and its counts are approximate and per location.
+- **An unkeyed SHA-256 digest of the repository id:** repository ids are sequential integers, so anyone holding a digest could recover the id by enumeration.
+- **Deletion by the tenant id only:** the registry holds no tenant id, so the operator could not delete a tenant found in the registry or the logs, such as one of many held by a single actor.
+- **Refused traffic left to the billing notification:** each request past a tenant's budget would cost a Durable Object request, up to 20 a second per location for every such tenant.
 - **One token and one environment for staging and production, or no reviewer on them:** a staging dispatch could deploy production, and a deploy to a shared account would get no second look.
 - **A container on NEMAR infrastructure:** ADR 0011's fallback, which CP2's reading did not trigger.
 
@@ -125,6 +136,7 @@ Cloudflare's documentation, read 2026-12-01:
 - Create an API token (modified 2026-11-06): "select resource rules within the policy to specify which resources the permissions apply to, such as specific accounts or zones", and an optional "Token expiration": https://developers.cloudflare.com/fundamentals/api/get-started/create-token/
 - Workers pricing (last updated 2026-11-18): Workers Paid at a minimum of 5 US dollars a month, "10 million included per month +$0.30 per additional million" requests, "30 million CPU milliseconds included per month +$0.02 per additional million CPU milliseconds", and Workers Logs with 20 million log events a month included and 7 days of retention: https://developers.cloudflare.com/workers/platform/pricing/
 - Durable Objects pricing (modified 2026-11-13): requests "1 million / month, + $0.15/million", including alarm invocations; rows written "First 50 million / month included + $1.00 / million rows"; "Durable Objects that are idle and eligible for hibernation are not billed for duration": https://developers.cloudflare.com/durable-objects/platform/pricing/
+- Rate limiting rules (modified 2026-08-25): on the Free plan, "Number of rules" 1, "Counting periods" 10 s, "Mitigation timeout periods" 10 s, and the counting characteristic IP: https://developers.cloudflare.com/waf/rate-limiting-rules/
 - Rate limiting binding (modified 2026-11-12): the period "Must be either `10` or `60`"; "Rate limits are approximate and apply separately in each Cloudflare location"; for one strict limit, "implement a rate limiter with Durable Objects": https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/
 - Workers Logs (modified 2026-11-30): an invocation log "contains details such as the Request, Response, and related metadata", a fetch's message is its method and URL, "Invocation logs can be disabled in wrangler by adding the `invocation_logs = false` configuration", and the maximum retention is 7 days: https://developers.cloudflare.com/workers/observability/logs/workers-logs/
 
