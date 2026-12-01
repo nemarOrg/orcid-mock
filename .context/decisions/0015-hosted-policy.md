@@ -69,6 +69,7 @@ The rate-limit binding is only a 60-second burst guard, 60 creations a minute pe
 - the store bounds of step B6.1 ([ADR 0012](0012-durable-object-store.md): each client keeps its newest 10,000 tokens, and expired codes and sessions are deleted as new ones are written);
 - 20 requests a second as a burst guard, the rate-limit binding at 1,200 per 60 seconds per tenant, approximate and per location;
 - and 10,000 requests in each 24-hour window counted from the tenant's creation, not per UTC day (the lead's ruling lead-c1-3), counted by the tenant object (approximate: kept in memory and written every 100 requests, so an eviction loses at most 99), past which it answers `429` with `Retry-After` until that window ends.
+  A renewal (`POST {tenant base URL}/__admin/renew`) is exempt from that budget, and from the isolates' memory of its refusals, but not from the burst guard or the admin token, so a tenant that spent its window can still be kept (the lead's ruling lead-c3-1).
 
 ADR 0016's two limits, 5,000 JavaScript Object Notation (JSON) values per record and 100 issues per validation, still hold.
 

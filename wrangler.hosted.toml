@@ -70,7 +70,8 @@ new_sqlite_classes = ["OrcidMockLimiter"]
 # The burst guards of ADR 0015: approximate, counted per Cloudflare location, over 10 or 60 seconds
 # only, so the exact quotas live in Durable Objects (decision D11). Bindings that share a
 # `namespace_id` on one account share their counts, and the account is shared, so each binding of
-# each environment has its own id, from a range that this file alone uses (15xxx).
+# each environment has its own id, 15001 to 15004; the owner checks in step C6 that no other Worker
+# on the account uses them.
 [[ratelimits]]
 name = "CREATION_BURST"
 namespace_id = "15001"
