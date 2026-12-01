@@ -31,7 +31,8 @@ name: Deploy hosted
 # Only the GitHub owners in the environment's variable HOSTED_ALLOWED_OWNER_IDS (decimal ids,
 # comma-separated) can create tenants: each deploy passes it as ALLOWED_OWNER_IDS, and passes this
 # repository's id as PROBE_REPOSITORY_ID, whose probe workflow on main alone creates in the reserved
-# pool (ADR 0024). Neither value is printed; Wrangler lists them as hidden.
+# pool (ADR 0024). Both are public ids, which the step's environment shows in the run's log;
+# Wrangler lists them as hidden, and the Worker logs only pseudonyms.
 #
 # The deploy's Wrangler is the exact version in deploy/package.json and deploy/bun.lock, apart from
 # the repository's own test pin (ADR 0011); the install steps hold no token.
@@ -341,7 +342,7 @@ jobs:
           [[ "${HOSTED_HOSTNAME}" =~ ^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$ ]] ||
             fail "HOSTED_HOSTNAME must be a lowercase hostname, with no scheme, port, or path."
       # The owners allowed to create (ADR 0024): checked here so that a typo fails the deploy rather
-      # than the Worker, which refuses a malformed list on every request. Only their count is logged.
+      # than the Worker, which refuses a malformed list on every request. The step reports their count.
       - name: Check the allowed owners
         env:
           ALLOWED_OWNER_IDS: ${{ vars.HOSTED_ALLOWED_OWNER_IDS }}
@@ -419,7 +420,7 @@ jobs:
           [[ "${HOSTED_HOSTNAME}" =~ ^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$ ]] ||
             fail "HOSTED_HOSTNAME must be a lowercase hostname, with no scheme, port, or path."
       # The owners allowed to create (ADR 0024): checked here so that a typo fails the deploy rather
-      # than the Worker, which refuses a malformed list on every request. Only their count is logged.
+      # than the Worker, which refuses a malformed list on every request. The step reports their count.
       - name: Check the allowed owners
         env:
           ALLOWED_OWNER_IDS: ${{ vars.HOSTED_ALLOWED_OWNER_IDS }}

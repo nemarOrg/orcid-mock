@@ -26,7 +26,7 @@ A maintainer adds an owner on request by an issue: a change to the environment v
 
 **The owner pseudonym.**
 Owner ids are public, but no log line or registry row holds one: they hold the owner pseudonym, the hash-based message authentication code (HMAC) with Secure Hash Algorithm 256 (SHA-256) over the decimal id, in lowercase hexadecimal, under a key derived from `TENANT_ID_KEY` with the label `orcid-mock/v1/owner`, as ADR 0015 derives its two other keys.
-The variable holds the raw ids, because a list of pseudonyms would empty at every rotation of `TENANT_ID_KEY`; the deploy logs only their count.
+The variable holds the raw ids, because a list of pseudonyms would empty at every rotation of `TENANT_ID_KEY`; they are public, and the deploy workflow's log shows them, but the Worker's logs never do.
 
 **Caps.**
 The creation burst guard, 60 a minute per location, is keyed by the owner pseudonym and spent only after the allowlist (M1), so one owner's flood cannot lock another out.
