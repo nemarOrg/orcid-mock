@@ -47,9 +47,9 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 
 | Item | Limit | Used | Resets | Notes |
 |---|---|---|---|---|
-| Agents today | 60 | 39 | daily | owner raised to 60 on 2026-11-30 19:3x (in session); was 30 (template 40) |
+| Agents today | 60 | 40 | daily | owner raised to 60 on 2026-11-30 19:3x (in session); was 30 (template 40) |
 | Agents this wave | 15 | 0 | wave | template default; no named waves in this plan (D13); applies only if a checkpoint names one |
-| Advisor consults | 10 | 1 | never | whole plan; lead tier, or Fable on the plan's frontier triggers (section 0.6); each also spends Agents today |
+| Advisor consults | 10 | 2 | never | whole plan; lead tier, or Fable on the plan's frontier triggers (section 0.6); each also spends Agents today |
 
 ## Waves
 
@@ -89,7 +89,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | C1 | [Hosted policy ADR 0015](../orcid-mock-plan/.context/plans/production/cards/C1.md) | - | lead | network | claude-opus | done | B6 | 150 | r1 fix first; advisor consult 1; lead-c1-3 fix list verified by manager | 2026-12-01T01:06 | - | merged into epic d584daa (#150) |
 | C2 | [Tenant router, creation, renewal, TTL, operations](../orcid-mock-plan/.context/plans/production/cards/C2.md) | - | worker-hard | network | claude-worker | done | C1 | 151 | r1 panel 3; r2 delta merge; last 4 lows verified by manager | 2026-12-01T07:39 | - | merged into epic 0c7dc5a (#151) |
 | C3 | [Creation page and quota](../orcid-mock-plan/.context/plans/production/cards/C3.md) | - | worker | network | claude-worker | review | C2 | 152 | r1 panel 2: security 1 important (token-less flood spends CREATION_BURST), 4 low; code 1 important (usage write untested), 3 moderate, 6 low | 2026-12-01T09:08 | - | fix round 1 (lead-c3-1 plus panel, 16 items) with the worker |
-| C5 | [Deploy workflows, staging, probe](../orcid-mock-plan/.context/plans/production/cards/C5.md) | - | worker-hard | network | claude-worker | review | C2 | 153 | - | 2026-12-01T09:08 | - | PR #153 at 72ec15d, 16/16, dry runs green; r1 panel of 2; 3 questions to the lead |
+| C5 | [Deploy workflows, staging, probe](../orcid-mock-plan/.context/plans/production/cards/C5.md) | - | worker-hard | network | claude-worker | review | C2 | 153 | r1 security: 2 high, 2 medium, 3 low (deploy authorization) | 2026-12-01T09:08 | - | advisor (lead tier) on the deploy-gate fix plan before any fix; code reviewer pending |
 | C4 | [Security review, threat model, policy](../orcid-mock-plan/.context/plans/production/cards/C4.md) | - | lead | network | - | todo | C3, C5 | - | - | - | - | issue #141 |
 | C6 | [Owner: Cloudflare, two environments, keys, DNS](../orcid-mock-plan/.context/plans/production/cards/C6.md) | - | - | owner | - | todo | C5 | - | - | - | - | issue #143 |
 | C7 | [Epic C final PR: seam review](../orcid-mock-plan/.context/plans/production/cards/C7.md) | - | reviewer | network | - | todo | C4, C6 | - | - | - | 3h | issue #144 |
