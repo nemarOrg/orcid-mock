@@ -41,6 +41,7 @@ A public request makes the store keep two values of its own, the `nonce` and the
 `/oauth/authorize` refuses either when it is longer than 2,000 characters, the width of ORCID's own `nonce` column and more than that of its `redirect_uri` column (355), so no request that ORCID can store is refused:
 such a `redirect_uri` counts as unregistered (the same `400`, never a redirect, as [ADR 0004](0004-oauth-surface-and-orcid-mock-choices.md) requires), and such a `nonce` goes back to the `redirect_uri` with `#error=invalid_request`, an orcid-mock choice, so no code is issued and nothing is stored.
 `state` has no bound, because it is returned, never stored.
+The number of rows is bounded too, because expired codes and sessions are deleted as new ones are written and each client keeps at most its newest 10,000 tokens, an orcid-mock choice: ORCID keeps a token for 20 years, and a mock reachable on the network cannot.
 
 **The class name `OrcidMockTenant` is frozen.**
 A namespace's objects and their storage belong to its class name, so renaming the class needs an explicit migration in the Wrangler configuration.
