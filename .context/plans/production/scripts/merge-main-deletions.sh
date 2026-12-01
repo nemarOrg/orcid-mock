@@ -13,6 +13,8 @@
 # base's side is not empty, and the epic branch's side is the base's lines followed or preceded by
 # lines of its own (the epic branch kept the deleted lines and added next to them). The result of
 # such a hunk is the epic branch's own lines, without the lines main deleted.
+# It refuses a path that git merge-file cannot merge (a binary file, exit 255), that is not UTF-8,
+# or whose merge holds no conflict hunk (the lead's fix of 2026-12-01, review of PR #147).
 # Conflicts under .context/decisions/ are left for merge-adr-index.sh.
 # It writes and stages (git add) the resolved paths and prints DELETIONS-OK only when every hunk of
 # every such path has that shape. Otherwise it prints a STOP line, writes nothing, and exits
@@ -56,9 +58,16 @@ with tempfile.TemporaryDirectory() as tmp:
                 out.write(r.stdout)
             files.append(f)
         r = run("git", "merge-file", "-p", "--diff3", "-L", "epic", "-L", "base", "-L", "main", *files)
-        if r.returncode <= 0:
+        # merge-file exits with the number of conflicts (at most 127), or 255 on an error such as a
+        # binary file, when stdout is empty: never treat that as a merge.
+        if r.returncode >= 128 or r.returncode < 0:
+            stop(p + ": git merge-file failed: " + r.stderr.decode(errors="replace").strip())
+        if r.returncode == 0:
             stop(p + " merges cleanly now; nothing to resolve")
-        lines = r.stdout.decode().split("\n")
+        try:
+            lines = r.stdout.decode("utf-8").split("\n")
+        except UnicodeDecodeError:
+            stop(p + " is not UTF-8 text")
         result, i, hunks, dropped = [], 0, 0, 0
         while i < len(lines):
             if not lines[i].startswith("<<<<<<< epic"):
@@ -86,15 +95,18 @@ with tempfile.TemporaryDirectory() as tmp:
             hunks += 1
             dropped += len(base)
             i = t + 1
+        if hunks == 0:
+            stop(p + ": git merge-file reported conflicts but no conflict hunk was found")
         text = "\n".join(result)
         if re.search(r"^(<<<<<<< |\|\|\|\|\|\|\| |=======$|>>>>>>> )", text, re.M):
             stop(p + ": conflict markers remain")
         resolved[p] = text
         report.append("%s: %d hunk(s), %d line(s) main deleted" % (p, hunks, dropped))
+# Every file is written first, then staged in one call.
 for p, text in resolved.items():
     with open(os.path.join(e, p), "w", encoding="utf-8", newline="") as out:
         out.write(text)
-    git("add", "--", p)
+git("add", "--", *resolved)
 left = [p for p in conflicted if p.startswith(".context/decisions/")]
 print("DELETIONS-OK; resolved:")
 for line in report:
