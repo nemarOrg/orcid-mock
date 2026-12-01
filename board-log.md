@@ -333,3 +333,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-01T08:26-08:00 | C2 r1 panel: security none critical/important (test-only guard suggestion touches authorization, not High, so no advisor); errors 2 important; code none important; combined with lead-c2-1 into one fix list |
 | 2026-12-01T08:38-08:00 | C2 fix round; A6 with owner |
 | 2026-12-01T09:07-08:00 | C2 merged into the Epic C branch 0c7dc5a (#151) after r2 (merge) and the manager's check of the last four low fixes at 738d205 (CI green, CLEAN) |
+| 2026-12-01T09:08-08:00 | dispatched C3 (Opus medium) and C5 (Opus xhigh) in parallel on the epic at 0c7dc5a |
