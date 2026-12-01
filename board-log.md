@@ -287,3 +287,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-30T21:30-08:00 | epic sync bb47be4: merge-main-deletions DELETIONS-OK (README 1 hunk), merge-adr-index ADR-OK (0021, 0010 ending); gates 1080 pass; scope grep four lines; pushed. Final PR #130 opened. A5.6 issue #129 |
 | 2026-11-30T21:36-08:00 | B6 seam report in: 6 goals met, G3 partial; manager redacted the owner's Cloudflare account email from board-log (still in history at 2988a94); lead called |
 | 2026-11-30T21:41-08:00 | rev-B3.1-post (post-merge review of #104, 3560b52): converged, no findings; both stores agree; revert checks fail exactly one case each path; lint and typecheck clean |
+| 2026-11-30T21:43-08:00 | A5.6 r1: card A5.6 Context says the tag ruleset is the only gate, its Decided design keeps the tag-only deployment policy too; the manager followed the Decided design; patch note for the lead to fix the card text |
