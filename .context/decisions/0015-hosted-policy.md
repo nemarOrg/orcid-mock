@@ -1,0 +1,130 @@
+# Architecture Decision Record (ADR) 0015: The hosted service's policy, limits, and operations on a shared account
+
+**Status:** accepted; amends [ADR 0016](0016-fixture-size-limits.md)
+**Date:** 2026-12-01
+**Owner:** Seyed Yahya Shirazi
+
+## Context
+
+The hosted mode (path 4) of this mock of the Open Researcher and Contributor ID (ORCID) service puts the object class of path 3 behind the tenant router of [ADR 0013](0013-tenancy-and-issuer-urls.md);
+ADRs 0011 to 0014 and 0016 left its policy to this ADR: the limits, the creation route, operations, logging, the Cloudflare account and plan, the deploy environments, and the hostname.
+The owner answered the production plan's questions on 2026-12-01:
+Q7, continuous integration (CI) jobs, each creating its tenant with a GitHub Actions OpenID Connect (OIDC) token, a quota per repository, renewal with the tenant's admin token up to a maximum lifetime, and no page for people;
+Q8, a dedicated registrable domain outside `nemar.org` (the plan's decision D12);
+Q9, the existing Cloudflare account of the owner's lab organization, which already hosts the Neuroelectromagnetic Data Archive and Tools Resource (NEMAR), its `nemar-api` Worker, and other projects, so the hosted Workers share its caps, its bill, and the reach of its application programming interface (API) tokens (risk R17);
+Q10, the owner approves the policy text, from the security review's draft (step C4);
+and Q15, **yes, that account is on Workers Paid**.
+On the Free plan every Worker of an account shares 100,000 requests a day, past which requests fail until 00:00 Coordinated Universal Time (UTC) ([ADR 0011](0011-cloudflare-durable-objects-hosting.md)), so a busy or abused tenant would stop `nemar-api` with it.
+ADR 0011's revisit trigger was read at checkpoint CP2 (ruling lead-cp2-4): the scratch deploy of step B5 measured a median of 1.1 milliseconds (ms) of central processing unit (CPU) time per Worker request (90th percentile 1.59 ms, 99th 2.27 ms, 48 requests, none failed), far under the 10 ms trigger, so the hosted mode stays on Cloudflare.
+
+## Decision
+
+**Plan and account.**
+The hosted Workers run on the lab organization's shared account only while it is on Workers Paid, as Q15 says it is; on the Free plan the hosted mode is not deployed there.
+The account gets a billing notification at 20 US dollars of usage a month (step C6), and either kill switch below stops the service at once.
+No file in the repository names the account or its id.
+
+**Hostname.**
+The dedicated domain of Q8 is a zone on that account; production answers on one hostname of it and staging on another, which C6 names, and each Worker's `PUBLIC_BASE_URL` is `https://` and its hostname.
+Both hosted Workers set `workers_dev = false`, so the account's `workers.dev` subdomain is never exposed, and each answers only on its route of that zone.
+
+**Isolation on a shared account.**
+Two Workers, `orcid-mock-hosted` (production) and `orcid-mock-hosted-staging`, each with its own Durable Object namespaces, secrets (`ADMIN_TOKEN`, `TENANT_ID_KEY`), and route; the deploy workflow refuses any other Worker name (step C5).
+Cloudflare cannot narrow a deploy token to named Workers: "Workers Scripts Edit" is an account permission, which "Grants write access to Cloudflare Workers scripts", and a token's policy selects resources "such as specific accounts or zones" (Receipts).
+So a token that can deploy the hosted Worker can overwrite every Worker on the account, `nemar-api` included.
+Each environment's token therefore holds only what a deploy needs (Workers Scripts Edit on that account, and Workers Routes Edit on the dedicated zone), expires within 90 days, and lives only in its GitHub environment (`hosted-staging` or `hosted-production`).
+Both environments require a reviewer (C5, C6), unlike the `release` environment (decision D19, [ADR 0022](0022-release-without-approval.md)), because a hosted deploy writes to an account that other projects share.
+The residual risk, a compromised deploy job overwriting another project's Worker, is the cost of Q9's answer, accepted with it.
+
+**Creation.**
+`POST /tenants` with `Authorization: Bearer` and a GitHub Actions OIDC token, which the hosted entry verifies with `jose` against the issuer `https://token.actions.githubusercontent.com` and the keys it publishes, with the audience `orcid-mock-hosted` and an issue time (`iat`) at most 10 minutes old; anything else is `401`.
+The creator is the token's `repository_id` claim, kept only as its Secure Hash Algorithm 256 (SHA-256) digest, and any repository may create.
+The answer is `201` with the tenant's base Uniform Resource Locator (URL), its expiry, and its admin token, which is returned once and stored only as a digest ([ADR 0014](0014-admin-token-baseline-and-body-cap.md)).
+There is no page for people: the only pages the hosted mode serves are the sign-in page and C4's policy page, and its only other HyperText Markup Language (HTML) is two fixed error bodies copied from ORCID's.
+
+**Lifetime.**
+A tenant lives 24 hours.
+`POST {tenant base URL}/__admin/renew` with its admin token moves its expiry to 24 hours from then, never past 7 days from its creation.
+At expiry its alarm deletes its storage, and a request that arrives first finds the stored expiry passed and answers `404` (ADR 0013).
+
+**Creation quotas.**
+At most 10 creations an hour per creator, counted in a limiter Durable Object keyed by the creator's digest (decision D11), because Cloudflare's rate-limit binding takes only periods of 10 or 60 seconds and counts approximately, per location.
+At most 300 creations a UTC day and 100 live tenants in all, kept by the directory object.
+Past any of them the answer is `429` with `Retry-After`.
+The rate-limit binding is only a 60-second burst guard, 60 creations a minute per location.
+
+**Per-tenant limits**, below ADR 0016's, as it allows:
+- a request body of at most 256 kibibytes (KiB), the app's body cap (ADR 0014), which bounds every upload to the admin API, under path 3's 2 mebibytes (MiB);
+- at most 200 users and 5 clients, a write past either refused with `400`;
+- the store bounds of step B6.1 ([ADR 0012](0012-durable-object-store.md): each client keeps its newest 10,000 tokens, and expired codes and sessions are deleted as new ones are written);
+- 20 requests a second as a burst guard, the rate-limit binding at 1,200 per 60 seconds per tenant, approximate and per location;
+- and 10,000 requests a day, counted by the tenant object (approximate: kept in memory and written every 100 requests, so an eviction loses at most 99), past which it answers `429` until 00:00 UTC.
+
+ADR 0016's two limits, 5,000 JavaScript Object Notation (JSON) values per record and 100 issues per validation, still hold.
+
+**The bound and its cost.**
+100 live tenants at 10,000 requests a day bound the served traffic at about 1 million requests a day, 30 million a month.
+At the prices of Cloudflare's pages read on 2026-12-01, that costs at most about 55 US dollars a month on Workers Paid:
+5 for the plan;
+6 for 20 million Worker requests past the 10 million included, at 0.30 a million;
+under 0.10 for CPU time, 33 million milliseconds at the measured median, 3 million past the 30 million included, at 0.02 a million;
+4.35 for 29 million Durable Object requests past the 1 million included, at 0.15 a million;
+and 40 for rows written, at an assumed average of three per request (a sign-in writes several, a record read none), 90 million, 40 million past the 50 million included, at 1 dollar a million.
+Durable Object duration is unmeasured, because B5's Durable Object metrics never reported, and an object that is idle and eligible for hibernation is not billed for it (ADR 0011).
+The billing notification fires well before that.
+
+**Operations.**
+The hosted Worker's own `ADMIN_TOKEN` is the operator token, which opens no tenant (ADR 0014), and a tenant's admin token opens no operator endpoint.
+`GET /tenants` lists the registry: each tenant id's digest, its creator's digest, and its creation and expiry times.
+`DELETE /tenants/{id}` deletes one tenant at once, its storage and its registry row.
+`GET /tenants/metrics` counts live tenants, today's creations, and refusals by reason.
+Two Worker variables are the kill switches, `true` when unset: with `CREATION_ENABLED=false` every creation answers `503`, and with `SERVING_ENABLED=false` every tenant request does.
+C5's deploy workflow changes either with `--durable-objects-code-update-mode immediate`, so it takes effect at once (the lead's ruling lead-b4-3).
+Rotating `TENANT_ID_KEY` ends every live tenant at once (ADR 0013), so it is the last resort, for a key that may have leaked.
+
+**Logging.**
+One structured line per creation, renewal, deletion, expiry, and refusal, with the event, the tenant id's digest, the creator's digest, and the reason; never a request body, a token, fixture data, or an address, network or email.
+Workers Logs keep them for their default period, 7 days on Workers Paid.
+Its invocation logs are turned off (`invocation_logs = false`, a key the pinned Wrangler 4.116.0 accepts), because each records a request's URL, which holds the tenant id and fixture iDs.
+There are no analytics.
+
+**Unknown, made-up, or expired tenant ids** answer `404` and write nothing (ADR 0013).
+
+## Consequences
+
+- A CI job gets a tenant with no secret and no sign-up; a job that needs it past 24 hours renews it, and none keeps it past 7 days.
+- The hosted limits are this service's policy, not the fixture contract: a fixture that loads in paths 1 to 3 is refused here past 200 users, 5 clients, or 256 KiB, and C4's policy text says so.
+- The bound covers the traffic tenants serve, not traffic that is refused.
+  A request past a tenant's daily budget still reaches its object, up to the burst guard's rate, and costs a Worker request and a Durable Object request though it writes no row;
+  a request that a burst guard refuses, or that names a made-up id, costs a Worker request only.
+  The billing notification and the kill switches are the backstop, and C4 weighs more.
+- The global caps bound cost, not fairness: one actor with many repositories can hold all 100 live tenants, renewing them for up to 7 days, and lock everyone else out until the operator deletes them.
+- The creator's digest keeps the raw repository id out of storage and logs, but it is a pseudonym, not a secret: repository ids are integers, so a digest can be reversed by enumeration.
+- The shared account's members who can read its Workers can read the hosted Workers' logs and settings, and its deploy tokens reach every Worker there; C4 reviews both.
+- The scheduled probe (C5) creates a tenant every 6 hours, 4 of the 300 daily creations.
+- C2 to C6 build and deploy what this records; the policy text that the owner approves is C4's.
+
+## Alternatives considered
+
+- **A dedicated Cloudflare account on Workers Paid** (Q9's recommended option): no shared caps, bill, or token reach; the owner chose the lab organization's account.
+- **The Free plan:** every Worker of the account would share 100,000 requests a day and fail together until 00:00 UTC (decision D7, risk R17).
+- **The `workers.dev` address** (Q8's other option): it would expose the shared account's subdomain; and a subdomain of `nemar.org`, which the plan never offered, would put tenant-registered redirects under NEMAR's name and its Cross-Origin Resource Sharing (CORS) policy (decision D12).
+- **A page for people behind Cloudflare Turnstile** (Q7's other options): a CI job cannot pass it, and the probe would need a credential of its own.
+- **The rate-limit binding for the hourly quota:** its periods are 10 or 60 seconds, and its counts are approximate and per location.
+- **One token and one environment for staging and production, or no reviewer on them:** a staging dispatch could deploy production, and a deploy to a shared account would get no second look.
+- **A container on NEMAR infrastructure:** ADR 0011's fallback, which CP2's reading did not trigger.
+
+## Receipts
+
+Cloudflare's documentation, read 2026-12-01:
+- API token permissions (modified 2026-11-26): under "Account permissions", "The applicable scope of account permissions is `com.cloudflare.api.account`", and "Workers Scripts Edit | Grants write access to Cloudflare Workers scripts"; under "Zone permissions", "Workers Routes Edit": https://developers.cloudflare.com/fundamentals/api/reference/permissions/
+- Create an API token (modified 2026-11-06): "select resource rules within the policy to specify which resources the permissions apply to, such as specific accounts or zones", and an optional "Token expiration": https://developers.cloudflare.com/fundamentals/api/get-started/create-token/
+- Workers pricing (last updated 2026-11-18): Workers Paid at a minimum of 5 US dollars a month, "10 million included per month +$0.30 per additional million" requests, "30 million CPU milliseconds included per month +$0.02 per additional million CPU milliseconds", and Workers Logs with 20 million log events a month included and 7 days of retention: https://developers.cloudflare.com/workers/platform/pricing/
+- Durable Objects pricing (modified 2026-11-13): requests "1 million / month, + $0.15/million", including alarm invocations; rows written "First 50 million / month included + $1.00 / million rows"; "Durable Objects that are idle and eligible for hibernation are not billed for duration": https://developers.cloudflare.com/durable-objects/platform/pricing/
+- Rate limiting binding (modified 2026-11-12): the period "Must be either `10` or `60`"; "Rate limits are approximate and apply separately in each Cloudflare location"; for one strict limit, "implement a rate limiter with Durable Objects": https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/
+- Workers Logs (modified 2026-11-30): an invocation log "contains details such as the Request, Response, and related metadata", a fetch's message is its method and URL, "Invocation logs can be disabled in wrangler by adding the `invocation_logs = false` configuration", and the maximum retention is 7 days: https://developers.cloudflare.com/workers/observability/logs/workers-logs/
+
+GitHub's OpenID Connect reference, read 2026-12-01: the issuer is `https://token.actions.githubusercontent.com`, a custom audience is set with `core.getIDToken(audience)`, `iat` is "The time when the JWT [JSON Web Token] was issued", and `repository_id` is "The ID of the repository from where the workflow is running": https://docs.github.com/en/actions/reference/security/oidc
+
+The owner's answers to Q7 to Q10 and Q15, CP2's ruling lead-cp2-4, CP4's ruling lead-cp4-1, and decisions D7, D11, D12, and D19 are in `.context/plans/production/plan.md`, sections 3 and 6, and in the production board's log.
+`node_modules/wrangler/config-schema.json` in Wrangler 4.116.0 lists `invocation_logs`.

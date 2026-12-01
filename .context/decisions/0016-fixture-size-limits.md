@@ -1,6 +1,6 @@
 # Architecture Decision Record (ADR) 0016: Fixture size limits and bounded validation
 
-**Status:** accepted; amends [ADR 0003](0003-fixture-schema-and-id-minting.md)
+**Status:** accepted; amends [ADR 0003](0003-fixture-schema-and-id-minting.md); amended by [ADR 0015](0015-hosted-policy.md), which sets the hosted mode's lower limits
 **Date:** 2026-11-28
 **Owner:** Seyed Yahya Shirazi
 
