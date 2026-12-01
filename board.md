@@ -47,7 +47,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 
 | Item | Limit | Used | Resets | Notes |
 |---|---|---|---|---|
-| Agents today | 60 | 42 | daily | owner raised to 60 on 2026-11-30 19:3x (in session); was 30 (template 40) |
+| Agents today | 60 | 43 | daily | owner raised to 60 on 2026-11-30 19:3x (in session); was 30 (template 40) |
 | Agents this wave | 15 | 0 | wave | template default; no named waves in this plan (D13); applies only if a checkpoint names one |
 | Advisor consults | 10 | 0 | never | whole plan; lead tier, or Fable on the plan's frontier triggers (section 0.6); each also spends Agents today |
 
@@ -73,8 +73,8 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | A4.2 | [Release cut 1.0.0-rc.2](../orcid-mock-plan/.context/plans/production/cards/A4.2.md) | - | worker-light | network | claude-worker | done | A3.2, A1.6, A2.3, A2.4 | 125 | r1 code,comments clean | 2026-11-30T08:39 | 2h | merged 76b8709 (#125) |
 | A4.3 | [Owner: trusted publishers, tag rc.2, lock publishing](../orcid-mock-plan/.context/plans/production/cards/A4.3.md) | - | - | owner | - | done | A4.2 | - | - | - | 1d | done: rc.2 published via trusted publishing (run 46478885054 attempt 2); publishing access locked, no npm token (owner, 2026-11-30) |
 | A5.1 | [README: paths, Versioning; supported versions](../orcid-mock-plan/.context/plans/production/cards/A5.1.md) | - | worker | network | claude-worker | done | A3.2 | 121 | r1 code,comments 4 low fixed; manager verified | 2026-11-30T06:51 | 4h | merged ef90158 (#121) |
-| A5.2 | [Seam review of Track A](../orcid-mock-plan/.context/plans/production/cards/A5.2.md) | - | reviewer | network | claude-worker | done | A4.3, A5.1, A2.2, A1.3 | - | - | 2026-11-30T19:01 | 3h | done: lead-a52-1 ready-with-fixes; fixes in A5.5, delta review of goals 6-7 before A5.3 |
-| A5.3 | [Release cut 1.0.0](../orcid-mock-plan/.context/plans/production/cards/A5.3.md) | - | worker-light | network | - | todo | A5.2, A5.5 | - | - | - | 2h | issue #83 |
+| A5.2 | [Seam review of Track A](../orcid-mock-plan/.context/plans/production/cards/A5.2.md) | - | reviewer | network | claude-worker | done | A4.3, A5.1, A2.2, A1.3 | - | seam r1 ready-with-fixes; delta r2 goals 6-7 met (ready) | 2026-11-30T19:01 | 3h | done: lead-a52-1 ready-with-fixes; fixes in A5.5, delta review of goals 6-7 before A5.3 |
+| A5.3 | [Release cut 1.0.0](../orcid-mock-plan/.context/plans/production/cards/A5.3.md) | - | worker-light | network | claude-worker | active | A5.2, A5.5 | - | - | 2026-11-30T19:40 | 2h | worker (Haiku max) dispatched; issue #83 |
 | A5.4 | [Owner: tag v1.0.0, post-release checks](../orcid-mock-plan/.context/plans/production/cards/A5.4.md) | - | - | owner | - | todo | A5.3 | - | - | - | 1d | issue #84 |
 | A6 | [Adopt orcid-mock in nemar-cli (#17)](../orcid-mock-plan/.context/plans/production/cards/A6.md) | - | worker | network | - | outline | A5.4 | - | - | - | - | outline: lead completes at CP2; owner merges in nemar-cli |
 | B1 | [Design records ADRs 0011 to 0014](../orcid-mock-plan/.context/plans/production/cards/B1.md) | - | lead | network | claude-opus | done | P0 | 96 | r1 code+comments 7 fixed; r2 clean | 2026-11-28T15:48-08:00 | 1d | merged c044996 into epic branch |
