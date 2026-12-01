@@ -262,3 +262,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-11-30T19:01-08:00 | A5.2 dispatched (reviewer, Opus medium; Agents today 36 of the owner's 40). B5 steps sent to the owner |
 | 2026-11-30T19:01-08:00 | A4.3 done; A5.2 running; B5 with owner |
 | 2026-11-30T19:09-08:00 | B5 checks 1-6 pass on orcid-mock-scratch (Sccn@osc.earth): issuer = URL; reset 401; minted 0009-9507-1056-7754; 200 after redeploy; conformance 21 pass 0 fail; rotation old 401 new 200. CPU metrics pending. Lead called for A5.2 verdict and the runbook exception |
+| 2026-11-30T19:14-08:00 | B5 done (manager under the owner's exception): Worker CPU per request P50 1.1 ms, P90 1.59, P99 2.27 over 48 invocations, 0 errors; DO namespace metrics not yet reported at read time; Worker deleted, wrangler.scratch.toml removed, gate 404; token files deleted |
