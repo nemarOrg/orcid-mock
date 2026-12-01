@@ -232,9 +232,10 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
-    # Dry runs have their own group, so one never waits on, or replaces, a real deploy.
+    # Dry runs have their own group per ref and environment, so one never waits on, or replaces, a
+    # real deploy or the other environment's dry run; a newer one for the same pair replaces it.
     concurrency:
-      group: deploy-hosted-dry-run-${{ github.ref }}
+      group: deploy-hosted-dry-run-${{ github.ref }}-${{ inputs.environment }}
       cancel-in-progress: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
