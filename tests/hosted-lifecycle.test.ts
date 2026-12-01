@@ -626,7 +626,7 @@ describe("kill switches and secrets, over one tenant's storage", () => {
     }
   });
 
-  test("SERVING_ENABLED=false answers every tenant request 503, and creation goes on", async () => {
+  test("SERVING_ENABLED=false answers every tenant request 503, and creation and the policy go on", async () => {
     for (const off of ["false", false]) {
       const worker = await start(persistDir(), { SERVING_ENABLED: off });
       try {
@@ -643,6 +643,8 @@ describe("kill switches and secrets, over one tenant's storage", () => {
         expect((await worker.fetch("/tenants", { headers: bearer(OPERATOR_TOKEN) })).status).toBe(
           200,
         );
+        // The policy page is not a tenant's, so the kill switch leaves it up.
+        expect((await worker.fetch("/policy")).status).toBe(200);
       } finally {
         await worker.stop();
       }
