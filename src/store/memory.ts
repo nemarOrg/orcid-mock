@@ -246,10 +246,15 @@ export class MemoryStore implements Store {
       let oldest: TokenRecord | undefined;
       for (const access of own) {
         if (access === token.access_token) continue;
-        const candidate = this.#tokens.get(access) as TokenRecord;
+        const candidate = this.#tokens.get(access);
+        if (candidate === undefined) {
+          throw new Error(`MemoryStore lists a token of ${token.client_id} that it does not hold`);
+        }
         if (oldest === undefined || isOlder(candidate, oldest)) oldest = candidate;
       }
-      this.#deleteToken(oldest as TokenRecord);
+      // Unreachable: more than MAX_TOKENS_PER_CLIENT entries hold one besides the token written.
+      if (oldest === undefined) return;
+      this.#deleteToken(oldest);
     }
   }
 
