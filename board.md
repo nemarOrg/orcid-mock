@@ -19,8 +19,8 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | Manager id | mba-claude-opus |
 | State | running |
 | Cadence | 30m with workers running, 60m waiting on people |
-| Last tick | 2026-12-01T18:20-08:00 |
-| Next tick | 2026-12-01T18:50-08:00 |
+| Last tick | 2026-12-01T18:36-08:00 |
+| Next tick | 2026-12-01T19:06-08:00 |
 | Stop when | every step done, or all remaining work waits on the owner |
 | Created | 2026-11-28T14:33-08:00 |
 
@@ -93,7 +93,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | C4 | [Security review, threat model, policy](../orcid-mock-plan/.context/plans/production/cards/C4.md) | - | lead | network | claude-opus | done | C3, C5 | 154 | r1 fix first; fix round verified by manager; policy approved by owner (Q10) | 2026-12-01T11:24 | - | merged into epic c7916a9 (#154); open findings tracked in C10-C13, A5.9; CP5 waits for them and a delta security review |
 | C6 | [Owner: Cloudflare, two environments, keys, DNS](../orcid-mock-plan/.context/plans/production/cards/C6.md) | - | - | owner | - | owner | C5 | - | - | 2026-12-01T11:24 | - | owner: card C6 (Workers, Custom Domains, per-Worker tokens, secrets, namespace-id check); environments already exist |
 | C7 | [Epic C final PR: seam review](../orcid-mock-plan/.context/plans/production/cards/C7.md) | - | reviewer | network | - | todo | C4, C6, C10, C11, C12, C13 | - | - | - | 3h | issue #144 |
-| C8 | [Release cut 1.2.0](../orcid-mock-plan/.context/plans/production/cards/C8.md) | - | worker-light | network | - | todo | C7, A5.7, A5.9 | - | - | - | 2h | issue #145 |
+| C8 | [Release cut 1.2.0](../orcid-mock-plan/.context/plans/production/cards/C8.md) | - | worker-light | network | - | todo | C7, A5.7, A5.9, A5.10 | - | - | - | 2h | issue #145 |
 | C9 | [Owner: tag v1.2.0, production deploy](../orcid-mock-plan/.context/plans/production/cards/C9.md) | - | - | owner | - | todo | C8 | - | - | - | - | issue #146 |
 | A1.4 | [Bounded fixture validation (ADR 0016)](../orcid-mock-plan/.context/plans/production/cards/A1.4.md) | - | worker-hard | network | claude-worker | done | P0 | 100 | r1 code+comments/tests/errors 7 fixed; r2 clean | 2026-11-28T19:11-08:00 | 1d | merged to main; synced into epic c30407c |
 | B3.1 | [Both stores agree on the refresh-token index](../orcid-mock-plan/.context/plans/production/cards/B3.1.md) | - | worker | network | claude-worker | done | B3 | 104 | r1 dispatched 00:06, merged 00:07 before it returned (breach, lead-b6-1); rev-B3.1-post converged 2026-11-30 | 2026-11-28T23:07-08:00 | 4h | merged into epic branch |
@@ -111,6 +111,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | C12 | [A tenant deletes itself](../orcid-mock-plan/.context/plans/production/cards/C12.md) | - | worker-light | network | claude-worker | done | C10 | 164 | - | 2026-12-01T16:47-08:00 | 4h | merged #164 into Epic C (c3c3147, 1258 pass, 16/16); manager verified round 1 (deleted flag, QP3 text) |
 | C13 | [Hosted hardening](../orcid-mock-plan/.context/plans/production/cards/C13.md) | - | worker | network | claude-worker | done | C10, C11 | 163 | - | 2026-12-01T16:47-08:00 | 4h | merged #163 into Epic C (b142e6e, 1249 pass, 16/16); manager verified L1 gate refusal of repo/org vars |
 | A5.9 | [Dependency round](../orcid-mock-plan/.context/plans/production/cards/A5.9.md) | - | worker-light | network | claude-worker | done | - | 161 | r1 merge, 4 follow-ups | 2026-12-01T11:55 | 2h | merged a8e523e (#161) |
+| A5.10 | [Dependency follow-ups after A5.9](../orcid-mock-plan/.context/plans/production/cards/A5.10.md) | - | worker-light | network | - | todo | - | - | - | - | 4h | not before 2026-12-05 (cross-spawn 7.1.0 cooldown); then create its issue and dispatch; C8 depends on it |
 
 ## Questions
 
