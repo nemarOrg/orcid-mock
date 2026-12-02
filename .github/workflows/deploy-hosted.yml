@@ -23,7 +23,7 @@ name: Deploy hosted
 # Each environment requires a reviewer and has its own Cloudflare token, which can deploy only its
 # own Worker, because the account is shared with other projects. The token and the account id live
 # in Infisical, not in GitHub (ADR 0026): each deploy job, once approved, logs in to Infisical with
-# its OpenID Connect token as its environment's machine identity and reads them in its last step;
+# its OpenID Connect token as the one hosted machine identity and reads them in its last step;
 # this workflow holds no secret. A deploy places no route: the owner attaches each Worker's
 # hostname once as a Custom Domain, which a deploy leaves in place. The kill switches
 # CREATION_ENABLED and SERVING_ENABLED are each hosted environment's variables of those names,
@@ -429,8 +429,8 @@ jobs:
     # uses to log in to Infisical; GitHub names the environment in the token's subject only for a
     # job that declares it, and runs that job only after the environment's reviewer approves. Any
     # step of the job, its pinned actions included, could request one too: the limit is the
-    # identity's bound claims, its membership as a Viewer of a deploy project that holds only this
-    # environment's two deploy values, and the reviewer's approval (ADR 0026).
+    # identity's bound claims, its membership as a Viewer of the one deploy project, which also
+    # holds production's deploy token (an accepted residual), and the reviewer's approval (ADR 0026).
     permissions:
       contents: read
       id-token: write
@@ -498,8 +498,8 @@ jobs:
           echo "Owners allowed to create: $(tr ',' '\n' <<< "${ALLOWED_OWNER_IDS}" | wc -l | tr -d ' ')"
       # Without the variables that request an OpenID Connect token, as defense in depth only: a
       # process the install leaves running, or an earlier step, could still have them, and a token
-      # minted that way reaches only the identity's deploy project, whose two values Wrangler's
-      # dependencies see anyway.
+      # minted that way reaches the deploy project, production's deploy token included, besides the
+      # two values Wrangler's dependencies see anyway (ADR 0026).
       - name: Install the Worker's dependencies
         run: env -u ACTIONS_ID_TOKEN_REQUEST_TOKEN -u ACTIONS_ID_TOKEN_REQUEST_URL bun install --frozen-lockfile --production
       - name: Install the deploy's Wrangler
@@ -507,7 +507,7 @@ jobs:
         run: env -u ACTIONS_ID_TOKEN_REQUEST_TOKEN -u ACTIONS_ID_TOKEN_REQUEST_URL bun install --frozen-lockfile
       # The only step that holds a credential, and the job's last, so no later step or post action
       # can see one (ADR 0026): it requests the job's OpenID Connect token for the deploy's own
-      # audience, logs in to Infisical as hosted-staging's machine identity, reads the Cloudflare
+      # audience, logs in to Infisical as the hosted machine identity, reads the Cloudflare
       # token and account id from the Infisical environment dev, deploys, and revokes the
       # Infisical access token whatever the result. No credential goes to GITHUB_ENV, GITHUB_OUTPUT,
       # or a file.
@@ -595,9 +595,10 @@ jobs:
           }
           trap revoke EXIT
 
-          # Log in as this environment's machine identity (Infisical's OIDC Auth,
-          # POST /api/v1/auth/oidc-auth/login), which admits only this repository's job in this
-          # environment, on its own refs and events (ADR 0026).
+          # Log in as the one hosted machine identity (Infisical's OIDC Auth,
+          # POST /api/v1/auth/oidc-auth/login), which admits only this repository's deploy job in
+          # hosted-staging or hosted-production, on the union of their refs and events; GitHub's
+          # deployment policies alone pair a ref with an environment (ADR 0026).
           reply="$(printf '{"identityId":"%s","jwt":"%s"}' "${INFISICAL_IDENTITY_ID}" "${oidc}" |
             send body -X POST "${infisical}/api/v1/auth/oidc-auth/login")" ||
             fail "Infisical at ${infisical} did not answer the login."
@@ -662,8 +663,8 @@ jobs:
     # uses to log in to Infisical; GitHub names the environment in the token's subject only for a
     # job that declares it, and runs that job only after the environment's reviewer approves. Any
     # step of the job, its pinned actions included, could request one too: the limit is the
-    # identity's bound claims, its membership as a Viewer of a deploy project that holds only this
-    # environment's two deploy values, and the reviewer's approval (ADR 0026).
+    # identity's bound claims, its membership as a Viewer of the one deploy project, which holds
+    # both environments' deploy values and nothing else, and the reviewer's approval (ADR 0026).
     permissions:
       contents: read
       id-token: write
@@ -728,8 +729,8 @@ jobs:
           echo "Owners allowed to create: $(tr ',' '\n' <<< "${ALLOWED_OWNER_IDS}" | wc -l | tr -d ' ')"
       # Without the variables that request an OpenID Connect token, as defense in depth only: a
       # process the install leaves running, or an earlier step, could still have them, and a token
-      # minted that way reaches only the identity's deploy project, whose two values Wrangler's
-      # dependencies see anyway.
+      # minted that way reaches only the deploy project, whose production values Wrangler's
+      # dependencies see anyway, and staging's, which a production deploy does not need.
       - name: Install the Worker's dependencies
         run: env -u ACTIONS_ID_TOKEN_REQUEST_TOKEN -u ACTIONS_ID_TOKEN_REQUEST_URL bun install --frozen-lockfile --production
       - name: Install the deploy's Wrangler
@@ -737,7 +738,7 @@ jobs:
         run: env -u ACTIONS_ID_TOKEN_REQUEST_TOKEN -u ACTIONS_ID_TOKEN_REQUEST_URL bun install --frozen-lockfile
       # The only step that holds a credential, and the job's last, so no later step or post action
       # can see one (ADR 0026): it requests the job's OpenID Connect token for the deploy's own
-      # audience, logs in to Infisical as hosted-production's machine identity, reads the Cloudflare
+      # audience, logs in to Infisical as the hosted machine identity, reads the Cloudflare
       # token and account id from the Infisical environment prod, deploys, and revokes the
       # Infisical access token whatever the result. No credential goes to GITHUB_ENV, GITHUB_OUTPUT,
       # or a file.
@@ -825,9 +826,10 @@ jobs:
           }
           trap revoke EXIT
 
-          # Log in as this environment's machine identity (Infisical's OIDC Auth,
-          # POST /api/v1/auth/oidc-auth/login), which admits only this repository's job in this
-          # environment, on its own refs and events (ADR 0026).
+          # Log in as the one hosted machine identity (Infisical's OIDC Auth,
+          # POST /api/v1/auth/oidc-auth/login), which admits only this repository's deploy job in
+          # hosted-staging or hosted-production, on the union of their refs and events; GitHub's
+          # deployment policies alone pair a ref with an environment (ADR 0026).
           reply="$(printf '{"identityId":"%s","jwt":"%s"}' "${INFISICAL_IDENTITY_ID}" "${oidc}" |
             send body -X POST "${infisical}/api/v1/auth/oidc-auth/login")" ||
             fail "Infisical at ${infisical} did not answer the login."
