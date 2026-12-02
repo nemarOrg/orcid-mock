@@ -120,6 +120,7 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-01T19:04-08:00 | C14: alarm's await on the renewal queue accepted untested, with a comment and a PR-body residual | lead | lead-c14-1: forcing the race needs another production fault path |
 | 2026-12-01T20:16-08:00 | C6 runs now, together: manager guides and runs Wrangler, checks and dispatches; owner does tokens, GitHub secret/variable writes, approvals | owner | C6 start question |
 | 2026-12-02T09:24-08:00 | Amend ADR 0015: hosted deploy tokens expire at 1 year (not 90 days); the hosted secrets are held in Infisical's NEMAR project, not as GitHub environment secrets | owner | owner, 2026-12-02: renewal cost; Infisical judged more secure, a NEMAR-dedicated project exists |
+| 2026-12-02T11:04-08:00 | Keep the org-Admin Infisical machine identity unchanged; record the residual that its credential file on the owner's host can read the deploy tokens | owner | QI9 revised: IP allowlisting needs Infisical Pro; the identity serves the owner's operator scripts |
 
 ## Log
 
@@ -419,3 +420,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-02T09:27-08:00 | lead-inf-1 merged 2f5bdaa: ADR 0026 plan, C15 (Infisical via GitHub OIDC), C6/C9 patched, QI1-QI5; QI5 answered by API (org and repo allow all actions); advisor consult 4 dispatched on C15 |
 | 2026-12-02T09:37-08:00 | advisor consult 4 on C15: approve with changes (blocker: repo uses immutable OIDC subject; split deploy and worker folders; no third-party step after fetch; fixed domain and audience; extra claims; kill-switch order; dated rotation issues). Owner answers QI1-QI5 recorded; QI3 conflicts with lead-inf-1 (one shared identity) |
 | 2026-12-02T09:46-08:00 | lead-inf-2 merged dc284f3. Instance status: audit log storage enabled, max identity token TTL 90 days; QI6 retention and QI7 admin counts need the owner signed in to the dashboard |
+| 2026-12-02T11:04-08:00 | QI9 revised by owner: pinning the Admin identity needs Infisical Pro (manager tried, cancelled, nothing changed); keep it and record the residual. C15 PR #168 opened; CI waits on a GitHub Actions outage; panel of 2 dispatched |
