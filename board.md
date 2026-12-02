@@ -149,7 +149,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | QI8 | C15 | Default emergency stop? | As answered / Other | As answered | 2026-12-03T18:00 | answered | Zone firewall block rule, after the environment's SERVING_ENABLED=false (owner) (owner, 2026-12-02T09:46-08:00) |
 | QI9 | C6 | Delete or narrow the org-Admin Infisical machine identity before a deploy token is stored? | Delete it (Recommended) / Narrow it and rotate / Keep it | Delete it (Recommended) | 2026-12-03T18:00 | answered | Delete the org-Admin machine identity before a deploy token is stored (owner, 2026-12-02T09:54-08:00) |
 | QI10 | C6 | With no Infisical audit log, keep the one-year token lifetime? | Keep one year (Recommended) / Back to 90 days / Upgrade Infisical | Keep one year (Recommended) | 2026-12-03T18:00 | answered | Keep the one-year lifetime; Cloudflare audit log reviewed at each rotation (owner, 2026-12-02T09:54-08:00) |
-| QI11 | C6 | Two new Infisical projects, one per hosted environment, holding only its deploy token and account id? | Yes, two deploy projects (Recommended) / Upgrade to Enterprise / Back to GitHub secrets | Yes, two deploy projects (Recommended) | 2026-12-03T18:00 | open |  |
+| QI11 | C6 | Two new Infisical projects, one per hosted environment, holding only its deploy token and account id? | Yes, two deploy projects (Recommended) / Upgrade to Enterprise / Back to GitHub secrets | Yes, two deploy projects (Recommended) | 2026-12-03T18:00 | answered | Yes: two deploy projects, one per hosted environment; Worker keys stay in the NEMAR project (owner, 2026-12-02T11:31-08:00) |
 
 ## Proposals
 
