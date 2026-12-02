@@ -3,8 +3,9 @@
 //
 // The exact counts live in Durable Objects: the creator's hourly quota in its `OrcidMockLimiter`
 // (src/hosted/limiter.ts), the daily and live caps, the owner's own and the probe's pool, in the
-// directory, and a tenant's budget in its own object. Cloudflare's rate-limit binding counts approximately and per location, over 10 or 60
-// seconds only, so the two bindings here are burst guards and nothing more
+// directory, and a tenant's budget in its own object. Cloudflare's rate-limit binding counts
+// approximately and per location, over 10 or 60 seconds only, so the two bindings here are burst
+// guards and nothing more
 // (https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/, modified
 // 2026-11-12, read 2026-12-01: "Rate limits are approximate and apply separately in each
 // Cloudflare location", and the period "Must be either 10 or 60").
