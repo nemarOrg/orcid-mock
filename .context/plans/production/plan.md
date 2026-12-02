@@ -565,7 +565,11 @@ Gate: `SERVER_GATES`; the card's workerd cases.
 Goal: the hosted deploys read their Cloudflare credentials from the owner's self-hosted Infisical, in one `run` step with no third-party action, through two new OIDC machine identities bound to each GitHub environment's immutable subject and to the deploy workflow, with separate deploy and worker folders, no GitHub secret, and no long-lived Infisical credential (ruling lead-inf-2, after advisor consult 4); Infisical is the source of record for the two Worker secrets; deploy tokens last one year (the owner's decision of 2026-12-02; ruling lead-inf-1).
 Gate: `SERVER_GATES`; `WORKFLOW_GATES`; no `secrets.` left in the deploy workflow; C6's first staging deploy fetches from Infisical.
 
-**C7 Epic C final PR: seam review, then a regular merge** · host `claude` · tier reviewer · depends C4, C6, C10, C11, C12, C13, C14, C15 · [card](cards/C7.md)
+**C16 Infisical deploy projects in ADR 0026** · host `claude` · tier worker-light · depends C15, QI11 · [card](cards/C16.md)
+Goal: ADR 0026, `RELEASING.md`, `SECURITY.md`, and the deploy workflow's comments say that each hosted environment's deploy values live in an Infisical project of their own, which its identity joins as a Viewer, and that the Worker secrets stay in the NEMAR project, with no behavior change (ruling lead-inf-7, after the Free plan refused a custom role).
+Gate: `SERVER_GATES`; `WORKFLOW_GATES`; the workflow's diff touches comments only.
+
+**C7 Epic C final PR: seam review, then a regular merge** · host `claude` · tier reviewer · depends C4, C6, C10, C11, C12, C13, C14, C15, C16 · [card](cards/C7.md)
 Goal: the epic branch merges into `main` after a seam review finds every Epic C goal met.
 
 **C8 Release cut `1.2.0`** · host `claude` · tier worker-light · depends C7, A5.7, A5.9, A5.10 · [card](cards/C8.md)
