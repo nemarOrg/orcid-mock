@@ -1,7 +1,7 @@
-// The hosted service's policy page, `GET /policy` (Architecture Decision Record (ADR) 0015,
-// risk R13): static text for the people whose tests use the service, with a banner that says it is
-// a test service and not the Open Researcher and Contributor ID (ORCID) service, no ORCID logo or
-// branding, no script, and the sign-in page's strict Content Security Policy.
+// The hosted service's policy page, `GET /policy` (Architecture Decision Records (ADRs) 0015 and
+// 0024, risk R13): static text for the people whose tests use the service, with a banner that says
+// it is a test service and not the Open Researcher and Contributor ID (ORCID) service, no ORCID
+// logo or branding, no script, and the sign-in page's strict Content Security Policy.
 // SECURITY.md, "Hosted service", holds the same items word for word (tests/hosted-policy.test.ts),
 // and `POST /tenants` answers this page's address as `policy_url`.
 import { escapeHtml, STRICT_PAGE_CSP } from "../html";
@@ -33,8 +33,8 @@ export const POLICY_ITEMS: readonly string[] = [
     "creating or serving tenants at any time, without notice.",
   "Each tenant holds at most 200 users and 5 clients, takes request bodies of at most 256 " +
     "kibibytes, and answers at most 10,000 requests in each 24 hours from its creation. Creation " +
-    "has caps for each owner and for the service as a whole. A fixture that orcid-mock loads " +
-    "elsewhere can be refused here.",
+    "has caps for each owner and for the service as a whole, and a few places are kept for the " +
+    "service's own uptime probe. A fixture that orcid-mock loads elsewhere can be refused here.",
   "Do not use a tenant to send people to other sites, to pass as ORCID or anyone else, or to " +
     "collect information about anyone.",
   "The service's own logs hold no request body, token, or network address. Cloudflare, which " +

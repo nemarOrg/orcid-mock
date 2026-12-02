@@ -9,8 +9,9 @@ import { mkdtemp, readdir, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Json } from "miniflare";
+import { DIRECTORY_SCHEMA_VERSION } from "../src/hosted/directory";
 import { tenantDigest } from "../src/hosted/ids";
-import { startTestIssuer, type TestIssuer } from "./helpers/oidc-issuer";
+import { startTestIssuer, TEST_OWNER_ID, type TestIssuer } from "./helpers/oidc-issuer";
 import {
   bundleWorker,
   loggedLines,
@@ -59,6 +60,8 @@ function bindings(changes: Record<string, Json | undefined> = {}): Record<string
     ADMIN_TOKEN: OPERATOR_TOKEN,
     TENANT_ID_KEY,
     TEST_ONLY_OIDC_ISSUER: issuer.url,
+    // The test issuer's owner (ADR 0024); tests/hosted-allowlist.test.ts tests the list.
+    ALLOWED_OWNER_IDS: TEST_OWNER_ID,
     ...changes,
   };
   return Object.fromEntries(
@@ -427,7 +430,7 @@ describe("the tenant and the registry disagreeing", () => {
 
     editDatabase(
       files.directory,
-      "UPDATE directory_meta SET value = '1' WHERE key = 'schema_version'",
+      `UPDATE directory_meta SET value = '${DIRECTORY_SCHEMA_VERSION}' WHERE key = 'schema_version'`,
     );
     const third = await start(persistDir, lifetime);
     try {

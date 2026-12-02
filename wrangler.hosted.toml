@@ -19,6 +19,12 @@
 # refused secret, never its value.
 # CREATION_ENABLED and SERVING_ENABLED are kill switches, true when unset. The TEST_ONLY_ settings
 # of src/hosted/settings.ts are for the tests and are never set here or at deploy.
+# Two more variables that the deploy passes, and that no value here sets (ADR 0024):
+#   ALLOWED_OWNER_IDS    the GitHub owners, organizations or users, that may create tenants: their
+#                        decimal ids, separated by commas, from the GitHub environment's variable
+#                        HOSTED_ALLOWED_OWNER_IDS; empty or unset, no one can create
+#   PROBE_REPOSITORY_ID  this repository's id, `github.repository_id`, whose probe workflow on
+#                        main alone creates in the probe's reserved pool; unset, nothing does
 #
 #   bun x wrangler deploy --dry-run --config wrangler.hosted.toml --outdir dist/hosted
 #   bun x wrangler deploy --dry-run --config wrangler.hosted.toml --env staging --outdir dist/hosted

@@ -3,20 +3,24 @@
 // Record (ADR) 0013, as ADR 0015 amends it). orcid-mock's own scheme; ORCID has no tenants.
 //
 // The secret `TENANT_ID_KEY` is 32 bytes written as 64 hexadecimal characters. Decoded, it is the
-// key `K`, which is never used directly as a key: two keys are derived from it with a hash-based
-// message authentication code (HMAC) over a fixed label each, so that its two uses can never yield
-// each other's values (the lead's ruling lead-c1-3, after the advisor's finding 4):
+// key `K`, which is never used directly as a key: three keys are derived from it with a hash-based
+// message authentication code (HMAC) over a fixed label each, so that its uses can never yield
+// each other's values (the lead's ruling lead-c1-3, after the advisor's finding 4; ADR 0024):
 // - the tag key, HMAC-SHA-256(K, "orcid-mock/v1/tenant-id-tag");
-// - the creator key, HMAC-SHA-256(K, "orcid-mock/v1/creator").
+// - the creator key, HMAC-SHA-256(K, "orcid-mock/v1/creator");
+// - the owner key, HMAC-SHA-256(K, "orcid-mock/v1/owner").
 // A tenant id is 16 random bytes followed by the first 16 bytes of HMAC-SHA-256 under the tag key
 // over them, written as 64 lowercase hexadecimal characters. A creator pseudonym is HMAC-SHA-256
-// under the creator key over the decimal repository id, in lowercase hexadecimal.
+// under the creator key over the decimal repository id, and an owner pseudonym HMAC-SHA-256 under
+// the owner key over the decimal id of the repository's owner, each in lowercase hexadecimal.
 // Web Crypto only, and nothing at module scope (ADR 0002).
 
 /** The label of the tag key. */
 const TAG_LABEL = "orcid-mock/v1/tenant-id-tag";
 /** The label of the creator key. */
 const CREATOR_LABEL = "orcid-mock/v1/creator";
+/** The label of the owner key (ADR 0024). */
+const OWNER_LABEL = "orcid-mock/v1/owner";
 
 /** The random part of a tenant id, and its tag, in bytes each. */
 export const TENANT_ID_RANDOM_BYTES = 16;
@@ -24,17 +28,18 @@ export const TENANT_ID_TAG_BYTES = 16;
 
 /** A tenant id as the router accepts it: 64 lowercase hexadecimal characters, nothing else. */
 const TENANT_ID = /^[0-9a-f]{64}$/;
-/** A tenant id's digest, and a creator pseudonym: 64 lowercase hexadecimal characters. */
+/** A tenant id's digest, and a creator or owner pseudonym: 64 lowercase hexadecimal characters. */
 const SHA256_HEX = /^[0-9a-f]{64}$/;
 /** `TENANT_ID_KEY` as configured: 64 hexadecimal characters, in either case. */
 const TENANT_ID_KEY = /^[0-9a-fA-F]{64}$/;
 
 const HMAC_SHA256 = { name: "HMAC", hash: "SHA-256" } as const;
 
-/** The two keys derived from `TENANT_ID_KEY`; `K` itself is not kept. */
+/** The keys derived from `TENANT_ID_KEY`; `K` itself is not kept. */
 export interface TenantKeys {
   tag: CryptoKey;
   creator: CryptoKey;
+  owner: CryptoKey;
 }
 
 /** Whether `value` is a valid `TENANT_ID_KEY`: 64 hexadecimal characters. */
@@ -42,7 +47,10 @@ export function isTenantIdKey(value: string): boolean {
   return TENANT_ID_KEY.test(value);
 }
 
-/** Whether `value` has the form of a tenant id's digest: 64 lowercase hexadecimal characters. */
+/**
+ * Whether `value` has the form of a tenant id's digest, or of a pseudonym: 64 lowercase
+ * hexadecimal characters.
+ */
 export function isTenantDigest(value: string): boolean {
   return SHA256_HEX.test(value);
 }
@@ -75,18 +83,19 @@ async function hmac(
   return new Uint8Array(await crypto.subtle.sign("HMAC", key, data));
 }
 
-/** Derives the tag key and the creator key from a valid `TENANT_ID_KEY`. */
+/** Derives the tag key, the creator key, and the owner key from a valid `TENANT_ID_KEY`. */
 export async function deriveTenantKeys(tenantIdKey: string): Promise<TenantKeys> {
   if (!isTenantIdKey(tenantIdKey)) {
     throw new RangeError("TENANT_ID_KEY must be 64 hexadecimal characters");
   }
   const k = await importHmacKey(fromHex(tenantIdKey));
-  const [tagKey, creatorKey] = await Promise.all([
-    hmac(k, utf8(TAG_LABEL)),
-    hmac(k, utf8(CREATOR_LABEL)),
+  const derive = async (label: string) => importHmacKey(await hmac(k, utf8(label)));
+  const [tag, creator, owner] = await Promise.all([
+    derive(TAG_LABEL),
+    derive(CREATOR_LABEL),
+    derive(OWNER_LABEL),
   ]);
-  const [tag, creator] = await Promise.all([importHmacKey(tagKey), importHmacKey(creatorKey)]);
-  return { tag, creator };
+  return { tag, creator, owner };
 }
 
 /** The tag of a tenant id's random part: the first 16 bytes of its HMAC under the tag key. */
@@ -144,4 +153,14 @@ export async function tenantDigest(id: string): Promise<string> {
 export async function creatorPseudonym(keys: TenantKeys, repositoryId: string): Promise<string> {
   if (!/^[0-9]+$/.test(repositoryId)) throw new RangeError("a repository id is a decimal integer");
   return toHex(await hmac(keys.creator, utf8(repositoryId)));
+}
+
+/**
+ * The owner pseudonym of a GitHub owner, an organization or a user: HMAC-SHA-256 under the owner
+ * key over its decimal id, in lowercase hexadecimal. Owner ids are public, but the logs and the
+ * registry hold only this, so that rotating `TENANT_ID_KEY` unlinks them too (ADR 0024).
+ */
+export async function ownerPseudonym(keys: TenantKeys, ownerId: string): Promise<string> {
+  if (!/^[0-9]+$/.test(ownerId)) throw new RangeError("an owner id is a decimal integer");
+  return toHex(await hmac(keys.owner, utf8(ownerId)));
 }

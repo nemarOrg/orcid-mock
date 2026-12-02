@@ -1,17 +1,23 @@
 // The hosted Worker's settings: its two secrets, its variables, its three Durable Object bindings,
-// and its two rate-limit bindings, checked on every request (Architecture Decision Records (ADRs) 0014 and 0015).
+// and its two rate-limit bindings, checked on every request (Architecture Decision Records (ADRs)
+// 0014, 0015, and 0024).
 // Until both secrets, `TENANT_ID_KEY` and the operator's `ADMIN_TOKEN`, are set and valid, every
 // request on every route answers `500 {"error":"misconfigured"}` naming the missing or refused
 // secret, never its value, and addresses no object. Every message comes from here or from
 // `ConfigError`, and none shows a secret.
 import { ConfigError, parseAdminToken, parsePublicBaseUrl } from "../config";
 import { isTenantIdKey } from "./ids";
+import { decimalId } from "./oidc";
 import {
   BUDGET_WINDOW_MS,
   CREATOR_QUOTA_WINDOW_MS,
-  DAILY_CREATIONS,
-  LIVE_TENANTS,
+  OWNER_DAILY_CREATIONS,
+  OWNER_LIVE_TENANTS,
+  POOL_DAILY_CREATIONS,
+  POOL_LIVE_TENANTS,
   type RateLimiterLike,
+  SHARED_DAILY_CREATIONS,
+  SHARED_LIVE_TENANTS,
   TENANT_DAILY_REQUESTS,
 } from "./quotas";
 import type {
@@ -39,6 +45,17 @@ export interface HostedEnv {
   CREATION_ENABLED?: unknown;
   SERVING_ENABLED?: unknown;
   /**
+   * The GitHub owners, organizations or users, allowed to create: decimal ids separated by
+   * commas, passed at deploy from the environment's `HOSTED_ALLOWED_OWNER_IDS`; empty or unset
+   * allows no one (ADR 0024).
+   */
+  ALLOWED_OWNER_IDS?: unknown;
+  /**
+   * The repository id of the probe, passed at deploy from `github.repository_id`, whose probe
+   * workflow on `main` alone creates in the reserved pool; unset, nothing does (ADR 0024).
+   */
+  PROBE_REPOSITORY_ID?: unknown;
+  /**
    * Test-only settings, which production never sets and which are refused unless
    * `PUBLIC_BASE_URL` is a loopback or `.test` address: an issuer whose keys a test serves, at
    * `{issuer}/.well-known/jwks` as GitHub's are, and a shorter lifetime and renewal cap.
@@ -47,12 +64,15 @@ export interface HostedEnv {
   TEST_ONLY_TENANT_TTL_SECONDS?: unknown;
   TEST_ONLY_TENANT_MAX_LIFETIME_SECONDS?: unknown;
   /**
-   * Test-only settings that lower ADR 0015's caps and budget, never raise them: the creations a
-   * UTC day, the live tenants, a tenant's requests per budget window, that window's length, and
-   * the length of the creator's quota window.
+   * Test-only settings that lower ADR 0015's and ADR 0024's caps and budget, never raise them:
+   * the creations a UTC day and the live tenants outside the probe's pool, and those of one owner;
+   * a tenant's requests per budget window, that window's length, and the length of the creator's
+   * quota window.
    */
   TEST_ONLY_DAILY_CREATIONS?: unknown;
   TEST_ONLY_LIVE_TENANTS?: unknown;
+  TEST_ONLY_OWNER_DAILY_CREATIONS?: unknown;
+  TEST_ONLY_OWNER_LIVE_TENANTS?: unknown;
   TEST_ONLY_TENANT_DAILY_REQUESTS?: unknown;
   TEST_ONLY_BUDGET_WINDOW_SECONDS?: unknown;
   TEST_ONLY_CREATOR_WINDOW_SECONDS?: unknown;
@@ -81,6 +101,8 @@ const TEST_ONLY_SETTINGS = [
   "TEST_ONLY_TENANT_MAX_LIFETIME_SECONDS",
   "TEST_ONLY_DAILY_CREATIONS",
   "TEST_ONLY_LIVE_TENANTS",
+  "TEST_ONLY_OWNER_DAILY_CREATIONS",
+  "TEST_ONLY_OWNER_LIVE_TENANTS",
   "TEST_ONLY_TENANT_DAILY_REQUESTS",
   "TEST_ONLY_BUDGET_WINDOW_SECONDS",
   "TEST_ONLY_CREATOR_WINDOW_SECONDS",
@@ -96,11 +118,15 @@ export interface HostedSettings {
   audience: string;
   creationEnabled: boolean;
   servingEnabled: boolean;
+  /** The owner ids allowed to create, in decimal without leading zeros; empty allows no one. */
+  allowedOwnerIds: ReadonlySet<string>;
+  /** The probe's repository id, in decimal without leading zeros; null when none is set. */
+  probeRepositoryId: string | null;
   issuer: string;
   jwksUrl: string;
   ttlMs: number;
   maxLifetimeMs: number;
-  /** The global creation caps (ADR 0015). */
+  /** The creation caps: for everyone, per owner, and the probe's pool (ADRs 0015 and 0024). */
   caps: CreationCaps;
   /** A tenant's requests per budget window, and the window (ADR 0015). */
   requestBudget: number;
@@ -199,6 +225,44 @@ function lowered(name: string, raw: unknown, shipped: number, unit: string): num
   return isUnset(raw) ? shipped : secondsValue(name, raw, shipped, unit);
 }
 
+/**
+ * `ALLOWED_OWNER_IDS` as a set of decimal ids, or the message that refuses it, which never shows
+ * the value: unset or blank is the empty set, which allows no one (ADR 0024).
+ */
+function allowedOwnersValue(raw: unknown): ReadonlySet<string> | string {
+  const refused =
+    "The ALLOWED_OWNER_IDS variable must be GitHub owner ids, each in decimal digits, separated " +
+    "by commas; it is refused, so nothing is served (the value is not shown).";
+  if (raw === undefined || (typeof raw === "string" && raw.trim() === "")) return new Set();
+  if (typeof raw === "number") {
+    const id = decimalId(raw);
+    return id === null ? refused : new Set([id]);
+  }
+  if (typeof raw !== "string") return refused;
+  const ids = new Set<string>();
+  for (const entry of raw.split(",")) {
+    const id = decimalId(entry.trim());
+    if (id === null) return refused;
+    ids.add(id);
+  }
+  return ids;
+}
+
+/** `PROBE_REPOSITORY_ID` in decimal, null when unset, or the message that refuses it. */
+function probeRepositoryValue(
+  raw: unknown,
+): { ok: true; id: string | null } | { ok: false; message: string } {
+  if (isUnset(raw)) return { ok: true, id: null };
+  const id = decimalId(raw);
+  if (id !== null) return { ok: true, id };
+  return {
+    ok: false,
+    message:
+      "The PROBE_REPOSITORY_ID variable must be a repository id in decimal digits; it is " +
+      "refused, so nothing is served (the value is not shown).",
+  };
+}
+
 function isRateLimiter(value: unknown): value is RateLimiterLike {
   return (
     typeof value === "object" &&
@@ -288,6 +352,10 @@ export function readHostedSettings(env: HostedEnv): SettingsResult {
   if (typeof creationEnabled === "string") return { ok: false, message: creationEnabled };
   const servingEnabled = switchValue("SERVING_ENABLED", env.SERVING_ENABLED);
   if (typeof servingEnabled === "string") return { ok: false, message: servingEnabled };
+  const allowedOwnerIds = allowedOwnersValue(env.ALLOWED_OWNER_IDS);
+  if (typeof allowedOwnerIds === "string") return { ok: false, message: allowedOwnerIds };
+  const probe = probeRepositoryValue(env.PROBE_REPOSITORY_ID);
+  if (!probe.ok) return probe;
 
   const testOnly = TEST_ONLY_SETTINGS.filter((name) => !isUnset(env[name]));
   if (testOnly.length > 0 && !isTestHost(baseUrl)) {
@@ -347,17 +415,31 @@ export function readHostedSettings(env: HostedEnv): SettingsResult {
   const daily = lowered(
     "TEST_ONLY_DAILY_CREATIONS",
     env.TEST_ONLY_DAILY_CREATIONS,
-    DAILY_CREATIONS,
+    SHARED_DAILY_CREATIONS,
     "creations",
   );
   if (typeof daily === "string") return { ok: false, message: daily };
   const live = lowered(
     "TEST_ONLY_LIVE_TENANTS",
     env.TEST_ONLY_LIVE_TENANTS,
-    LIVE_TENANTS,
+    SHARED_LIVE_TENANTS,
     "tenants",
   );
   if (typeof live === "string") return { ok: false, message: live };
+  const ownerDaily = lowered(
+    "TEST_ONLY_OWNER_DAILY_CREATIONS",
+    env.TEST_ONLY_OWNER_DAILY_CREATIONS,
+    OWNER_DAILY_CREATIONS,
+    "creations",
+  );
+  if (typeof ownerDaily === "string") return { ok: false, message: ownerDaily };
+  const ownerLive = lowered(
+    "TEST_ONLY_OWNER_LIVE_TENANTS",
+    env.TEST_ONLY_OWNER_LIVE_TENANTS,
+    OWNER_LIVE_TENANTS,
+    "tenants",
+  );
+  if (typeof ownerLive === "string") return { ok: false, message: ownerLive };
   const requestBudget = lowered(
     "TEST_ONLY_TENANT_DAILY_REQUESTS",
     env.TEST_ONLY_TENANT_DAILY_REQUESTS,
@@ -429,11 +511,20 @@ export function readHostedSettings(env: HostedEnv): SettingsResult {
       audience,
       creationEnabled,
       servingEnabled,
+      allowedOwnerIds,
+      probeRepositoryId: probe.id,
       issuer,
       jwksUrl: `${issuer}/.well-known/jwks`,
       ttlMs,
       maxLifetimeMs,
-      caps: { daily, live },
+      caps: {
+        daily,
+        live,
+        ownerDaily,
+        ownerLive,
+        poolDaily: POOL_DAILY_CREATIONS,
+        poolLive: POOL_LIVE_TENANTS,
+      },
       requestBudget,
       budgetWindowMs: budgetWindowSeconds * 1000,
       creatorWindowMs: creatorWindowSeconds * 1000,

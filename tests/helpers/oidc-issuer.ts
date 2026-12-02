@@ -14,6 +14,10 @@ export interface TokenOptions {
   audience?: string;
   /** GitHub sends the repository id as a string of digits. */
   repositoryId?: string;
+  /** The id of the repository's owner, an organization or a user; a string of digits too. */
+  ownerId?: string;
+  /** The workflow's ref path, `{owner}/{repository}/.github/workflows/{file}@{ref}`. */
+  workflowRef?: string;
   /** Seconds relative to now. */
   issuedAt?: number;
   expiresIn?: number;
@@ -35,6 +39,11 @@ export interface TestIssuer {
 
 /** The repository id the tests create with unless they say otherwise. */
 export const TEST_REPOSITORY_ID = "12345678";
+/**
+ * The owner id the tests create with unless they say otherwise, which their Workers allow
+ * (`ALLOWED_OWNER_IDS`, ADR 0024).
+ */
+export const TEST_OWNER_ID = "9087654321";
 
 export async function startTestIssuer(defaultAudience: string): Promise<TestIssuer> {
   const { privateKey, publicKey } = await generateKeyPair("RS256", { extractable: true });
@@ -60,7 +69,11 @@ export async function startTestIssuer(defaultAudience: string): Promise<TestIssu
       repository: `example-org/repo-${repositoryId}`,
       repository_id: repositoryId,
       repository_owner: "example-org",
+      repository_owner_id: opts.ownerId ?? TEST_OWNER_ID,
       ref: "refs/heads/main",
+      workflow_ref:
+        opts.workflowRef ??
+        `example-org/repo-${repositoryId}/.github/workflows/ci.yml@refs/heads/main`,
       // Before now whatever the issue time, so that a test of `iat` meets the `iat` check.
       nbf: now - 5,
       iat: now + (opts.issuedAt ?? 0),

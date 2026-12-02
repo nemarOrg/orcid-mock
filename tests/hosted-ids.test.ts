@@ -1,13 +1,15 @@
-// Tenant ids, digests, and creator pseudonyms of the hosted mode (Architecture Decision Records
-// (ADRs) 0013 and 0015): pure functions on Web Crypto, tested with real inputs. The known answers
-// below were computed independently with OpenSSL, not with this code:
+// Tenant ids, digests, and creator and owner pseudonyms of the hosted mode (Architecture Decision
+// Records (ADRs) 0013, 0015, and 0024): pure functions on Web Crypto, tested with real inputs. The
+// known answers below were computed independently with OpenSSL, not with this code:
 //
 //   K=000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f
 //   printf %s 'orcid-mock/v1/tenant-id-tag' | openssl dgst -sha256 -mac HMAC -macopt hexkey:$K
 //   printf %s 'orcid-mock/v1/creator'       | openssl dgst -sha256 -mac HMAC -macopt hexkey:$K
+//   printf %s 'orcid-mock/v1/owner'         | openssl dgst -sha256 -mac HMAC -macopt hexkey:$K
 //   printf %s f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff | xxd -r -p \
 //     | openssl dgst -sha256 -mac HMAC -macopt hexkey:<tag key>
 //   printf %s 12345678 | openssl dgst -sha256 -mac HMAC -macopt hexkey:<creator key>
+//   printf %s 12345678 | openssl dgst -sha256 -mac HMAC -macopt hexkey:<owner key>
 //   printf %s <id> | xxd -r -p | openssl dgst -sha256
 import { describe, expect, test } from "bun:test";
 import {
@@ -17,6 +19,7 @@ import {
   isTenantDigest,
   isTenantIdKey,
   mintTenantId,
+  ownerPseudonym,
   type TenantKeys,
   tenantDigest,
   tenantIdTag,
@@ -33,6 +36,8 @@ const ID = `${RANDOM}${TAG_HMAC.slice(0, 32)}`;
 const DIGEST = "ee215f0bc65f730befe236888568a832941ab8872783b723300b5d7a50003eec";
 /** HMAC-SHA-256(creator key, "12345678"). */
 const PSEUDONYM = "d8eca0bdf78b1a3108f9d80b6e02f48f87f720ba3555bbcc3d9a9e4c2f0aa7a5";
+/** HMAC-SHA-256(owner key, "12345678"): the same decimal id as an owner, under its own key. */
+const OWNER_PSEUDONYM = "45046f6b76b9cbb1e4b317eb8d6f48a1c700702a4951e9554d1e4e31e467c819";
 /**
  * The scheme before the lead's ruling lead-c1-3: HMAC-SHA-256(K, "creator:12345678"). Its first 16
  * bytes were a valid tag for the 16 bytes "creator:12345678" when tags were computed under K
@@ -56,6 +61,11 @@ describe("tenant ids under a fixed key (known answers)", () => {
 
   test("the pseudonym is HMAC-SHA-256 under the derived creator key over the decimal id", async () => {
     expect(await creatorPseudonym(await keys(), "12345678")).toBe(PSEUDONYM);
+  });
+
+  test("the owner pseudonym is HMAC-SHA-256 under the derived owner key, not the creator key", async () => {
+    expect(await ownerPseudonym(await keys(), "12345678")).toBe(OWNER_PSEUDONYM);
+    expect(OWNER_PSEUDONYM).not.toBe(PSEUDONYM);
   });
 
   test("finding 4: the old pseudonym's first half is no tag for `creator:12345678`", async () => {
@@ -126,6 +136,8 @@ describe("the key and the inputs are checked", () => {
   test("a repository id is decimal digits, and a digest needs a valid id", async () => {
     await expect(creatorPseudonym(await keys(), "12a")).rejects.toThrow(RangeError);
     await expect(creatorPseudonym(await keys(), "")).rejects.toThrow(RangeError);
+    await expect(ownerPseudonym(await keys(), "12a")).rejects.toThrow(RangeError);
+    await expect(ownerPseudonym(await keys(), "")).rejects.toThrow(RangeError);
     await expect(tenantDigest(ID.toUpperCase())).rejects.toThrow(RangeError);
     expect(isTenantDigest(DIGEST.toUpperCase())).toBe(false);
   });

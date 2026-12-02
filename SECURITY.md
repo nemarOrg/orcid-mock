@@ -51,16 +51,19 @@ The hosted service gives each CI job a tenant of its own: a mock with its own us
 
 ### Who can do what
 
-- Any GitHub Actions job, in any repository, can create a tenant with `POST /tenants` and a GitHub Actions OpenID Connect (OIDC) token whose audience names the environment (`orcid-mock-hosted` for production, `orcid-mock-hosted-staging` for staging), within the quotas: 10 creations an hour per repository, 300 a day, and 100 live tenants in all.
-  That is the code as it stands: before the first production deploy, only GitHub owners on a list will create, each within caps of its own (fix card C10, ADR 0024).
-  Past any of them the creation answers `429` with `Retry-After` and the quota's scope (`creator`, `daily`, or `live`), and creates nothing; the hourly quota is counted per repository id from the verified token, so no header, address, or location changes whose quota a creation uses, and an expired or deleted tenant frees its live place at once.
-  A request without a Bearer value shaped like a token answers `401` at once and is not counted; a burst guard of 60 creations a minute, approximate and counted per Cloudflare location, answers `429` once the token is verified, so only a verified creator can spend it,
-  though one verified token, sent again for as long as it is accepted, can spend all of a location's.
-  It gets the tenant's base URL and admin token once; the service keeps only the token's SHA-256 digest and a creator pseudonym, a hash-based message authentication code (HMAC) of the repository id under a key derived from the secret `TENANT_ID_KEY`, which nobody without that secret can link to the repository.
+- Only a GitHub Actions job in a repository of a listed GitHub owner, an organization or a user, can create a tenant, with `POST /tenants` and a GitHub Actions OpenID Connect (OIDC) token whose audience names the environment (`orcid-mock-hosted` for production, `orcid-mock-hosted-staging` for staging) ([ADR 0024](.context/decisions/0024-creation-allowlist.md)).
+  `nemarOrg` is listed at launch; to ask for another owner, open an issue in this repository.
+  Who is listed, and every cap below, may change without notice.
+  A token without a decimal `repository_owner_id` answers `401`, and one whose owner is not listed answers `403 {"error":"owner_not_allowed"}` with how to ask, before anything is spent or counted against a quota.
+  A listed owner creates within the quotas: 10 creations an hour per repository; 20 live tenants and 60 creations a day per owner; and 98 live tenants and 292 creations a day for everyone, beside a reserved pool of 2 live tenants and 8 creations a day, each living 1 hour, that only the project's own uptime probe, its scheduled workflow on `main`, can use, with a burst guard of its own and without the hourly quota per repository, so that nothing else, its own owner and repository included, can lock the probe out.
+  Past any of them the creation answers `429` with `Retry-After` and the quota's scope (`creator`, `owner_live`, `owner_daily`, `live`, `daily`, `pool_live`, or `pool_daily`), and creates nothing; the quotas are counted by the repository and owner ids of the verified token, so no header, address, or location changes whose quota a creation uses, and an expired or deleted tenant frees its live place at once.
+  A request without a Bearer value shaped like a token answers `401` at once and is not counted; a burst guard of 60 creations a minute per owner, approximate and counted per Cloudflare location, answers `429` once the token is verified and its owner is listed, so only a listed owner can spend it, and only its own.
+  It gets the tenant's base URL and admin token once; the service keeps only the token's SHA-256 digest and two pseudonyms, hash-based message authentication codes (HMAC) of the repository id and of the owner id under keys derived from the secret `TENANT_ID_KEY`, which nobody without that secret can link to the repository or the owner.
 - Anyone who has a tenant's URL can use its OAuth flow and record API, sign in as any of its fixture users, and read whatever its fixture makes public, as with the self-hosted Worker above.
   The tenant id is the only thing that keeps others out, so a tenant URL printed in a public CI log is public; keep fixture data fictional.
 - Only a tenant's admin token opens its admin API, and it opens no other tenant and no operator endpoint.
-- The operator token, the hosted Worker's own `ADMIN_TOKEN`, opens no tenant; it lists the registry (digests, pseudonyms, and times, never a tenant id), deletes a tenant by the digest that the registry and the logs show, and reads the metrics.
+  A renewal also needs the tenant's owner to be listed still: once it is not, a renewal with the admin token answers `403 owner_not_allowed`, and the tenant ends at its expiry; a renewal without it answers `401` and learns nothing of the owner.
+- The operator token, the hosted Worker's own `ADMIN_TOKEN`, opens no tenant; it lists the registry (digests, pseudonyms, and times, never a tenant id), deletes a tenant by the digest that the registry and the logs show, or every tenant of one owner or one creator by its pseudonym, and reads the metrics.
   The two kill switches and the deploys go through the repository's deploy workflow, behind a required reviewer on each hosted environment, whose administrators' bypass stays off; the workflow's gate, a job with no environment and no secret, reads both settings before any deploy and refuses one that lacks them.
   Production deploys only the highest stable release tag, `vX.Y.Z` on `main`'s first-parent history and equal to the package version; a rollback is a new patch release.
   That gate runs inside the workflow it guards, so it is defense in depth: the real barriers are the release-tags ruleset, under which only the repository's admin role can create, update, or delete a `v*.*.*` tag, and each hosted environment's required reviewers.
@@ -112,17 +115,16 @@ The security review found none of the sign-in page, the policy page, and the err
 ### Abuse
 
 - Report abuse of a tenant, with its URL, through private vulnerability reporting (above).
-- The operator can delete the tenant at once (`DELETE /tenants/{digest}`, by the digest that the registry and the logs show, without seeing its id), stop all creation (`CREATION_ENABLED=false`), or stop every tenant (`SERVING_ENABLED=false`); both switches take effect at once.
-  Rotating `TENANT_ID_KEY` makes every tenant id fail verification, so every tenant becomes unreachable at once, but its registry row still counts as live until it expires or the operator deletes it; rotation also resets every creator's hourly quota.
-- The quotas bound cost, not fairness, and in the code as it stands they do not keep the service available, which fix card C10 changes before the first production deploy.
-  One actor with a few repositories can use up a day's 300 creations, two repositories by mid-afternoon Coordinated Universal Time (UTC) and thirty within the day's first hour, or hold all 100 live tenants and renew them for up to 7 days;
-  deleting its tenants frees places that the same repositories take again within their hourly quota, so only a code change, or `CREATION_ENABLED=false` for everyone, stops it.
+- The operator can delete the tenant at once (`DELETE /tenants/{digest}`, by the digest that the registry and the logs show, without seeing its id), delete every tenant of one owner or one creator at once (`DELETE /tenants?owner=` or `?creator=` and its pseudonym), stop all creation (`CREATION_ENABLED=false`), or stop every tenant (`SERVING_ENABLED=false`); both switches take effect at once.
+  Rotating `TENANT_ID_KEY` makes every tenant id fail verification, so every tenant becomes unreachable at once, but its registry row still counts as live until it expires or the operator deletes it; rotation also resets every creator's hourly quota and every owner's caps, because the pseudonyms change with it.
+- Only listed owners create, and one owner holds at most 20 live tenants and makes at most 60 creations a day, so no one outside the list can take a place, and no one listed owner can take them all; the probe's reserved pool keeps the uptime check running whatever others do.
+  An owner that abuses the service is taken off the list: its tenants can then no longer be renewed, and the operator can delete them all at once.
 - Every tenant, and everything in it, is deleted when its lifetime ends, by an alarm that retries the deletion when it fails; the registry row goes with it, or, if the alarm could not report it, the registry's hourly sweep deletes whatever storage is left and then the row, within two hours of the expiry; a tenant past its expiry answers `404` whatever its storage still holds, and nothing is backed up.
 
 ### Policy
 
 The hosted service serves its policy at `/policy`, and `POST /tenants` answers that page's address as `policy_url`.
-The policy describes the service as it is to launch: creation by listed owners only comes with fix card C10.
+The policy describes the service as it launches, with creation by listed owners only ([ADR 0024](.context/decisions/0024-creation-allowlist.md)).
 The page opens with this banner:
 
 > This is a test service: orcid-mock, a mock of the Open Researcher and Contributor ID (ORCID) service.
@@ -141,7 +143,7 @@ It then lists these items, which this list copies word for word:
   To ask for another owner to be listed, open an issue in the repository.
 - The operator may change the caps and who may create tenants, delete any tenant, or stop creating or serving tenants at any time, without notice.
 - Each tenant holds at most 200 users and 5 clients, takes request bodies of at most 256 kibibytes, and answers at most 10,000 requests in each 24 hours from its creation.
-  Creation has caps for each owner and for the service as a whole.
+  Creation has caps for each owner and for the service as a whole, and a few places are kept for the service's own uptime probe.
   A fixture that orcid-mock loads elsewhere can be refused here.
 - Do not use a tenant to send people to other sites, to pass as ORCID or anyone else, or to collect information about anyone.
 - The service's own logs hold no request body, token, or network address.

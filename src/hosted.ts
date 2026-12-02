@@ -29,6 +29,7 @@ import type {
   BudgetUsage,
   CreationCaps,
   DirectoryMetrics,
+  FoundTenant,
   HostedState,
   ListedTenant,
   ProvisionRequest,
@@ -109,11 +110,15 @@ export class OrcidMockDirectory extends DurableObject<HostedEnv> {
     return this.#directory.list();
   }
 
-  lookup(digest: string): { objectId: string; creator: string } | null {
+  lookup(digest: string): FoundTenant | null {
     return this.#directory.lookup(digest);
   }
 
-  remove(digest: string): { creator: string } | null {
+  matching(by: "owner" | "creator", pseudonym: string): FoundTenant[] {
+    return this.#directory.matching(by, pseudonym);
+  }
+
+  remove(digest: string): { creator: string; owner: string | null } | null {
     return this.#directory.remove(digest);
   }
 

@@ -1,11 +1,13 @@
-// The hosted Worker's router (Architecture Decision Records (ADRs) 0013 to 0015): it checks the
-// settings, strips the base path of `PUBLIC_BASE_URL`, and then, on the raw path,
-// - `POST /tenants` creates a tenant from a GitHub Actions OpenID Connect token;
-// - `GET /tenants`, `GET /tenants/metrics`, and `DELETE /tenants/{digest}` are the operator's,
-//   behind the Worker's own `ADMIN_TOKEN`;
+// The hosted Worker's router (Architecture Decision Records (ADRs) 0013 to 0015, and 0024): it
+// checks the settings, strips the base path of `PUBLIC_BASE_URL`, and then, on the raw path,
+// - `POST /tenants` creates a tenant from a GitHub Actions OpenID Connect token whose owner is on
+//   the allowlist `ALLOWED_OWNER_IDS`;
+// - `GET /tenants`, `GET /tenants/metrics`, `DELETE /tenants/{digest}`, and
+//   `DELETE /tenants?owner=` or `?creator=` are the operator's, behind the Worker's own
+//   `ADMIN_TOKEN`;
 // - `/t/{id}`, followed by `/` or by nothing, is a tenant: the id's tag is verified in constant
 //   time before any object is addressed, and the rest of the request goes to the object
-//   `idFromName(id)`;
+//   `idFromName(id)`; a renewal first rechecks that the tenant's owner is still allowed;
 // - `GET` and `HEAD /policy` are the service's policy page, static, whatever the kill switches say;
 // - anything else is 404.
 // Every absolute URL derives from `PUBLIC_BASE_URL`, never from the `Host` header.
@@ -18,30 +20,97 @@ import {
   creatorPseudonym,
   isTenantDigest,
   mintTenantId,
+  ownerPseudonym,
   type TenantKeys,
   tenantDigest,
   toHex,
   verifyTenantId,
 } from "./ids";
-import { bearerToken, verifyCreationToken } from "./oidc";
+import { bearerToken, decimalId, verifyCreationToken } from "./oidc";
 import { POLICY_PATH, policyResponse } from "./policy";
 import {
   BURST_PERIOD_SECONDS,
   type BudgetRefusals,
-  CREATION_BURST_KEY,
   CREATOR_HOURLY_CREATIONS,
+  type CreationCapScope,
+  POOL_BURST_KEY,
+  POOL_TTL_MS,
+  PROBE_WORKFLOW_REF,
   retryAfterSeconds,
 } from "./quotas";
 import type { RefusalTally } from "./refusals";
 import { type HostedEnv, type HostedSettings, isTestHost, readHostedSettings } from "./settings";
-import { BUDGET_UNTIL_HEADER, INTERNAL_HEADER_PREFIX, RENEW_PATH, tenantNotFound } from "./tenant";
-import type { DirectoryStub } from "./types";
+import {
+  BUDGET_UNTIL_HEADER,
+  INTERNAL_HEADER_PREFIX,
+  OWNER_ALLOWED_HEADER,
+  OWNER_REFUSED_HEADER,
+  ownerNotAllowed,
+  RENEW_PATH,
+  tenantNotFound,
+} from "./tenant";
+import type { DirectoryStub, FoundTenant } from "./types";
 
 /** The challenge of a refused creation token (RFC 6750, section 3). */
 const CREATION_REALM = 'Bearer realm="orcid-mock-hosted"';
 
 /** The size of a tenant's admin token before encoding: 32 random bytes (ADR 0014). */
 const ADMIN_TOKEN_BYTES = 32;
+
+/** How many tenants' owners an isolate remembers: far above the 100 that can be live at once. */
+const KNOWN_OWNERS = 1_000;
+
+/**
+ * The pseudonyms of the listed owners, kept per isolate for the keys derived from `TENANT_ID_KEY`
+ * and the list as the settings read it, so that a renewal costs no keyed hash per listed owner;
+ * another key or another list makes them again (ADR 0024).
+ */
+export class AllowedOwners {
+  #cached: {
+    keys: TenantKeys;
+    list: string;
+    pseudonyms: Promise<ReadonlySet<string>>;
+  } | null = null;
+
+  pseudonyms(keys: TenantKeys, ids: ReadonlySet<string>): Promise<ReadonlySet<string>> {
+    const list = [...ids].sort().join(",");
+    if (this.#cached === null || this.#cached.keys !== keys || this.#cached.list !== list) {
+      const pseudonyms = Promise.all([...ids].map((id) => ownerPseudonym(keys, id))).then(
+        (all) => new Set(all),
+      );
+      this.#cached = { keys, list, pseudonyms };
+      // A computation that fails is not kept, so the next renewal computes again.
+      pseudonyms.catch(() => {
+        if (this.#cached?.pseudonyms === pseudonyms) this.#cached = null;
+      });
+    }
+    return this.#cached.pseudonyms;
+  }
+}
+
+/** What the registry says of a tenant's owner: null when it holds no such tenant. */
+type KnownOwner = { owner: string | null } | null;
+
+/**
+ * The owner pseudonym of each tenant whose renewal this isolate checked, by the id's digest, so
+ * that renewals of one tenant ask the one directory object once per isolate, not once each
+ * (ADR 0024). Neither answer goes stale: a tenant's owner never changes, and a registry row that is
+ * gone never comes back, because tenant ids are random. Whether the owner is allowed is decided
+ * again on every renewal, against the Worker's current list (`AllowedOwners`).
+ */
+export class TenantOwners {
+  readonly #known = new Map<string, KnownOwner>();
+
+  async of(digest: string, lookup: () => Promise<KnownOwner>): Promise<KnownOwner> {
+    if (this.#known.has(digest)) return this.#known.get(digest) ?? null;
+    const known = await lookup();
+    // The oldest entry makes room; Map keeps insertion order.
+    const oldest = this.#known.keys().next();
+    if (this.#known.size >= KNOWN_OWNERS && !oldest.done) this.#known.delete(oldest.value);
+    this.#known.set(digest, known);
+    return known;
+  }
+}
 
 /** What the router needs from the isolate around it. */
 export interface RouterDeps {
@@ -54,6 +123,10 @@ export interface RouterDeps {
   refusals: RefusalTally;
   /** The tenants this isolate saw refused for their budget, until their window ends. */
   budgetRefusals: BudgetRefusals;
+  /** The owners of the tenants whose renewals this isolate checked. */
+  tenantOwners: TenantOwners;
+  /** The listed owners' pseudonyms, for the renewal's owner check. */
+  allowedOwners: AllowedOwners;
   /** The 500 for a setting that is missing or refused; the entry logs each message once. */
   misconfigured(message: string): Response;
   /** Called on every request that runs with a test-only setting; the entry warns once. */
@@ -62,12 +135,14 @@ export interface RouterDeps {
 
 /**
  * What a failed request's log line says beyond the error: the route, and the tenant's digest and
- * the creator pseudonym once they are known. The tenant id is kept only to work out the digest.
+ * the creator and owner pseudonyms once they are known. The tenant id is kept only to work out the
+ * digest.
  */
 interface FailureContext {
   route: "create" | "operator" | "tenant";
   tenant?: string;
   creator?: string;
+  owner?: string;
   id?: string;
 }
 
@@ -139,11 +214,17 @@ function countRefusal(
   }
 }
 
-/** The reasons a creation is refused for, and the scopes of the two that have one. */
+/** The reasons a creation is refused for, the scopes of the two that have one, and pseudonyms. */
 type CreationRefusal =
   | { reason: "creation_disabled" | "missing_token" | "invalid_token" | "issuer_unavailable" }
-  | { reason: "rate_limited"; scope: "creation" }
-  | { reason: "quota_exceeded"; scope: "creator" | "daily" | "live"; creator: string };
+  | { reason: "owner_not_allowed"; owner: string }
+  | { reason: "rate_limited"; scope: "creation"; owner: string }
+  | {
+      reason: "quota_exceeded";
+      scope: "creator" | CreationCapScope;
+      creator: string;
+      owner: string;
+    };
 
 /**
  * Logs a refused creation and answers it. A refusal with a token (an invalid one, or one whose
@@ -165,6 +246,7 @@ function refuseCreation(
     reason: refusal.reason,
     ...(scope === undefined ? {} : { scope }),
     ...("creator" in refusal ? { creator: refusal.creator } : {}),
+    ...("owner" in refusal ? { owner: refusal.owner } : {}),
   });
   if (!counted || refusal.reason === "creation_disabled" || refusal.reason === "missing_token") {
     return response;
@@ -257,21 +339,51 @@ async function createTenant(
       unauthorized(checked.reason === "invalid_token"),
     );
   }
-  // The burst guard after the token check (the lead's ruling lead-c3-1), so only a verified
-  // creator spends it, and a flood without a valid token cannot lock a location out of creating;
-  // approximate and per location, so the exact quotas below do the real work.
-  if (!(await settings.creationBurst.limit({ key: CREATION_BURST_KEY })).success) {
+  // The allowlist, in the isolate, once the token is verified and before any burst guard, quota,
+  // or tenant or limiter object (ADR 0024, after the security review's finding H1): any GitHub
+  // Actions job can mint a valid token, so only a listed owner may go on. An empty list allows no
+  // one. The refusal joins the isolate's refusal tally (src/hosted/refusals.ts), as `invalid_token`
+  // does (the lead's ruling lead-c10-1).
+  const owner = await ownerPseudonym(keys, checked.ownerId);
+  failure.owner = owner;
+  if (!settings.allowedOwnerIds.has(checked.ownerId)) {
     return refuseCreation(
       settings,
       deps,
       ctx,
-      { reason: "rate_limited", scope: "creation" },
+      { reason: "owner_not_allowed", owner },
+      ownerNotAllowed(),
+    );
+  }
+  // The probe's reserved pool: its repository, and exactly its scheduled workflow on `main`
+  // (ADR 0024). Anything else from that repository, a dispatch from another branch included, meets
+  // its owner's caps like any creation.
+  const pool =
+    settings.probeRepositoryId !== null &&
+    decimalId(checked.repositoryId) === settings.probeRepositoryId &&
+    checked.workflowRef === PROBE_WORKFLOW_REF;
+  // The burst guard after the token check and the allowlist (the lead's ruling lead-c3-1), keyed by
+  // the owner (finding M1), so one owner's flood cannot lock another out of creating, and a flood
+  // without a valid token or a listed owner spends nothing; the pool spends its own key, so a flood
+  // from the probe's own owner cannot block the probe either (lead-c10-1). Approximate and per
+  // location, so the exact quotas below do the real work.
+  if (!(await settings.creationBurst.limit({ key: pool ? POOL_BURST_KEY : owner })).success) {
+    return refuseCreation(
+      settings,
+      deps,
+      ctx,
+      { reason: "rate_limited", scope: "creation", owner },
       tooMany({ error: "rate_limited" }, BURST_PERIOD_SECONDS),
     );
   }
 
   const creator = await creatorPseudonym(keys, checked.repositoryId);
   failure.creator = creator;
+  // A pool creation skips the creator's hourly quota and meets the pool's own caps only, so the
+  // repository's other workflows cannot spend the probe's places (the lead's ruling lead-c10-2).
+  if (pool) {
+    return registerAndProvision(settings, deps, ctx, failure, keys, { creator, owner, pool });
+  }
   // The creator's hourly quota, in the creator's own limiter object (decision D11); keyed by the
   // verified token's repository, so no header, address, or location changes whose quota it is.
   const limiter = settings.limiter.get(settings.limiter.idFromName(creator));
@@ -281,7 +393,7 @@ async function createTenant(
       settings,
       deps,
       ctx,
-      { reason: "quota_exceeded", scope: "creator", creator },
+      { reason: "quota_exceeded", scope: "creator", creator, owner },
       tooMany(
         { error: "quota_exceeded", scope: "creator" },
         retryAfterSeconds(acquired.retryAtMs, Date.now()),
@@ -291,7 +403,11 @@ async function createTenant(
   // Every way out below that creates nothing gives the creator's place back.
   let created = false;
   try {
-    const response = await registerAndProvision(settings, deps, ctx, failure, keys, creator);
+    const response = await registerAndProvision(settings, deps, ctx, failure, keys, {
+      creator,
+      owner,
+      pool,
+    });
     created = response.status === 201;
     return response;
   } finally {
@@ -303,30 +419,39 @@ async function createTenant(
   }
 }
 
-/** The rest of a creation, once the creator's quota has a place for it. */
+/**
+ * The rest of a creation, once the creator's quota has a place for it, or at once for the pool.
+ * A pool tenant lives at most `POOL_TTL_MS`, 1 hour from its creation, and no renewal moves it
+ * further (the lead's ruling lead-c10-2): the probe needs minutes and runs every 6 hours.
+ */
 async function registerAndProvision(
   settings: HostedSettings,
   deps: RouterDeps,
   ctx: ExecutionContextLike | undefined,
   failure: FailureContext,
   keys: TenantKeys,
-  creator: string,
+  who: { creator: string; owner: string; pool: boolean },
 ): Promise<Response> {
+  const { creator, owner, pool } = who;
   const id = await mintTenantId(keys);
   const digest = await tenantDigest(id);
   failure.tenant = digest;
   const objectId = settings.tenants.idFromName(id);
   const baseUrl = `${settings.baseUrl}/t/${id}`;
   const createdMs = Date.now();
-  const expiresMs = createdMs + settings.ttlMs;
+  const ttlMs = pool ? Math.min(settings.ttlMs, POOL_TTL_MS) : settings.ttlMs;
+  const maxLifetimeMs = pool
+    ? Math.min(settings.maxLifetimeMs, POOL_TTL_MS)
+    : settings.maxLifetimeMs;
+  const expiresMs = createdMs + ttlMs;
   const adminToken = base64url(crypto.getRandomValues(new Uint8Array(ADMIN_TOKEN_BYTES)));
   const directory = directoryOf(settings);
   const tenant = settings.tenants.get(objectId);
-  // The directory first, which keeps the global caps and writes nothing when one refuses; the row
-  // counts as a creation only once the tenant is provisioned and confirmed, and a creation that
-  // fails takes it back out.
+  // The directory first, which keeps the caps and writes nothing when one refuses; the row counts
+  // as a creation only once the tenant is provisioned and confirmed, and a creation that fails
+  // takes it back out.
   const registration = await directory.register(
-    { digest, objectId: objectId.toString(), creator, createdMs, expiresMs },
+    { digest, objectId: objectId.toString(), creator, owner, pool, createdMs, expiresMs },
     settings.caps,
   );
   if (!registration.ok) {
@@ -334,7 +459,7 @@ async function registerAndProvision(
       settings,
       deps,
       ctx,
-      { reason: "quota_exceeded", scope: registration.scope, creator },
+      { reason: "quota_exceeded", scope: registration.scope, creator, owner },
       tooMany(
         { error: "quota_exceeded", scope: registration.scope },
         retryAfterSeconds(registration.retryAtMs, Date.now()),
@@ -349,8 +474,8 @@ async function registerAndProvision(
       adminTokenDigest: toHex(await digestAdminToken(adminToken)),
       createdMs,
       expiresMs,
-      ttlMs: settings.ttlMs,
-      maxExpiresMs: createdMs + settings.maxLifetimeMs,
+      ttlMs,
+      maxExpiresMs: createdMs + maxLifetimeMs,
       requestBudget: settings.requestBudget,
       budgetWindowMs: settings.budgetWindowMs,
     });
@@ -368,6 +493,7 @@ async function registerAndProvision(
     deps.log.error("tenant_creation_failed", {
       tenant: digest,
       creator,
+      owner,
       step: provisioned ? "confirm" : "provision",
       ...describe(error),
     });
@@ -380,7 +506,13 @@ async function registerAndProvision(
     }
     throw error;
   }
-  deps.log.info("tenant_created", { tenant: digest, creator, expires_at: isoTime(expiresMs) });
+  deps.log.info("tenant_created", {
+    tenant: digest,
+    creator,
+    owner,
+    pool,
+    expires_at: isoTime(expiresMs),
+  });
   // The admin token appears here and nowhere else; the tenant keeps only its digest.
   return json(
     {
@@ -395,9 +527,14 @@ async function registerAndProvision(
 }
 
 /** Which operator endpoint a request is for, or null for none. */
-function operatorRoute(method: string, path: string): "list" | "metrics" | "delete" | null {
+function operatorRoute(
+  method: string,
+  path: string,
+): "list" | "metrics" | "delete" | "delete-matching" | null {
   if (method === "GET" && path === "/tenants") return "list";
   if (method === "GET" && path === "/tenants/metrics") return "metrics";
+  // Every tenant of one owner or one creator, named in the query (ADR 0024).
+  if (method === "DELETE" && path === "/tenants") return "delete-matching";
   // `/tenants/` and one more segment, whatever it holds; its form is checked after the token.
   if (
     method === "DELETE" &&
@@ -409,10 +546,76 @@ function operatorRoute(method: string, path: string): "list" | "metrics" | "dele
   return null;
 }
 
+/**
+ * Deletes one tenant the registry named: its storage first, then its row, so a failure leaves the
+ * row and the operator can try again; whether this call removed the row.
+ */
+async function deleteTenant(
+  settings: HostedSettings,
+  deps: RouterDeps,
+  directory: DirectoryStub,
+  found: FoundTenant,
+): Promise<boolean> {
+  const held = await settings.tenants.get(settings.tenants.idFromString(found.objectId)).destroy();
+  if (!held) {
+    // The registry named a tenant whose object holds none (it expired, or its creation failed).
+    deps.log.warn("registry_mismatch", { tenant: found.digest, step: "delete" });
+  }
+  const removed = await directory.remove(found.digest);
+  deps.log.info("tenant_deleted", {
+    tenant: found.digest,
+    creator: found.creator,
+    owner: found.owner,
+  });
+  return removed !== null;
+}
+
+/**
+ * `DELETE /tenants?owner={pseudonym}` or `DELETE /tenants?creator={pseudonym}`: deletes every
+ * tenant of one owner or one creator, pending ones included, one at a time as
+ * `DELETE /tenants/{digest}` does, and answers how many it deleted (ADR 0024). The query names
+ * exactly one of the two, once, with 64 lowercase hexadecimal characters; anything else is 400 and
+ * reaches no object. A failure part of the way answers 500 and leaves the rest, so the same
+ * request can be sent again.
+ */
+async function deleteMatching(
+  query: string,
+  settings: HostedSettings,
+  deps: RouterDeps,
+): Promise<Response> {
+  const entries = [...new URLSearchParams(query.slice(1))];
+  const [entry] = entries;
+  if (
+    entries.length !== 1 ||
+    entry === undefined ||
+    (entry[0] !== "owner" && entry[0] !== "creator") ||
+    !isTenantDigest(entry[1])
+  ) {
+    return json(
+      {
+        error: "invalid_request",
+        message:
+          "Name one owner or one creator: ?owner= or ?creator= and its pseudonym, 64 lowercase " +
+          "hexadecimal characters, as GET /tenants lists it.",
+      },
+      400,
+    );
+  }
+  const [by, pseudonym] = entry;
+  const directory = directoryOf(settings);
+  let deleted = 0;
+  for (const found of await directory.matching(by, pseudonym)) {
+    if (await deleteTenant(settings, deps, directory, found)) deleted++;
+  }
+  deps.log.info("tenants_deleted", { [by]: pseudonym, deleted });
+  return json({ deleted }, 200);
+}
+
 /** The operator endpoints, after the operator token; `POST /tenants` never reaches here. */
 async function operate(
   request: Request,
   path: string,
+  query: string,
   settings: HostedSettings,
   deps: RouterDeps,
   failure: FailureContext,
@@ -435,6 +638,8 @@ async function operate(
         tenants: tenants.map((row) => ({
           digest: row.digest,
           creator: row.creator,
+          owner: row.owner,
+          pool: row.pool,
           state: row.state,
           created_at: isoTime(row.createdMs),
           expires_at: isoTime(row.expiresMs),
@@ -461,6 +666,9 @@ async function operate(
         creations_today: metrics.creationsToday,
         // Counted per isolate and written in batches, so approximate.
         refusals_today: metrics.refusalsToday,
+        // The probe's reserved pool, inside the two counts above (ADR 0024).
+        pool_live_tenants: metrics.poolLiveTenants,
+        pool_creations_today: metrics.poolCreationsToday,
         // The kill switches as this Worker reads them, so an operator sees a change took effect.
         creation_enabled: settings.creationEnabled,
         serving_enabled: settings.servingEnabled,
@@ -468,6 +676,7 @@ async function operate(
       200,
     );
   }
+  if (route === "delete-matching") return deleteMatching(query, settings, deps);
   // Only a digest's form reaches the directory (ADR 0015).
   const digest = path.slice("/tenants/".length);
   if (!isTenantDigest(digest)) return tenantNotFound();
@@ -475,15 +684,34 @@ async function operate(
   const found = await directory.lookup(digest);
   if (found === null) return tenantNotFound();
   failure.creator = found.creator;
-  // The storage first, then the row: a failure leaves the row, so the operator can try again.
-  const held = await settings.tenants.get(settings.tenants.idFromString(found.objectId)).destroy();
-  if (!held) {
-    // The registry named a tenant whose object holds none (it expired, or its creation failed).
-    deps.log.warn("registry_mismatch", { tenant: digest, step: "delete" });
-  }
-  await directory.remove(digest);
-  deps.log.info("tenant_deleted", { tenant: digest, creator: found.creator });
+  if (found.owner !== null) failure.owner = found.owner;
+  await deleteTenant(settings, deps, directory, found);
   return new Response(null, { status: 204 });
+}
+
+/**
+ * Whether a renewal's tenant still has a listed owner (finding L2, ADR 0024), and that owner's
+ * pseudonym, from the registry. The entry only passes the decision on: the tenant's object checks
+ * the renewal's admin token first, and refuses an authenticated renewal whose owner is no longer
+ * listed (the lead's ruling lead-c10-2), so an anonymous or wrong-token renewal learns nothing of
+ * the owner. A row with no owner, written before directory migration 2, cannot show a listed one.
+ * A tenant the registry no longer holds goes on as before: the object finds it gone, or the
+ * registry refuses to record its renewal, and answers 404.
+ */
+async function renewalOwner(
+  settings: HostedSettings,
+  deps: RouterDeps,
+  keys: TenantKeys,
+  digest: string,
+): Promise<{ owner: string | null; allowed: boolean }> {
+  const known = await deps.tenantOwners.of(digest, async () => {
+    const found = await directoryOf(settings).lookup(digest);
+    return found === null ? null : { owner: found.owner };
+  });
+  if (known === null) return { owner: null, allowed: true };
+  if (known.owner === null) return { owner: null, allowed: false };
+  const listed = await deps.allowedOwners.pseudonyms(keys, settings.allowedOwnerIds);
+  return { owner: known.owner, allowed: listed.has(known.owner) };
 }
 
 /** Logs and counts a tenant request that the Worker refused, and answers it. */
@@ -552,27 +780,43 @@ async function forward(
       tooMany({ error: "rate_limited" }, BURST_PERIOD_SECONDS),
     );
   }
+  const owner = renewal ? await renewalOwner(settings, deps, keys, digest) : null;
   const origin = new URL(settings.baseUrl).origin;
   const forwarded = new Request(`${origin}${rest}${query}`, request);
   // Headers named `x-orcid-mock-` are this entry's own, so none from the client reaches the
-  // object (the lead's ruling lead-c3-1).
+  // object (the lead's ruling lead-c3-1); the renewal's owner decision is set only after.
   for (const name of [...forwarded.headers.keys()]) {
     if (name.toLowerCase().startsWith(INTERNAL_HEADER_PREFIX)) forwarded.headers.delete(name);
   }
+  if (owner !== null) forwarded.headers.set(OWNER_ALLOWED_HEADER, owner.allowed ? "true" : "false");
   const response = await settings.tenants.get(settings.tenants.idFromName(id)).fetch(forwarded);
   const until = response.headers.get(BUDGET_UNTIL_HEADER);
-  if (until === null) return response;
-  // The object refused the tenant for its budget: remember it until the window ends, count it,
-  // and pass the answer on without the header, which is for this entry only.
-  const untilMs = Number(until);
-  if (response.status === 429 && Number.isSafeInteger(untilMs)) {
-    deps.budgetRefusals.remember(digest, untilMs, Date.now(), settings.budgetWindowMs);
-    countRefusal(settings, deps, ctx, "budget_exceeded");
-  } else {
-    deps.log.warn("budget_header_invalid", { tenant: digest, status: response.status });
+  const ownerRefused = response.headers.has(OWNER_REFUSED_HEADER);
+  if (until === null && !ownerRefused) return response;
+  if (ownerRefused) {
+    // An authenticated renewal whose owner is no longer listed (ADR 0024).
+    deps.log.info("tenant_renewal_refused", {
+      tenant: digest,
+      owner: owner?.owner ?? null,
+      reason: "owner_not_allowed",
+    });
+    countRefusal(settings, deps, ctx, "owner_not_allowed:renewal");
   }
+  if (until !== null) {
+    // The object refused the tenant for its budget: remember it until the window ends, and count
+    // it.
+    const untilMs = Number(until);
+    if (response.status === 429 && Number.isSafeInteger(untilMs)) {
+      deps.budgetRefusals.remember(digest, untilMs, Date.now(), settings.budgetWindowMs);
+      countRefusal(settings, deps, ctx, "budget_exceeded");
+    } else {
+      deps.log.warn("budget_header_invalid", { tenant: digest, status: response.status });
+    }
+  }
+  // The answer goes on without the internal headers, which are for this entry only.
   const headers = new Headers(response.headers);
   headers.delete(BUDGET_UNTIL_HEADER);
+  headers.delete(OWNER_REFUSED_HEADER);
   return new Response(response.body, { status: response.status, headers });
 }
 
@@ -613,7 +857,7 @@ export async function handleHostedRequest(
   };
   try {
     if (isCreation) return await createTenant(request, settings, deps, ctx, failure);
-    if (isOperation) return await operate(request, path, settings, deps, failure);
+    if (isOperation) return await operate(request, path, query, settings, deps, failure);
     const keys = await deps.keys(settings.tenantIdKey);
     return await forward(request, path, query, settings, deps, ctx, keys, failure);
   } catch (error) {
@@ -624,6 +868,7 @@ export async function handleHostedRequest(
       route: failure.route,
       ...(failure.tenant === undefined ? {} : { tenant: failure.tenant }),
       ...(failure.creator === undefined ? {} : { creator: failure.creator }),
+      ...(failure.owner === undefined ? {} : { owner: failure.owner }),
       ...describe(error),
     });
     return json({ error: "internal_error" }, 500);

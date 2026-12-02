@@ -18,15 +18,15 @@ import {
   budgetWindow,
   CREATOR_HOURLY_CREATIONS,
   CREATOR_QUOTA_WINDOW_MS,
-  DAILY_CREATIONS,
-  LIVE_TENANTS,
   nextUtcMidnight,
   retryAfterSeconds,
+  SHARED_DAILY_CREATIONS,
+  SHARED_LIVE_TENANTS,
   TENANT_DAILY_REQUESTS,
 } from "../src/hosted/quotas";
 import { readHostedSettings } from "../src/hosted/settings";
 import type { BudgetUsage } from "../src/hosted/types";
-import { startTestIssuer, type TestIssuer } from "./helpers/oidc-issuer";
+import { startTestIssuer, TEST_OWNER_ID, type TestIssuer } from "./helpers/oidc-issuer";
 import {
   bundleWorker,
   type RunningWorker,
@@ -110,6 +110,8 @@ async function start(opts: StartOptions = {}): Promise<RunningWorker> {
       ADMIN_TOKEN: OPERATOR_TOKEN,
       TENANT_ID_KEY,
       TEST_ONLY_OIDC_ISSUER: issuer.url,
+      // The test issuer's owner (ADR 0024); tests/hosted-allowlist.test.ts tests the list.
+      ALLOWED_OWNER_IDS: TEST_OWNER_ID,
       ...vars,
     },
     quiet: true,
@@ -271,8 +273,8 @@ describe("the arithmetic of the quotas", () => {
       OIDC_AUDIENCE: AUDIENCE,
     };
     for (const [name, shipped] of [
-      ["TEST_ONLY_DAILY_CREATIONS", DAILY_CREATIONS],
-      ["TEST_ONLY_LIVE_TENANTS", LIVE_TENANTS],
+      ["TEST_ONLY_DAILY_CREATIONS", SHARED_DAILY_CREATIONS],
+      ["TEST_ONLY_LIVE_TENANTS", SHARED_LIVE_TENANTS],
       ["TEST_ONLY_TENANT_DAILY_REQUESTS", TENANT_DAILY_REQUESTS],
       ["TEST_ONLY_BUDGET_WINDOW_SECONDS", BUDGET_WINDOW_MS / 1000],
       ["TEST_ONLY_CREATOR_WINDOW_SECONDS", CREATOR_QUOTA_WINDOW_MS / 1000],
@@ -595,17 +597,26 @@ describe("pending registrations", () => {
     const directory = (await worker.objectStub("DIRECTORY", "directory")) as {
       register(
         row: Record<string, unknown>,
-        caps: { daily: number; live: number },
+        caps: Record<string, number>,
       ): Promise<{ ok: boolean; scope?: string; retryAtMs?: number }>;
     };
     const row = (char: string, createdMs: number) => ({
       digest: char.repeat(64),
       objectId: char.repeat(64),
       creator: char.repeat(64),
+      owner: char.repeat(64),
+      pool: false,
       createdMs,
       expiresMs: createdMs + DAY_MS,
     });
-    const caps = { daily: 300, live: 1 };
+    const caps = {
+      daily: 300,
+      live: 1,
+      ownerDaily: 300,
+      ownerLive: 300,
+      poolDaily: 8,
+      poolLive: 2,
+    };
     const now = Date.now();
     // A creation that died 6 minutes ago, between registering and confirming: no place.
     expect((await directory.register(row("a", now - 6 * 60 * 1000), caps)).ok).toBe(true);
