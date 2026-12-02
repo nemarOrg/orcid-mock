@@ -418,6 +418,10 @@ export class HostedTenant {
    * renewals and self-deletions, so it never races a self-deletion to the directory.
    */
   async alarm(): Promise<void> {
+    // Guards two races with a self-deletion: an alarm that re-arms itself at the old expiry while
+    // the self-deletion awaits setAlarm(now), and an alarm that reaches the directory before the
+    // self-deletion does. Untested: no test reproduces either on demand (the lead's ruling
+    // lead-c14-1).
     await this.#renewals;
     if (this.#unreported !== null) {
       await this.#reportExpiry(this.#unreported);
