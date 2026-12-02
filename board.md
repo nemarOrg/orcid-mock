@@ -115,7 +115,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | C14 | [Self-delete ordering and the delisting note](../orcid-mock-plan/.context/plans/production/cards/C14.md) | - | worker-light | network | claude-worker | done | C12 | 166 | - | 2026-12-01T18:41-08:00 | 4h | merged #166 into Epic C (e10db99, 1261 pass); lead-c14-1 residual recorded |
 | C15 | [Hosted secrets in Infisical](../orcid-mock-plan/.context/plans/production/cards/C15.md) | - | worker | network | claude-worker | done | C14 | 168 | - | 2026-12-02T09:47-08:00 | 8h | merged #168 into Epic C; manager verified round 1 (use limit 2, revoke message, QI9, Cloudflare audit review) |
 | C16 | [Two deploy projects in the docs](../orcid-mock-plan/.context/plans/production/cards/C16.md) | - | worker-light | network | claude-worker | done | C15 | 170 | - | 2026-12-02T11:31-08:00 | 4h | merged #170 into Epic C; manager verified round 1 |
-| C17 | [One deploy project in the docs](../orcid-mock-plan/.context/plans/production/cards/C17.md) | - | worker-light | network | claude-worker | review | C16 | 172 | - | 2026-12-02T15:03-08:00 | 4h | PR #172 at 35cc0c4 (one identity), 16/16; one reviewer |
+| C17 | [One deploy project in the docs](../orcid-mock-plan/.context/plans/production/cards/C17.md) | - | worker-light | network | claude-worker | active | C16 | 172 | - | 2026-12-02T15:03-08:00 | 4h | fix round 2 sent (production job token reaches staging's, exposure rotates both, two small edits); README index line routed to C7 |
 
 ## Questions
 
