@@ -407,3 +407,6 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-01T21:16-08:00 | quiet: C6 waits on the owner's domain |
 | 2026-12-01T22:57-08:00 | quiet: C6 waits on the owner's domain |
 | 2026-12-01T23:59-08:00 | quiet: C6 waits on the owner's domain |
+| 2026-12-02T07:23-08:00 | manager session restarted by the owner at 07:23; missed ticks overnight; state intact |
+| 2026-12-02T07:23-08:00 | budget reset (daily): Agents today was 78 |
+| 2026-12-02T07:23-08:00 | resumed; C6 waits on the domain |
