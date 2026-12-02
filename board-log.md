@@ -412,3 +412,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-02T07:23-08:00 | resumed; C6 waits on the domain |
 | 2026-12-02T09:03-08:00 | owner is registering the domain now (C6 step 1) |
 | 2026-12-02T09:12-08:00 | C6 step 1 done: the owner registered the dedicated domain on the shared account |
+| 2026-12-02T09:17-08:00 | C6 step 2a: manager created orcid-mock-hosted-staging and orcid-mock-hosted from Hello World in Chrome and attached their Custom Domains; both answer 200; workers_dev=false in wrangler.hosted.toml turns off workers.dev at first deploy |
