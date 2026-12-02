@@ -426,8 +426,10 @@ jobs:
     timeout-minutes: 15
     environment: hosted-staging
     # The id-token permission lets this job request an OpenID Connect token, which its deploy step
-    # alone does, to log in to Infisical; GitHub names the environment in the token's subject only
-    # for a job that declares it, and runs that job only after the environment's reviewer approves.
+    # uses to log in to Infisical; GitHub names the environment in the token's subject only for a
+    # job that declares it, and runs that job only after the environment's reviewer approves. Any
+    # step of the job, its pinned actions included, could request one too: the limit is the
+    # identity's bound claims and its role, which reads only the deploy folder (ADR 0026).
     permissions:
       contents: read
       id-token: write
@@ -493,7 +495,9 @@ jobs:
           [[ "${ALLOWED_OWNER_IDS}" =~ ^[0-9]{1,20}(,[0-9]{1,20})*$ ]] ||
             fail "HOSTED_ALLOWED_OWNER_IDS must be GitHub owner ids in decimal digits, separated by commas, with no spaces."
           echo "Owners allowed to create: $(tr ',' '\n' <<< "${ALLOWED_OWNER_IDS}" | wc -l | tr -d ' ')"
-      # Without the means to request an OpenID Connect token, which only the deploy step uses.
+      # Without the variables that request an OpenID Connect token, as defense in depth only: a
+      # process the install leaves running, or an earlier step, could still have them, and a token
+      # minted that way reaches only the deploy folder, which Wrangler's dependencies see anyway.
       - name: Install the Worker's dependencies
         run: env -u ACTIONS_ID_TOKEN_REQUEST_TOKEN -u ACTIONS_ID_TOKEN_REQUEST_URL bun install --frozen-lockfile --production
       - name: Install the deploy's Wrangler
@@ -554,8 +558,9 @@ jobs:
           # An error answer's message, which never holds a credential, for the log.
           message_of() { body_of "$1" | jq -r '.message // empty' 2> /dev/null | head -c 300 || true; }
 
-          # GitHub's OpenID Connect token for the deploy's own audience; then nothing else in this step can
-          # request another.
+          # GitHub's OpenID Connect token for the deploy's own audience. The request variables are then
+          # unset in this shell, which tidies but does not hide them: /proc keeps the environment this
+          # step started with, which Wrangler and its children, the same user, could read.
           reply="$(printf 'Authorization: Bearer %s\n' "${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" |
             send header "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=${audience}")" ||
             fail "GitHub issued no OpenID Connect token for the audience ${audience}."
@@ -577,8 +582,12 @@ jobs:
               [ "$(status_of "${reply}")" = 200 ]; then
               echo "Revoked the Infisical access token."
             else
-              echo "::error title=Infisical::The access token was not revoked ($(status_of "${reply:-}") $(message_of "${reply:-}")); it expires within 10 minutes on its own."
-              [ "${result}" != 0 ] || result=1
+              if [ "${result}" = 0 ]; then
+                echo "::error title=Infisical::The deploy itself succeeded, but the Infisical access token was not revoked ($(status_of "${reply:-}") $(message_of "${reply:-}")); it lives at most 600 seconds."
+                result=1
+              else
+                echo "::error title=Infisical::The access token was not revoked ($(status_of "${reply:-}") $(message_of "${reply:-}")), and the deploy itself exited ${result}; it expires within 10 minutes on its own."
+              fi
             fi
             exit "${result}"
           }
@@ -648,8 +657,10 @@ jobs:
     timeout-minutes: 15
     environment: hosted-production
     # The id-token permission lets this job request an OpenID Connect token, which its deploy step
-    # alone does, to log in to Infisical; GitHub names the environment in the token's subject only
-    # for a job that declares it, and runs that job only after the environment's reviewer approves.
+    # uses to log in to Infisical; GitHub names the environment in the token's subject only for a
+    # job that declares it, and runs that job only after the environment's reviewer approves. Any
+    # step of the job, its pinned actions included, could request one too: the limit is the
+    # identity's bound claims and its role, which reads only the deploy folder (ADR 0026).
     permissions:
       contents: read
       id-token: write
@@ -712,7 +723,9 @@ jobs:
           [[ "${ALLOWED_OWNER_IDS}" =~ ^[0-9]{1,20}(,[0-9]{1,20})*$ ]] ||
             fail "HOSTED_ALLOWED_OWNER_IDS must be GitHub owner ids in decimal digits, separated by commas, with no spaces."
           echo "Owners allowed to create: $(tr ',' '\n' <<< "${ALLOWED_OWNER_IDS}" | wc -l | tr -d ' ')"
-      # Without the means to request an OpenID Connect token, which only the deploy step uses.
+      # Without the variables that request an OpenID Connect token, as defense in depth only: a
+      # process the install leaves running, or an earlier step, could still have them, and a token
+      # minted that way reaches only the deploy folder, which Wrangler's dependencies see anyway.
       - name: Install the Worker's dependencies
         run: env -u ACTIONS_ID_TOKEN_REQUEST_TOKEN -u ACTIONS_ID_TOKEN_REQUEST_URL bun install --frozen-lockfile --production
       - name: Install the deploy's Wrangler
@@ -773,8 +786,9 @@ jobs:
           # An error answer's message, which never holds a credential, for the log.
           message_of() { body_of "$1" | jq -r '.message // empty' 2> /dev/null | head -c 300 || true; }
 
-          # GitHub's OpenID Connect token for the deploy's own audience; then nothing else in this step can
-          # request another.
+          # GitHub's OpenID Connect token for the deploy's own audience. The request variables are then
+          # unset in this shell, which tidies but does not hide them: /proc keeps the environment this
+          # step started with, which Wrangler and its children, the same user, could read.
           reply="$(printf 'Authorization: Bearer %s\n' "${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" |
             send header "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=${audience}")" ||
             fail "GitHub issued no OpenID Connect token for the audience ${audience}."
@@ -796,8 +810,12 @@ jobs:
               [ "$(status_of "${reply}")" = 200 ]; then
               echo "Revoked the Infisical access token."
             else
-              echo "::error title=Infisical::The access token was not revoked ($(status_of "${reply:-}") $(message_of "${reply:-}")); it expires within 10 minutes on its own."
-              [ "${result}" != 0 ] || result=1
+              if [ "${result}" = 0 ]; then
+                echo "::error title=Infisical::The deploy itself succeeded, but the Infisical access token was not revoked ($(status_of "${reply:-}") $(message_of "${reply:-}")); it lives at most 600 seconds."
+                result=1
+              else
+                echo "::error title=Infisical::The access token was not revoked ($(status_of "${reply:-}") $(message_of "${reply:-}")), and the deploy itself exited ${result}; it expires within 10 minutes on its own."
+              fi
             fi
             exit "${result}"
           }
