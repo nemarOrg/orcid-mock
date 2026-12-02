@@ -125,6 +125,7 @@ The security review found none of the sign-in page, the policy page, and the err
   An owner that abuses the service is taken off the list, which stops its new creations and its renewals at once but not its live tenants, which keep serving until their current expiry, at most 24 hours later;
   the operator's `DELETE /tenants?owner=` with its pseudonym deletes them at once.
 - Every tenant, and everything in it, is deleted when its lifetime ends, by an alarm that retries the deletion when it fails; the registry row goes with it, or, if the alarm could not report it, the registry's hourly sweep deletes whatever storage is left and then the row, within two hours of the expiry; a tenant past its expiry answers `404` whatever its storage still holds, and nothing is backed up.
+  The sweep's bound runs from the expiry that the registry holds, so the row of a tenant that deleted itself, if its alarm could never tell the directory, can count as live until two hours past the expiry it had before the deletion.
 
 ### Policy
 
