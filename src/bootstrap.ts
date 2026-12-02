@@ -40,6 +40,13 @@ interface MockBaseOptions {
    * refused. The limits sit on the returned store, so a caller's own writes meet them too.
    */
   fixtureLimits?: FixtureLimits;
+  /**
+   * When true, a redirect of /oauth/authorize to a host that is not the caller's own machine
+   * (loopback, `.localhost`, or `.test`) is a page with no script and one link to it, instead of
+   * ORCID's 302; default false, and every redirect is ORCID's. Only the hosted mode turns it on,
+   * where any tenant registers any redirect URI (ADR 0025).
+   */
+  redirectInterstitial?: boolean;
 }
 
 /** The most users and clients a store may hold; see `MockBaseOptions.fixtureLimits`. */
@@ -100,6 +107,10 @@ export async function createMockApp(opts: MockOptions | MockStoreOptions): Promi
       throw new RangeError(`fixtureLimits.${name} must be a non-negative integer`);
     }
   }
+  const redirectInterstitial = opts.redirectInterstitial ?? false;
+  if (typeof redirectInterstitial !== "boolean") {
+    throw new TypeError("redirectInterstitial must be true or false");
+  }
   const unlimited = opts.store ?? (await storeFromUsers(opts));
   const store =
     limits.users === undefined && limits.clients === undefined
@@ -108,7 +119,13 @@ export async function createMockApp(opts: MockOptions | MockStoreOptions): Promi
   const log = opts.log ?? createLogger(opts.config.logLevel);
   // A copy, so that a caller who reuses its array cannot change the token afterwards.
   const tokenDigest = digest === null ? null : new Uint8Array(digest);
-  const app = createApp({ config: opts.config, store, log, adminTokenDigest: tokenDigest });
+  const app = createApp({
+    config: opts.config,
+    store,
+    log,
+    adminTokenDigest: tokenDigest,
+    redirectInterstitial,
+  });
   const getPath = (request: Request) => app.getPath(request);
   // The gate is outermost, so an admin request without the token is refused before its body is read.
   const fetch = withAdminGate(withBodyCap(app.fetch, { maxBytes, getPath, log }), {

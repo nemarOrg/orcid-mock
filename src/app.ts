@@ -20,6 +20,11 @@ export interface AppDeps {
    * The admin router's middleware checks it; `createMockApp` also checks it in front of Hono.
    */
   adminTokenDigest?: Uint8Array | null;
+  /**
+   * True only in the hosted mode: a redirect of /oauth/authorize to a host that is not the caller's
+   * own machine is a page with a link instead of ORCID's 302 (`src/oauth/interstitial.ts`, ADR 0025).
+   */
+  redirectInterstitial?: boolean;
 }
 
 export type AppEnv = { Variables: { deps: AppDeps } };

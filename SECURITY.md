@@ -93,19 +93,24 @@ The hosted Workers run on a Cloudflare account that other projects share, among 
 
 ### Open redirects
 
-A tenant registers any `redirect_uri` for its clients, and the sign-in route sends a visitor there with no page in between:
-an error in the request (an unsupported `response_type` or scope), a `login_as` sign-in, and a denial each answer `302` to the registered address, so a tenant's sign-in URL on the dedicated domain can bounce a visitor to any site.
-A phishing campaign could use that to dress up a link, and a Safe Browsing flag would land on the dedicated domain; it is outside `nemar.org` for this reason.
-The security review confirmed it, and it is to be fixed before the first production deploy:
-in the hosted mode only, a redirect to a host that is not loopback, `.localhost`, or `.test` is to show a page with no script that names the target and asks to continue, while loopback and those test names keep their direct redirect (fix card C11, ADR 0025).
+A tenant registers any `redirect_uri` for its clients, and the sign-in route sends a visitor there, with a code or an error, so on its own a tenant's sign-in URL on the dedicated domain would bounce a visitor to any site, and a phishing campaign could use it.
+The hosted service closes that open redirect, risk R18 of the production plan, with an interstitial ([ADR 0025](.context/decisions/0025-hosted-redirect-interstitial.md)):
+the sign-in route redirects at once only to an http or https address whose host is the caller's own machine (`localhost`, a name under `.localhost`, an address in 127.0.0.0/8, or `[::1]`) or a name under `.test`.
+Every other redirect, `myapp://localhost/cb` included, is a page instead, with no script and no form, which says that it is a test mock, shows the target's scheme and host, and links to the exact redirect; nothing reaches the other site without that click.
+The host is the one a browser goes to, as the URL Standard parses it, so a userinfo or a backslash cannot disguise another host as loopback, and the page sends no referrer, so the tenant's URL does not reach the target.
+A `javascript:`, `data:`, `vbscript:`, or `file:` target gets the page with its address as plain text and no link.
+The direct redirects that remain go only to the visitor's own machine or to a `.test` name that no public resolver answers.
+A Safe Browsing flag would still land on the dedicated domain, which is outside `nemar.org` for this reason.
+The binary, the container, and the self-hosted Worker keep ORCID's direct redirect: their deployer registers the redirect addresses.
 
 ### Impersonation and phishing
 
 The sign-in page follows ORCID's flow but carries no ORCID logo or branding, says under its title that it is a test double for ORCID and not the real service, and is served with a strict Content Security Policy, which allows no script and no external asset.
 A tenant chooses the names of its clients and users, which the page shows escaped, as plain text: a tenant can write anything there, but no link, form field, or script, and the page asks for nothing but a choice among its buttons.
-There is no page for people: the only pages the hosted service serves are the sign-in page and its policy page, `/policy`, which opens with a banner that says it is a test service and not ORCID and has the sign-in page's Content Security Policy;
-its only other HyperText Markup Language (HTML) is two fixed error bodies copied from ORCID's, neither of which names ORCID.
-The security review found none of them able to pass as ORCID.
+The hosted service serves three pages for people and no other:
+the sign-in page; the redirect interstitial (above), which opens with a banner that says it is a test double for ORCID and not ORCID, shows nothing a tenant chose but the redirect address, escaped, and has the sign-in page's Content Security Policy; and its policy page, `/policy`, which opens with a banner that says it is a test service and not ORCID and has the same Content Security Policy.
+Its only other HyperText Markup Language (HTML) is two fixed error bodies copied from ORCID's, neither of which names ORCID.
+The security review found none of the sign-in page, the policy page, and the error bodies able to pass as ORCID; the interstitial, which came after it, carries no ORCID logo or branding either.
 
 ### Abuse
 

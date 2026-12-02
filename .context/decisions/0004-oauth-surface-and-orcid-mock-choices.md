@@ -1,6 +1,6 @@
 # Architecture Decision Record (ADR) 0004: OAuth surface and orcid-mock choices
 
-**Status:** accepted; amended by [ADR 0012](0012-durable-object-store.md), which refuses a `nonce` or `redirect_uri` longer than 2,000 characters at `/oauth/authorize`
+**Status:** accepted; amended by [ADR 0012](0012-durable-object-store.md), which refuses a `nonce` or `redirect_uri` longer than 2,000 characters at `/oauth/authorize`, and by [ADR 0025](0025-hosted-redirect-interstitial.md), under which the hosted mode alone shows a page with one link in place of a redirect to a host that is not loopback, `.localhost`, or `.test`
 **Date:** 2026-10-01
 **Owner:** Seyed Yahya Shirazi
 

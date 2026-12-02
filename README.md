@@ -275,6 +275,9 @@ echo "::add-mask::$ADMIN_TOKEN"
 - **The base URL is the tenant.**
   Point the application at it as at any mock (for NEMAR: `ORCID_API_BASE` and `ORCID_PUB_API_BASE`); its issuer is that URL, with its path, and the conformance suite runs against it [as against a local mock](#against-the-mock), with `ORCID_MOCK_ADMIN_TOKEN` set to the tenant's admin token.
   Anyone who has the URL can sign in to it and read what its fixture makes public, so keep its data fictional.
+- **Redirects off your machine show a page.**
+  A sign-in redirects at once only to an http or https address on `localhost`, a `.localhost` or `.test` name, 127.0.0.0/8, or `[::1]`, as the conformance suite's `http://localhost:8080/callback` is.
+  Any other redirect address, such as a preview deployment's, gets a page with no script instead, and a test must follow its one link, "Continue to HOST", which carries the code and state ([ADR 0025](.context/decisions/0025-hosted-redirect-interstitial.md)).
 - **The admin token** is in that answer and nowhere else; the service keeps only its digest.
   Every admin call needs it, as `Authorization: Bearer $ADMIN_TOKEN`, and it opens no other tenant.
   A tenant starts with the bundled starter users; load your own with `PUT $URL/__admin/baseline`, as on a [self-hosted Worker](#self-hosted-on-cloudflare).
@@ -594,6 +597,9 @@ These are orcid-mock's own choices, each marked "orcid-mock choice" where it is 
 - Expired codes and sessions are deleted as new ones are written, and each client keeps at most its newest 10,000 tokens, revoked and expired ones included: storing another deletes its oldest.
   ORCID keeps a token for 20 years, but a mock reachable on the network cannot keep every token it issues.
 - The sign-in page and `login_as` are orcid-mock's own, and a locked or deactivated user is refused with a 400 where real ORCID would refuse the sign-in.
+- In the [hosted service](#hosted-service) alone, the sign-in redirects at once only to an http or https address on `localhost`, a name under `.localhost`, an address in 127.0.0.0/8, `[::1]`, or a name under `.test`.
+  Any other redirect, `myapp://localhost/cb` included, is a `200` page with no script, which names the target and links to exactly the address the redirect would carry, code and state included; a `javascript:`, `data:`, `vbscript:`, or `file:` address is shown with no link.
+  ORCID redirects at once, and so does every other way of running the mock, where the deployer registers the redirect addresses; any hosted tenant can register any, so its sign-in would otherwise be an open redirect ([ADR 0025](.context/decisions/0025-hosted-redirect-interstitial.md)).
 - The session cookie is `Secure` when `PUBLIC_BASE_URL` is https.
 - A `login_as` or sign-in form `orcid` that is missing, names no user, or names a locked or deactivated one is a 400 `invalid_request` with `error_description` first, like the other errors of this endpoint, and in UTF-8 because it echoes the iD sent.
 - A locked or deactivated user is also refused at the code exchange and the refresh grant (`400 invalid_grant` naming the state), and a client that stops being a member can neither get nor keep `/read-limited` (`400 invalid_scope`): orcid-mock's own rules for admin changes to live state, which ORCID could not be observed to apply ([ADR 0009](.context/decisions/0009-admin-changes-and-live-state.md)).

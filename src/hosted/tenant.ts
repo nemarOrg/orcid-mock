@@ -572,6 +572,9 @@ export class HostedTenant {
       adminTokenDigest: tokenDigest,
       maxRequestBodyBytes: HOSTED_MAX_REQUEST_BODY_BYTES,
       fixtureLimits: HOSTED_FIXTURE_LIMITS,
+      // Any tenant registers any redirect URI, so a sign-in that leaves the caller's own machine
+      // asks first, where ORCID would redirect (ADR 0025).
+      redirectInterstitial: true,
     });
     const getPath = (request: Request) => mock.app.getPath(request);
     return {
