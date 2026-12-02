@@ -435,3 +435,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-02T15:17-08:00 | C6 step 3: manager set the GitHub variables under the owner's exception (names only: INFISICAL_IDENTITY_ID, INFISICAL_PROJECT_SLUG, HOSTED_ALLOWED_OWNER_IDS, HOSTED_HOSTNAME per environment; HOSTED_HOSTNAME_STAGING); no secrets in either environment |
 | 2026-12-02T15:23-08:00 | C17 review: fix first (1 Medium false wording, 3 Low/nit); ADR index line .context/decisions/README.md:58 is out of C17 scope, patch note for C7's final review |
 | 2026-12-02T15:28-08:00 | C17 verified by manager; #172 squash-merged. Patch note for C7: .context/decisions/README.md:58 index row still says per-environment identity |
+| 2026-12-02T15:56-08:00 | C6 step 3 done: tokens created (owner clicked Create; values never seen by the manager), stored in Infisical dev/prod; reminder issues #173, #174 due 2027-11-02. Step 4: staging deploy dispatched, run 46998889308 |
