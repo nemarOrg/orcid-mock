@@ -45,7 +45,7 @@ and revokes the access token through `POST /api/v1/auth/token/revoke` whatever t
 Every credential reaches `curl` on standard input, never on a command line, and none goes to `GITHUB_ENV`, `GITHUB_OUTPUT`, or a file, so no later step or post action can see one.
 The two install steps run without the variables that let a step request an OIDC token, as defense in depth and not as a boundary: the earlier steps (checkout, Bun's and Node's setup, and their post steps) receive those variables, a process an install leaves running can outlive its step, and unsetting a variable in the deploy step's shell does not change the environment that `/proc` shows to Wrangler and its children, which run as the same user.
 The real limits are the identity's bound claims, its membership, as a Viewer, of the deploy project alone, which holds the two hosted environments' deploy values and nothing else, and the environment's reviewer approval.
-A token minted by any such step of a production job reaches nothing that Wrangler's dependencies do not already hold during the deploy; one minted in a staging job also reaches production's deploy token (the cross-read, below).
+A token minted by any such step reaches both environments' deploy values: one minted in a production job also reaches staging's deploy token, and one minted in a staging job production's (the cross-read, below).
 
 **The instance's address is a constant** of the deploy step, `https://infisical.nemar.org`, as is the audience; no variable names either, so no setting can send the job's OIDC token elsewhere.
 The environment variables `INFISICAL_IDENTITY_ID` and `INFISICAL_PROJECT_SLUG` name the identity and the deploy project, and the deploy step refuses a value of the wrong shape.
@@ -83,7 +83,7 @@ The gate checks what it checked before, and also refuses every run while a repos
 **Tokens last one year.**
 Each Worker's deploy token expires one year after its creation, in place of ADR 0015's 90 days.
 A dated GitHub issue, opened by C6 for staging's token and by C9 for production's, reminds the owner 30 days before each expiry (risk R26).
-A token is rotated at once on any exposure; both tokens are rotated whenever the identity's binding changes, and whenever the administrators of the instance, of its organization, or of the deploy project change, as `RELEASING.md` describes.
+A token is rotated at once on any exposure, and a suspected compromise of either hosted deploy job rotates both tokens; both tokens are rotated whenever the identity's binding changes, and whenever the administrators of the instance, of its organization, or of the deploy project change, as `RELEASING.md` describes.
 At each rotation the owner reads the Cloudflare account's audit log since the last rotation for deployments of `orcid-mock-hosted` and `orcid-mock-hosted-staging` and for changes to their tokens that no approved deploy explains; that is the review that remains, because Infisical's cannot be read (below).
 
 **The trust base widens.**
@@ -111,7 +111,7 @@ then check that a tenant request answers Cloudflare's `403` under the rule, or `
 - The identity's claims are the union of both environments', so GitHub's deployment policies and required reviewers alone pair a ref with an environment; loosening either environment's policies would let its jobs log in with no change in Infisical, which the owner accepted on 2026-12-02.
 - A deploy depends on the Infisical instance: when it is down, nothing deploys, a kill-switch flip included, which is why the emergency stop above needs no deploy.
 - The administrators of the instance and of its organization, and the organization-Admin machine identity of QI9, can read both deploy tokens and both Worker secrets, and the NEMAR project's members (the owner among them, QI4) can read the Worker secrets; with no audit log review on the Free plan, such a read leaves no record the owner can see; rotation when those administrators or the deploy project's administrators change, or when that identity's credential may have leaked or changes hands, is the remedy, and the Cloudflare account's audit log at each rotation is the review that remains.
-- `id-token: write` holds for the whole job, so any step of an approved deploy job, the actions pinned by commit hash and their post steps included, could request an OIDC token and log in; the install steps unset the request variables only as defense in depth, and the limit is the identity's bound claims, its membership, as a Viewer, of the deploy project alone, and the reviewer's approval, so such a token reaches nothing that Wrangler's dependencies do not already hold in a production job, and production's deploy token as well in a staging job.
+- `id-token: write` holds for the whole job, so any step of an approved deploy job, the actions pinned by commit hash and their post steps included, could request an OIDC token and log in; the install steps unset the request variables only as defense in depth, and the limit is the identity's bound claims, its membership, as a Viewer, of the deploy project alone, and the reviewer's approval, so such a token minted in a production job also reaches staging's deploy token, and one minted in a staging job production's.
 - A deploy token that lasts one year is exposed longer than one of 90 days; the dated reminder, rotation on exposure, on a change of those administrators, or on a change of the identity's binding, and the token's reach of one Worker bound that.
 - The deploy step refuses an identity whose access token lives longer than 10 minutes, so a loosened identity fails the deploy rather than going unnoticed.
 - The separation from the Worker secrets holds only while the deploy project holds nothing but the two environments' deploy values and the identity joins no other project: a secret added to the deploy project becomes readable by both environments' approved deploy jobs, so a change to either is a change to this ADR.
@@ -127,7 +127,7 @@ then check that a tenant request answers Cloudflare's `403` under the rule, or `
 - **Two deploy projects, one per hosted environment** (C16's layout): with an identity per environment, each would read only its own token; the owner chose one project on 2026-12-02 and accepted the cross-read.
 - **One project, or one folder, for all four values:** CI could then read `TENANT_ID_KEY` and `ADMIN_TOKEN`, which no deploy needs.
 - **A custom role in the NEMAR project that reads only the deploy folder:** custom roles need Infisical Enterprise, and the instance's Free plan refused one on 2026-12-02.
-- **Viewer of the NEMAR project:** the identity would read the Worker secrets, the other environment's deploy token, and NEMAR's own secrets.
+- **Viewer of the NEMAR project:** the identity would read the Worker secrets and NEMAR's own secrets.
 - **Universal Auth with a client secret in GitHub:** a long-lived credential in GitHub, the thing this move removes.
 - **Tokens that expire within 90 days:** four rotations a year for each Worker; the owner chose one year with a dated reminder.
 
