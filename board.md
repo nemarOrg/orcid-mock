@@ -47,7 +47,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 
 | Item | Limit | Used | Resets | Notes |
 |---|---|---|---|---|
-| Agents today | 100 | 66 | daily | owner raised to 100 for 2026-12-01 (in session, 13:5x); standing daily limit 60 |
+| Agents today | 100 | 67 | daily | owner raised to 100 for 2026-12-01 (in session, 13:5x); standing daily limit 60 |
 | Agents this wave | 15 | 0 | wave | template default; no named waves in this plan (D13); applies only if a checkpoint names one |
 | Advisor consults | 10 | 3 | never | whole plan; lead tier, or Fable on the plan's frontier triggers (section 0.6); each also spends Agents today |
 
@@ -106,7 +106,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | B6.1 | [Sweep expired codes and sessions, cap tokens](../orcid-mock-plan/.context/plans/production/cards/B6.1.md) | - | worker-hard | network | claude-worker | done | - | 133 | r1 panel 2: 6 sugg 2 nits; fix round verified by manager | 2026-11-30T21:40 | 1d | merged into epic e6fc1d4 (#133); epic sync ba2c9a8, 1095 pass |
 | A5.7 | [Manual pins and release-run warnings](../orcid-mock-plan/.context/plans/production/cards/A5.7.md) | - | worker | network | claude-worker | done | - | 148 | r1 merge, 2 nits fixed; manager verified | 2026-12-01T01:06 | 4h | merged a2d9997 (#148) |
 | A5.8 | [Docs follow-ups after 1.1.0](../orcid-mock-plan/.context/plans/production/cards/A5.8.md) | - | worker-light | network | claude-worker | done | - | 149 | r1 merge, nits plus lead-c1-2 widening; manager verified | 2026-12-01T01:06 | 2h | merged 990e14c (#149) |
-| C10 | [Creation authorization by owner allowlist](../orcid-mock-plan/.context/plans/production/cards/C10.md) | - | worker-hard | network | claude-worker | review | C3, C5 | 162 | - | 2026-12-01T11:44 | 1d | PR #162 at 7de9186, 1201 pass, 16/16; r1 panel of 2; questions b, c to the lead; added policy sentence needs owner approval |
+| C10 | [Creation authorization by owner allowlist](../orcid-mock-plan/.context/plans/production/cards/C10.md) | - | worker-hard | network | claude-worker | review | C3, C5 | 162 | - | 2026-12-01T11:44 | 1d | r1 fix first (1 High pool vs probe schedule, 6 Low/Mod); lead ruling lead-c10b on pool, limiter, renewal order; then fix round |
 | C11 | [Redirect interstitial](../orcid-mock-plan/.context/plans/production/cards/C11.md) | - | worker-hard | network | claude-worker | review | C2 | 160 | r1 panel 2: no security or correctness defect; rebase plus 5 small fixes | 2026-12-01T11:44 | 1d | fix round 1 sent (scratchpad c11/fix-round-1.md) |
 | C12 | [A tenant deletes itself](../orcid-mock-plan/.context/plans/production/cards/C12.md) | - | worker-light | network | - | todo | C10 | - | - | - | 4h | issue #157 |
 | C13 | [Hosted hardening](../orcid-mock-plan/.context/plans/production/cards/C13.md) | - | worker | network | - | todo | C10, C11 | - | - | - | 4h | issue #158 |
@@ -139,7 +139,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | QH1 | C4 | Who may create hosted tenants? | Listed owners only, added on request, nemarOrg at launch (Recommended) / Any repository with per-owner caps, a deny list and reserved capacity / As built, lockout documented | none | 2026-12-08T00:00 | answered | Listed owners only: an allowlist of GitHub owners, nemarOrg at launch, others added on request by GitHub issue; per-owner caps and a reserved probe pool (owner, 2026-12-01) (owner, 2026-12-01T11:40-08:00) |
 | QH2 | C4 | How does hosted sign-in redirect to a non-loopback host? | A script-free interstitial showing the target (Recommended) / Only loopback and .test redirect URIs on the hosted service / Unchanged, documented | none | 2026-12-08T00:00 | answered | A script-free interstitial for non-loopback redirect targets; loopback, .localhost and .test redirect directly (owner, 2026-12-01) (owner, 2026-12-01T11:40-08:00) |
 | Q10b | C4 | Do you approve the hosted policy text in C4's PR #154 (SECURITY.md Policy, served at /policy)? | Approve as written / Approve with changes (say which) | none | 2026-12-08T00:00 | answered | Approved as written (owner, 2026-12-01) (owner, 2026-12-01T11:52-08:00) |
-| QP1 | C10 | Approve the added /policy words: a few places are kept for the service's own uptime probe? | Approve (Recommended) / Drop the words / Reword | Approve (Recommended) | 2026-12-02T18:00 | open |  |
+| QP1 | C10 | Approve the added /policy words: a few places are kept for the service's own uptime probe? | Approve (Recommended) / Drop the words / Reword | Approve (Recommended) | 2026-12-02T18:00 | answered | Approve: keep the added /policy words on the probe's reserved places (owner, 2026-12-01T16:19-08:00) |
 
 ## Proposals
 

@@ -113,6 +113,7 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-01T11:55-08:00 | C4 lows: C13 hosted hardening (kill switches from environment variables, exact gate policy names, nosniff and Referrer-Policy, banner, sameDigest, .dev.vars ignored) before C7; A5.9 dependency round before C8; C4's PR fixes two ADR 0015 sentences; C10 adds caps to the policy page with owner approval; SECURITY.md keeps no open-findings list; C6 adds HSTS, a non-imitating hostname, a member count | lead | lead-c4-2 |
 | 2026-12-01T12:04-08:00 | A5.9: add the ws 8.23.0 override and continue; keep undici 7.30.2 and jose 6.2.18; align clients/node to Biome 2.6.9 in this card; Acceptance strips color codes and checks ws | lead | lead-a59-1 |
 | 2026-12-01T16:09-08:00 | Agents today limit 100 for 2026-12-01 only; the standing daily limit stays 60 | owner | owner in session 2026-12-01: 'Raise to 100 today' |
+| 2026-12-01T16:19-08:00 | C10 policy text approved as amended | owner | QP1: the added /policy words about the probe's reserved places are approved |
 
 ## Log
 
@@ -361,3 +362,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-01T13:51-08:00 | usage limit reset; C10 interrupted by the API limit |
 | 2026-12-01T13:51-08:00 | usage limit hit at ~13:50 stopped C10's worker mid-task (PR #162 open, work saved); Agents today at the owner's 60 limit; asked the owner about raising it |
 | 2026-12-01T16:11-08:00 | A5.9 merged a8e523e (#161); follow-ups for the lead: RELEASING row for the three overrides (delete when miniflare's pin catches up); clients/node cross-spawn override after 2026-12-05 (Critical via testcontainers, Windows-only) plus glob/minimatch; deploy/ ws 8.23.0 override at the Epic C sync; hono 4.13.22 next round |
+| 2026-12-01T16:19-08:00 | C10 r1: auth reviewer 4 Low + nit; code reviewer 1 High (2-live pool vs 6-hourly 24 h probe), 3 Moderate, 3 Low; QP1 approved; lead-c10-1 merged 7d0d930; three rulings asked |
