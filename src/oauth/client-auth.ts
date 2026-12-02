@@ -1,5 +1,6 @@
 // Client authentication, shared by the token and revoke endpoints.
 import type { Context } from "hono";
+import { sameSecret } from "../admin-gate";
 import type { AppEnv } from "../app";
 import { tokenEndpointError } from "../errors";
 import type { StoredClient } from "../store/types";
@@ -69,6 +70,8 @@ export async function authenticateClient(
   }
 
   const client = await c.get("deps").store.getClient(clientId);
-  if (!client || client.client_secret !== secret) return invalidClient();
+  // In constant time, as the admin token is compared: a `!==` could stop at the first character
+  // that differs, and so tell a caller how much of a guess was right.
+  if (!client || !(await sameSecret(secret, client.client_secret))) return invalidClient();
   return { ok: true, client };
 }

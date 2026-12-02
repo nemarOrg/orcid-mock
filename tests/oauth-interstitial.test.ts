@@ -254,20 +254,29 @@ describe("with the option off", () => {
     }
   });
 
-  test("the consent page keeps its own headers, the policy the interstitial shares", async () => {
-    const page = await fetch(
-      authorizeUrl(off.baseUrl, {
-        client_id: CLIENT.client_id,
-        response_type: "code",
-        scope: "/authenticate",
-        redirect_uri: OUTSIDE,
-      }),
-      { redirect: "manual" },
-    );
-    expect(page.status).toBe(200);
-    expect(page.headers.get("content-security-policy")).toBe(PAGE_CSP);
-    expect(page.headers.get("referrer-policy")).toBeNull();
-    expect(parseForms(await page.text()).length).toBeGreaterThan(1);
+  test("the consent page sends the interstitial's referrer policy and nosniff, in either mode", async () => {
+    for (const served of [off, on]) {
+      const page = await fetch(
+        authorizeUrl(served.baseUrl, {
+          client_id: CLIENT.client_id,
+          response_type: "code",
+          scope: "/authenticate",
+          redirect_uri: OUTSIDE,
+        }),
+        { redirect: "manual" },
+      );
+      expect(page.status).toBe(200);
+      expect({
+        "content-security-policy": page.headers.get("content-security-policy"),
+        "referrer-policy": page.headers.get("referrer-policy"),
+        "x-content-type-options": page.headers.get("x-content-type-options"),
+      }).toEqual({
+        "content-security-policy": PAGE_CSP,
+        "referrer-policy": "no-referrer",
+        "x-content-type-options": "nosniff",
+      });
+      expect(parseForms(await page.text()).length).toBeGreaterThan(1);
+    }
   });
 });
 

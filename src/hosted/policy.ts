@@ -4,15 +4,11 @@
 // logo or branding, no script, and the sign-in page's strict Content Security Policy.
 // SECURITY.md, "Hosted service", holds the same items word for word (tests/hosted-policy.test.ts),
 // and `POST /tenants` answers this page's address as `policy_url`.
+import { BANNER_HTML, BANNER_STYLE } from "../banner";
 import { escapeHtml, STRICT_PAGE_CSP } from "../html";
 
 /** The page's path, under the hosted service's `PUBLIC_BASE_URL`. */
 export const POLICY_PATH = "/policy";
-
-/** The banner at the top of the page; the first use of ORCID on it, so it spells the name out. */
-export const POLICY_BANNER =
-  "This is a test service: orcid-mock, a mock of the Open Researcher and Contributor ID (ORCID) " +
-  "service. It is not ORCID, and it is not affiliated with, endorsed by, or run by ORCID.";
 
 /** The policy, one item each; SECURITY.md lists the same items. The owner approves the text (Q10). */
 export const POLICY_ITEMS: readonly string[] = [
@@ -70,13 +66,13 @@ export function renderPolicyPage(): string {
 <style>
 body { font: 1rem/1.5 system-ui, sans-serif; margin: 0; padding: 1rem; }
 main { max-width: 40rem; margin: 0 auto; }
-.banner { border: 2px solid currentColor; padding: 0.75rem 1rem; font-weight: bold; }
+${BANNER_STYLE}
 li { margin: 0.5rem 0; }
 </style>
 </head>
 <body>
 <main>
-  <p class="banner" role="note">${escapeHtml(POLICY_BANNER)}</p>
+  ${BANNER_HTML}
   <h1>orcid-mock hosted service policy</h1>
   <ul>
 ${items}

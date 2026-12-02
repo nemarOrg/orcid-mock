@@ -61,6 +61,16 @@ function sameDigest(a: Uint8Array, b: Uint8Array): boolean {
   return difference === 0;
 }
 
+/**
+ * Whether two secrets are equal, compared as the admin token is: by their SHA-256 digests, in time
+ * that depends neither on where they differ nor on their lengths. For a client secret, which the
+ * token and revoke endpoints compare with the stored one.
+ */
+export async function sameSecret(presented: string, stored: string): Promise<boolean> {
+  const [a, b] = await Promise.all([digestAdminToken(presented), digestAdminToken(stored)]);
+  return sameDigest(a, b);
+}
+
 /** Whether `Authorization` carries `Bearer <token>` whose digest is `digest`. */
 async function presentsToken(authorization: string | null, digest: Uint8Array): Promise<boolean> {
   const match = authorization === null ? null : AUTHORIZATION.exec(authorization);
