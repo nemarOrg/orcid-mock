@@ -146,7 +146,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | QI2b | C15 | Staging to dev, production to prod, two folders? | As answered / Other | As answered | 2026-12-03T18:00 | answered | Yes: deploy and worker folders under /orcid-mock-hosted (owner) (owner, 2026-12-02T09:46-08:00) |
 | QI3b | C15 | Create two new dedicated identities? | As answered / Other | As answered | 2026-12-03T18:00 | answered | Yes, two new identities; manager may create them in Chrome (owner) (owner, 2026-12-02T09:46-08:00) |
 | QI8 | C15 | Default emergency stop? | As answered / Other | As answered | 2026-12-03T18:00 | answered | Zone firewall block rule, after the environment's SERVING_ENABLED=false (owner) (owner, 2026-12-02T09:46-08:00) |
-| QI9 | C6 | Delete or narrow the org-Admin Infisical machine identity before a deploy token is stored? | Delete it (Recommended) / Narrow it and rotate / Keep it | Delete it (Recommended) | 2026-12-03T18:00 | answered | Delete the org-Admin machine identity nemar-automation before a deploy token is stored (owner, 2026-12-02T09:54-08:00) |
+| QI9 | C6 | Delete or narrow the org-Admin Infisical machine identity before a deploy token is stored? | Delete it (Recommended) / Narrow it and rotate / Keep it | Delete it (Recommended) | 2026-12-03T18:00 | answered | Delete the org-Admin machine identity before a deploy token is stored (owner, 2026-12-02T09:54-08:00) |
 | QI10 | C6 | With no Infisical audit log, keep the one-year token lifetime? | Keep one year (Recommended) / Back to 90 days / Upgrade Infisical | Keep one year (Recommended) | 2026-12-03T18:00 | answered | Keep the one-year lifetime; Cloudflare audit log reviewed at each rotation (owner, 2026-12-02T09:54-08:00) |
 
 ## Proposals
