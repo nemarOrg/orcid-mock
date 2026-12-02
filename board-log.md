@@ -123,6 +123,7 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-02T11:04-08:00 | Keep the org-Admin Infisical machine identity unchanged; record the residual that its credential file on the owner's host can read the deploy tokens | owner | QI9 revised: IP allowlisting needs Infisical Pro; the identity serves the owner's operator scripts |
 | 2026-12-02T14:58-08:00 | Supersede QI11's two projects: one Infisical project orcid-mock-hosted with dev (staging) and prod (production), both identities Viewers of it; delete the two empty deploy projects | owner | owner, 2026-12-02: simpler; accepts that the staging identity can read production's deploy token |
 | 2026-12-02T15:09-08:00 | One Infisical machine identity named orcid-mock for both hosted environments, Viewer of the orcid-mock-hosted project; INFISICAL_IDENTITY_ID is the same in both GitHub environments | owner | owner, 2026-12-02: simpler; follows the one-project decision (staging already reads production's token) |
+| 2026-12-02T15:17-08:00 | Exception to runbook section 9: the manager sets the C6 GitHub environment and repository variables (INFISICAL_IDENTITY_ID, INFISICAL_PROJECT_SLUG, HOSTED_ALLOWED_OWNER_IDS, HOSTED_HOSTNAME, HOSTED_HOSTNAME_STAGING); kill switches stay the owner's | owner | owner, 2026-12-02, in chat: run them yourself |
 
 ## Log
 
@@ -431,3 +432,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-02T11:54-08:00 | C16 verified by manager; #170 squash-merged into Epic C |
 | 2026-12-02T15:03-08:00 | lead-inf-8 merged: one deploy project; C17 docs card dispatched. Manager in Chrome: created Infisical project orcid-mock-hosted with dev and prod /orcid-mock-hosted/deploy, deleted the two empty QI11 projects (owner-approved) |
 | 2026-12-02T15:13-08:00 | lead-inf-9 merged: one identity orcid-mock. Manager in Chrome: renamed the staging identity to orcid-mock, OIDC Auth (subject hosted-* over the env name only, six bound claims, TTL and max 600, uses 2), removed Universal Auth, Viewer of orcid-mock-hosted only, org role No Access |
+| 2026-12-02T15:17-08:00 | C6 step 3: manager set the GitHub variables under the owner's exception (names only: INFISICAL_IDENTITY_ID, INFISICAL_PROJECT_SLUG, HOSTED_ALLOWED_OWNER_IDS, HOSTED_HOSTNAME per environment; HOSTED_HOSTNAME_STAGING); no secrets in either environment |
