@@ -141,6 +141,11 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | QI3 | C15 | Who creates the two identities? | As answered / Other | As answered | 2026-12-03T18:00 | answered | Owner: one OIDC identity already connected to the app; reuse proposed (owner, 2026-12-02T09:37-08:00) |
 | QI4 | C15 | Who may read the hosted secrets? | As answered / Other | As answered | 2026-12-03T18:00 | answered | Owner plus NEMAR project admins (owner, 2026-12-02T09:37-08:00) |
 | QI5 | C15 | Actions policy allows the Infisical action? | As answered / Other | As answered | 2026-12-03T18:00 | answered | Yes: org and repo allow all actions (API) (owner, 2026-12-02T09:37-08:00) |
+| QI1b | C15 | May the Infisical address appear in the workflow? | As answered / Other | As answered | 2026-12-03T18:00 | answered | Yes, plain text in the workflow (owner) (owner, 2026-12-02T09:46-08:00) |
+| QI1c | C15 | Can GitHub-hosted runners reach the instance, OIDC on? | As answered / Other | As answered | 2026-12-03T18:00 | answered | Yes: public status 200, OIDC login route live (manager check) (owner, 2026-12-02T09:46-08:00) |
+| QI2b | C15 | Staging to dev, production to prod, two folders? | As answered / Other | As answered | 2026-12-03T18:00 | answered | Yes: deploy and worker folders under /orcid-mock-hosted (owner) (owner, 2026-12-02T09:46-08:00) |
+| QI3b | C15 | Create two new dedicated identities? | As answered / Other | As answered | 2026-12-03T18:00 | answered | Yes, two new identities; manager may create them in Chrome (owner) (owner, 2026-12-02T09:46-08:00) |
+| QI8 | C15 | Default emergency stop? | As answered / Other | As answered | 2026-12-03T18:00 | answered | Zone firewall block rule, after the environment's SERVING_ENABLED=false (owner) (owner, 2026-12-02T09:46-08:00) |
 
 ## Proposals
 
