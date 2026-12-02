@@ -114,32 +114,41 @@ jobs:
             *) fail "Unknown environment '${target}'." ;;
           esac
 
-          # Whether a deployment-branch-policies answer names exactly one of the sets; a policy
-          # with no type predates tag policies, so it is a branch.
+          # Whether a deployment-branch-policies answer names exactly one of the sets: its policies
+          # are a list, the whole list (one page holds them all), and their names are a set's. A
+          # policy with no type predates tag policies, so it is a branch.
           policies_match() {
             jq -e --argjson sets "$2" '
-              ([.branch_policies[]? | "\(.type // "branch"):\(.name)"] | sort) as $found
-              | any($sets[]; sort == $found)' "$1" > /dev/null
+              (.branch_policies | type == "array")
+              and .total_count == (.branch_policies | length)
+              and (([.branch_policies[] | "\(.type // "branch"):\(.name)"] | sort) as $found
+                | any($sets[]; sort == $found))' "$1" > /dev/null
           }
           # The comparison checked on fixed answers first, so a broken one refuses every deploy
           # rather than admitting one: each set itself, and near misses of it.
           fixture() { printf '%s' "$1" > "${RUNNER_TEMP}/fixture.json"; policies_match "${RUNNER_TEMP}/fixture.json" "$2"; }
+          # An answer as GitHub gives it: the count, then the policies.
+          answer() { local IFS=,; printf '{"total_count":%d,"branch_policies":[%s]}' "$#" "$*"; }
           b() { printf '{"name":"%s","type":"branch"}' "$1"; }
           t() { printf '{"name":"%s","type":"tag"}' "$1"; }
           self_check() {
-            fixture "{\"branch_policies\":[$(b main),$(b feature/issue-137-epic-hosted)]}" "${staging_sets}" &&
-              fixture "{\"branch_policies\":[$(b main)]}" "${staging_sets}" &&
-              fixture '{"branch_policies":[{"name":"main"}]}' "${staging_sets}" &&
-              fixture "{\"branch_policies\":[$(t 'v*.*.*')]}" "${production_sets}" &&
-              ! fixture "{\"branch_policies\":[$(b main),$(b '*')]}" "${staging_sets}" &&
-              ! fixture "{\"branch_policies\":[$(b main),$(b main)]}" "${staging_sets}" &&
-              ! fixture "{\"branch_policies\":[$(t main)]}" "${staging_sets}" &&
-              ! fixture "{\"branch_policies\":[$(b feature/issue-137-epic-hosted)]}" "${staging_sets}" &&
-              ! fixture '{"branch_policies":[]}' "${staging_sets}" &&
+            fixture "$(answer "$(b main)" "$(b feature/issue-137-epic-hosted)")" "${staging_sets}" &&
+              fixture "$(answer "$(b main)")" "${staging_sets}" &&
+              fixture "$(answer '{"name":"main"}')" "${staging_sets}" &&
+              fixture "$(answer "$(t 'v*.*.*')")" "${production_sets}" &&
+              ! fixture "$(answer "$(b main)" "$(b '*')")" "${staging_sets}" &&
+              ! fixture "$(answer "$(b main)" "$(b main)")" "${staging_sets}" &&
+              ! fixture "$(answer "$(t main)")" "${staging_sets}" &&
+              ! fixture "$(answer "$(b feature/issue-137-epic-hosted)")" "${staging_sets}" &&
+              ! fixture "$(answer)" "${staging_sets}" &&
               ! fixture '{}' "${staging_sets}" &&
-              ! fixture "{\"branch_policies\":[$(t 'v*')]}" "${production_sets}" &&
-              ! fixture "{\"branch_policies\":[$(b 'v*.*.*')]}" "${production_sets}" &&
-              ! fixture "{\"branch_policies\":[$(t 'v*.*.*'),$(b main)]}" "${production_sets}"
+              ! fixture "$(answer "$(t 'v*')")" "${production_sets}" &&
+              ! fixture "$(answer "$(b 'v*.*.*')")" "${production_sets}" &&
+              ! fixture "$(answer "$(t 'v*.*.*')" "$(b main)")" "${production_sets}" &&
+              ! fixture "{\"total_count\":1,\"branch_policies\":{\"a\":$(b main)}}" "${staging_sets}" &&
+              ! fixture "{\"total_count\":2,\"branch_policies\":{\"a\":$(b main),\"b\":$(b feature/issue-137-epic-hosted)}}" "${staging_sets}" &&
+              ! fixture "{\"total_count\":2,\"branch_policies\":[$(b main)]}" "${staging_sets}" &&
+              ! fixture "{\"branch_policies\":[$(t 'v*.*.*')]}" "${production_sets}"
           }
           self_check ||
             fail "The gate's policy comparison misjudged a fixed answer."
