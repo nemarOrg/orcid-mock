@@ -260,7 +260,7 @@ curl -s "$URL/.well-known/openid-configuration" | jq -r .issuer    # prints $URL
 ### Hosted service
 
 Coming in 1.2.0, and not deployed yet: path 4 gives a GitHub Actions job a tenant of its own, a mock with its own users, clients, tokens, signing key, and issuer, on a hostname that NEMAR runs, with no secret to keep and nothing to install.
-Only jobs of the GitHub owners, organizations or users, on the service's allowlist create tenants: a job of another owner gets `403 {"error":"owner_not_allowed"}` with how to ask to be listed (Architecture Decision Record (ADR) [0024](.context/decisions/0024-creation-allowlist.md)).
+Only jobs of the GitHub owners, organizations or users, on the service's allowlist create tenants: a job of another owner gets `403 {"error":"owner_not_allowed"}`; to ask for an owner to be listed, open an issue in this repository (Architecture Decision Record (ADR) [0024](.context/decisions/0024-creation-allowlist.md)).
 The policy, its limits, and its operations are in Architecture Decision Records [0013](.context/decisions/0013-tenancy-and-issuer-urls.md) and [0015](.context/decisions/0015-hosted-policy.md); the hostname comes with the release, written `$HOSTED` below.
 A job creates its tenant with a GitHub Actions OpenID Connect (OIDC) token whose audience is `orcid-mock-hosted`, which the job may request once it has `permissions: id-token: write`:
 
@@ -340,7 +340,7 @@ Leave `orcid` empty and the mock mints a checksum-valid iD in the `0009-9...` bl
 An iD from any block is accepted if its checksum is right, for example `0000-0002-1825-0097`, ORCID's own fictional demo record.
 Put-codes you leave out are assigned above the largest one in the file.
 The rules a schema cannot express (checksums, duplicate iDs and emails, one primary email, a public or limited email being verified) are checked when the file loads.
-A user or client holds at most 5,000 JSON values (every object, array, string, number, boolean, and null in it), and validation reports at most 100 issues, both orcid-mock's own limits (Architecture Decision Record (ADR) [0016](.context/decisions/0016-fixture-size-limits.md)).
+A user or client holds at most 5,000 JSON values (every object, array, string, number, boolean, and null in it), and validation reports at most 100 issues, both orcid-mock's own limits (ADR [0016](.context/decisions/0016-fixture-size-limits.md)).
 [ADR 0003](.context/decisions/0003-fixture-schema-and-id-minting.md) records the reasoning, including the small risk that a minted iD belongs to someone.
 
 ### The admin API

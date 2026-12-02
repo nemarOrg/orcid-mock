@@ -7,7 +7,7 @@ name: Probe hosted
 # conformance suite against the tenant, and checks that a made-up tenant id answers 404. The job's
 # last step, scripts/probe-hosted-delete.sh, runs whether or not the probe passed: it checks that the
 # policy page answers 200 and deletes the tenant with its own admin token, so the tenant frees its
-# place in the probe's pool at once (step C12). A failed run is the uptime alert.
+# live place (the probe pool's when run from `main`) at once (step C12). A failed run is the uptime alert.
 #
 #   HOSTED_HOSTNAME_STAGING      staging's hostname, set with the staging environment
 #   HOSTED_HOSTNAME_PRODUCTION   production's, set once production is deployed
