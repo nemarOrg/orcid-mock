@@ -236,6 +236,11 @@ export class HostedTenant {
   /** Set while the storage is being deleted, at expiry or by the operator. */
   #ending = false;
   /**
+   * Set for good once a self-deletion has removed the registry row, whatever the storage deletion
+   * then does, so this instance never serves the tenant again (step C12).
+   */
+  #deleted = false;
+  /**
    * The digest of a tenant whose storage the alarm deleted but whose expiry the directory has not
    * heard of yet, so that a retried alarm in this same instance can still tell it; best effort,
    * since it is not stored, and the directory's sweep covers what it misses.
@@ -273,7 +278,7 @@ export class HostedTenant {
           this.#log.warn("internal_header_received", { tenant: record?.digest ?? null, name });
         }
       }
-      if (record === null || this.#ending || now >= record.expires_ms) {
+      if (record === null || this.#gone() || now >= record.expires_ms) {
         return tenantNotFound();
       }
       // The raw path, as the entry compares it, so no request has to build the app to learn it.
@@ -396,7 +401,7 @@ export class HostedTenant {
     }
     const record = this.#stored();
     if (record === null) return;
-    if (Date.now() < record.expires_ms) {
+    if (!this.#deleted && Date.now() < record.expires_ms) {
       // The tenant lives on (a renewal moved its expiry), so its count is written now too.
       this.#writeUsage();
       await this.#storage.setAlarm(record.expires_ms);
@@ -455,7 +460,7 @@ export class HostedTenant {
    */
   budget(): BudgetUsage | null {
     const record = this.#stored();
-    if (record === null || this.#ending) return null;
+    if (record === null || this.#gone()) return null;
     const usage = this.#currentUsage(record, Date.now());
     return { window: usage.window, used: usage.used, refused: usage.refused };
   }
@@ -481,17 +486,24 @@ export class HostedTenant {
     return deletion;
   }
 
+  /** Whether the tenant is being deleted, or a self-deletion has removed its registry row. */
+  #gone(): boolean {
+    return this.#ending || this.#deleted;
+  }
+
   /**
    * Removes the registry row first, which frees the tenant's live place under its owner's or the
    * pool's caps and everyone's, and leaves every daily creation count as it was; then deletes the
    * storage, the alarm included, and answers 204 (step C12). If the directory cannot be told,
-   * nothing changes and the deletion can be sent again. If the storage cannot be deleted, the
-   * request answers 500 and can be sent again too, since the tenant still answers to its token;
-   * its alarm, still set, deletes the storage at its expiry in any case.
+   * nothing changes and the deletion can be sent again. Once the row is gone the tenant is dead
+   * whatever follows: this instance answers 404 for good (`#deleted`), and a best-effort tombstone
+   * (the stored record expired, and the alarm set to now) makes an instance that replaces it answer
+   * 404 too while the alarm retries the deletion. So a storage deletion that fails answers 500, and
+   * a retry answers 204 or 404, never the tenant.
    */
   async #deleteSelfOnce(): Promise<Response> {
     const record = this.#stored();
-    if (record === null || this.#ending || Date.now() >= record.expires_ms) {
+    if (record === null || this.#gone() || Date.now() >= record.expires_ms) {
       return tenantNotFound();
     }
     // Every request answers 404 from here on, and no renewal is taken.
@@ -503,11 +515,13 @@ export class HostedTenant {
       this.#ending = false;
       throw error;
     }
+    this.#deleted = true;
     if (removed === null) {
-      // The registry no longer held the tenant (the operator deleted it meanwhile); its storage
-      // goes all the same.
-      this.#log.warn("registry_mismatch", { tenant: record.digest, step: "self_delete" });
+      // The registry no longer held the tenant: an earlier deletion removed its row and then could
+      // not delete its storage, and no tombstone was written; or the operator deleted it meanwhile.
+      this.#log.warn("tenant_delete_retry", { tenant: record.digest, step: "self_delete_retry" });
     }
+    await this.#tombstone(record);
     await this.#deleteStorage(record.digest, "tenant_delete_failed");
     this.#log.info("tenant_deleted", {
       tenant: record.digest,
@@ -516,6 +530,29 @@ export class HostedTenant {
       by: "tenant",
     });
     return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
+  }
+
+  /**
+   * Marks a tenant whose registry row is gone as expired, in storage, and sets its alarm to now, so
+   * that any later instance answers 404 and the alarm deletes the storage if this deletion cannot.
+   * Best effort: a failure is logged, and `#deleted` still keeps this instance from serving.
+   */
+  async #tombstone(record: TenantRecord): Promise<void> {
+    const now = Date.now();
+    try {
+      this.#sql(
+        `UPDATE ${TENANT_TABLE} SET value = ? WHERE key = ?`,
+        JSON.stringify({ ...record, expires_ms: now }),
+        TENANT_KEY,
+      );
+      await this.#storage.setAlarm(now);
+    } catch (error) {
+      this.#log.error("tenant_delete_failed", {
+        tenant: record.digest,
+        step: "tombstone",
+        ...describe(error),
+      });
+    }
   }
 
   /**
@@ -578,7 +615,7 @@ export class HostedTenant {
   /** Writes the count when it changed since it was last written. */
   #writeUsage(): void {
     const usage = this.#usage;
-    if (usage === undefined || usage.used === usage.written || this.#ending) return;
+    if (usage === undefined || usage.used === usage.written || this.#gone()) return;
     if (this.#stored() === null) return;
     this.#sql(
       `INSERT INTO ${TENANT_TABLE} (key, value) VALUES (?, ?) ` +
@@ -599,7 +636,7 @@ export class HostedTenant {
   async #renewOnce(): Promise<Response> {
     const record = this.#stored();
     const now = Date.now();
-    if (record === null || this.#ending || now >= record.expires_ms) return tenantNotFound();
+    if (record === null || this.#gone() || now >= record.expires_ms) return tenantNotFound();
     // 24 hours from now, never past 7 days from creation, and never earlier than it was.
     const expiresMs = Math.max(
       record.expires_ms,
@@ -609,7 +646,7 @@ export class HostedTenant {
     const registered = await this.#directory().renewed(record.digest, expiresMs);
     // A tenant that the registry does not hold, or that expired or was deleted meanwhile, is not
     // renewed: nothing is written, and the line says the two disagreed.
-    if (!registered || this.#record !== record || this.#ending) {
+    if (!registered || this.#record !== record || this.#gone()) {
       this.#log.warn("registry_mismatch", {
         tenant: record.digest,
         step: "renew",
