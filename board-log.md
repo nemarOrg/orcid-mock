@@ -422,3 +422,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-02T09:46-08:00 | lead-inf-2 merged dc284f3. Instance status: audit log storage enabled, max identity token TTL 90 days; QI6 retention and QI7 admin counts need the owner signed in to the dashboard |
 | 2026-12-02T11:04-08:00 | QI9 revised by owner: pinning the Admin identity needs Infisical Pro (manager tried, cancelled, nothing changed); keep it and record the residual. C15 PR #168 opened; CI waits on a GitHub Actions outage; panel of 2 dispatched |
 | 2026-12-02T11:05-08:00 | lead-inf-5 merged: revoke failure fails the step after deploy; use limit 3; job-level id-token a recorded residual; deviations accepted; ADR 0026 and SECURITY.md to record QI9; C6 step 3 gate met |
+| 2026-12-02T11:09-08:00 | lead-inf-6 merged: Infisical use limit 2. C15 r1: both reviewers fix first (docs overclaims, no control-flow change); fix round 1 sent |

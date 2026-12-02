@@ -113,7 +113,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | A5.9 | [Dependency round](../orcid-mock-plan/.context/plans/production/cards/A5.9.md) | - | worker-light | network | claude-worker | done | - | 161 | r1 merge, 4 follow-ups | 2026-12-01T11:55 | 2h | merged a8e523e (#161) |
 | A5.10 | [Dependency follow-ups after A5.9](../orcid-mock-plan/.context/plans/production/cards/A5.10.md) | - | worker-light | network | - | todo | - | - | - | - | 4h | not before 2026-12-05 (cross-spawn 7.1.0 cooldown); then create its issue and dispatch; C8 depends on it |
 | C14 | [Self-delete ordering and the delisting note](../orcid-mock-plan/.context/plans/production/cards/C14.md) | - | worker-light | network | claude-worker | done | C12 | 166 | - | 2026-12-01T18:41-08:00 | 4h | merged #166 into Epic C (e10db99, 1261 pass); lead-c14-1 residual recorded |
-| C15 | [Hosted secrets in Infisical](../orcid-mock-plan/.context/plans/production/cards/C15.md) | - | worker | network | claude-worker | review | C14 | 168 | - | 2026-12-02T09:47-08:00 | 8h | PR #168 at 1e6cf50, 1261 pass; CI pending (GitHub Actions outage); r1 panel of 2; three questions to the lead |
+| C15 | [Hosted secrets in Infisical](../orcid-mock-plan/.context/plans/production/cards/C15.md) | - | worker | network | claude-worker | active | C14 | 168 | - | 2026-12-02T09:47-08:00 | 8h | fix round 1 sent (use limit 2, revoke message, QI9 residual, Cloudflare audit review, env -u wording, SECURITY.md order); then manager verifies and merges |
 
 ## Questions
 
