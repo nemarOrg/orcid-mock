@@ -14,6 +14,16 @@ export const POLICY_BANNER =
   "This is a test service: orcid-mock, a mock of the Open Researcher and Contributor ID (ORCID) " +
   "service. It is not ORCID, and it is not affiliated with, endorsed by, or run by ORCID.";
 
+/** The banner's style rule, which the sign-in page shares (risk R13). */
+export const BANNER_STYLE =
+  ".banner { border: 2px solid currentColor; padding: 0.75rem 1rem; font-weight: bold; }";
+
+/**
+ * The banner's markup, which the sign-in page opens with too, in every mode (risk R13): the same
+ * wording on both pages, so neither can be taken for ORCID's.
+ */
+export const BANNER_HTML = `<p class="banner" role="note">${escapeHtml(POLICY_BANNER)}</p>`;
+
 /** The policy, one item each; SECURITY.md lists the same items. The owner approves the text (Q10). */
 export const POLICY_ITEMS: readonly string[] = [
   "This service is for automated tests only, such as continuous integration jobs: never for real " +
@@ -69,13 +79,13 @@ export function renderPolicyPage(): string {
 <style>
 body { font: 1rem/1.5 system-ui, sans-serif; margin: 0; padding: 1rem; }
 main { max-width: 40rem; margin: 0 auto; }
-.banner { border: 2px solid currentColor; padding: 0.75rem 1rem; font-weight: bold; }
+${BANNER_STYLE}
 li { margin: 0.5rem 0; }
 </style>
 </head>
 <body>
 <main>
-  <p class="banner" role="note">${escapeHtml(POLICY_BANNER)}</p>
+  ${BANNER_HTML}
   <h1>orcid-mock hosted service policy</h1>
   <ul>
 ${items}

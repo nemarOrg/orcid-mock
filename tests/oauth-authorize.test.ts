@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
+import { BANNER_HTML } from "../src/hosted/policy";
 import { startTestServer, type TestServer } from "./harness";
 import {
   authorizeAs,
@@ -431,6 +432,9 @@ describe("the consent page", () => {
 
     expect(html).toContain("<title>orcid-mock sign in</title>");
     expect(html).toContain('<html lang="en">');
+    // The policy page's banner opens the page, before its heading, in every mode (risk R13).
+    expect(html).toContain(BANNER_HTML);
+    expect(html.indexOf(BANNER_HTML)).toBeLessThan(html.indexOf("<h1>"));
     expect(html).toContain("<strong>orcid-mock public client</strong>");
     expect(html).toContain("<code>openid</code>");
     expect(html).toContain("<code>/authenticate</code>");

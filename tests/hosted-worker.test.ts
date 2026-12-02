@@ -451,6 +451,21 @@ describe("the policy page", () => {
     expect(strict(await worker.fetch(new URL(tenant.policy_url).pathname))).toEqual(strict(signIn));
   });
 
+  test("the sign-in page opens with the policy page's banner", async () => {
+    const tenant = await createTenant();
+    const signIn = await worker.fetch(
+      `${tenant.path}/oauth/authorize?client_id=APP-ORCIDMOCK000001&response_type=code` +
+        `&scope=%2Fauthenticate&redirect_uri=${encodeURIComponent(REDIRECT_URI)}`,
+    );
+    expect(signIn.status).toBe(200);
+    const html = await signIn.text();
+    const banner = `<p class="banner" role="note">${escapeHtml(POLICY_BANNER)}</p>`;
+    expect(html).toContain(banner);
+    expect(html.indexOf(banner)).toBeLessThan(html.indexOf("<h1>"));
+    // The same markup as the policy page's.
+    expect(await (await worker.fetch("/policy")).text()).toContain(banner);
+  });
+
   test("HEAD /policy answers the headers alone, and other methods and paths answer 404", async () => {
     const head = await worker.fetch("/policy", { method: "HEAD" });
     expect(head.status).toBe(200);
