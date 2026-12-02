@@ -114,7 +114,7 @@ and creates its deploy token, the `Editor` role on that one Worker, expiring one
 The deploy tokens, the account id, and the two Worker secrets live in the owner's Infisical, not in GitHub ([ADR 0026](.context/decisions/0026-hosted-secrets-infisical.md)).
 Each hosted environment has a deploy project of its own, which holds only that environment's two deploy values:
 staging's, in its environment `dev`, and production's, in its environment `prod`, each hold the folder `/orcid-mock-hosted/deploy` with `CLOUDFLARE_API_TOKEN` (that Worker's token) and `CLOUDFLARE_ACCOUNT_ID`, which the deploy reads, and nothing else in any environment: no other secret, folder, import, or reference.
-The Neuroelectromagnetic Data Archive and Tools Resource (NEMAR) project holds, in its environments `dev` (staging) and `prod` (production), the folder `/orcid-mock-hosted/worker` with `TENANT_ID_KEY` and `ADMIN_TOKEN`, which no CI identity can read, because none is a member of that project, and which the owner pushes to the Worker by hand (below).
+The Neuroelectromagnetic Data Archive and Tools Resource (NEMAR) project holds, in its environments `dev` (staging) and `prod` (production), the folder `/orcid-mock-hosted/worker` with `TENANT_ID_KEY` and `ADMIN_TOKEN`, which no identity of this repository's CI can read, because no identity of this repository's CI is a member of the NEMAR project, and which the owner pushes to the Worker by hand (below).
 Each hosted environment has a machine identity of its own in Infisical, with only the OpenID Connect method:
 the issuer and discovery address `https://token.actions.githubusercontent.com`;
 the audience `orcid-mock-hosted-deploy`;
@@ -231,7 +231,7 @@ Rotate it then, at once on any suspicion that it was exposed, and whenever the a
 An expired token fails the deploy step and changes nothing.
 
 `TENANT_ID_KEY` and the operator `ADMIN_TOKEN` are each Worker's own secrets.
-The NEMAR project's `/orcid-mock-hosted/worker` folder, in the Worker's environment, is their source of record, which no CI identity can read: the owner stores a new value there first, then sets it on the Worker in a terminal, from a file and on standard input, never as an argument, with the deploy's Wrangler:
+The NEMAR project's `/orcid-mock-hosted/worker` folder, in the Worker's environment, is their source of record, which no identity of this repository's CI can read: the owner stores a new value there first, then sets it on the Worker in a terminal, from a file and on standard input, never as an argument, with the deploy's Wrangler:
 `bun x wrangler@4.168.0 secret put NAME --config wrangler.hosted.toml --env staging`, without `--env staging` for production, and with `CLOUDFLARE_ACCOUNT_ID` exported in that shell;
 then a deploy restarts every object on the new value.
 Rotating `TENANT_ID_KEY` cuts off every tenant and resets every creator's quota (ADR 0015).

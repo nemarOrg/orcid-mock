@@ -498,7 +498,7 @@ jobs:
           echo "Owners allowed to create: $(tr ',' '\n' <<< "${ALLOWED_OWNER_IDS}" | wc -l | tr -d ' ')"
       # Without the variables that request an OpenID Connect token, as defense in depth only: a
       # process the install leaves running, or an earlier step, could still have them, and a token
-      # minted that way reaches only the Viewer's deploy project, whose two values Wrangler's
+      # minted that way reaches only the identity's deploy project, whose two values Wrangler's
       # dependencies see anyway.
       - name: Install the Worker's dependencies
         run: env -u ACTIONS_ID_TOKEN_REQUEST_TOKEN -u ACTIONS_ID_TOKEN_REQUEST_URL bun install --frozen-lockfile --production
@@ -728,7 +728,7 @@ jobs:
           echo "Owners allowed to create: $(tr ',' '\n' <<< "${ALLOWED_OWNER_IDS}" | wc -l | tr -d ' ')"
       # Without the variables that request an OpenID Connect token, as defense in depth only: a
       # process the install leaves running, or an earlier step, could still have them, and a token
-      # minted that way reaches only the Viewer's deploy project, whose two values Wrangler's
+      # minted that way reaches only the identity's deploy project, whose two values Wrangler's
       # dependencies see anyway.
       - name: Install the Worker's dependencies
         run: env -u ACTIONS_ID_TOKEN_REQUEST_TOKEN -u ACTIONS_ID_TOKEN_REQUEST_URL bun install --frozen-lockfile --production

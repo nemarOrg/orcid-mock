@@ -29,7 +29,7 @@ Staging's deploy project holds, in its environment `dev`, the folder `/orcid-moc
 Each deploy project holds nothing else in any environment: no other secret, folder, import, or reference.
 Each GitHub environment's `INFISICAL_PROJECT_SLUG` names its own deploy project; the repository names neither slug.
 The NEMAR project holds, in its environments `dev` (for `hosted-staging`) and `prod` (for `hosted-production`), the folder `/orcid-mock-hosted/worker` with `TENANT_ID_KEY` and `ADMIN_TOKEN`, for which Infisical is now the source of record, and which the owner pushes to the Worker by hand with `wrangler secret put` (steps C6 and C9).
-No identity that continuous integration (CI) uses is a member of the NEMAR project, so none can read the Worker secrets.
+No identity of this repository's continuous integration (CI) is a member of the NEMAR project, so none can read the Worker secrets.
 At run time `TENANT_ID_KEY` and `ADMIN_TOKEN` are still each Worker's secrets, so what ADRs 0013, 0014, and 0015 say of them stays true.
 
 **How a deploy reads them, with no third-party action.**
@@ -73,8 +73,8 @@ A token is rotated at once on any exposure, and whenever the administrators of t
 At each rotation the owner reads the Cloudflare account's audit log since the last rotation for deployments of `orcid-mock-hosted` and `orcid-mock-hosted-staging` and for changes to their tokens that no approved deploy explains; that is the review that remains, because Infisical's cannot be read (below).
 
 **The trust base widens.**
-A deploy token is now readable by the approved environment job, by its deploy project's members (the owner, who creates it, alone), and by every administrator of the Infisical organization and of the instance, who can join any project, not only through the environment's reviewer.
-The Worker secrets are, as before, also readable by the NEMAR project's administrators (the owner and NEMAR's project administrators, QI4).
+Not only through the environment's reviewer: a deploy token is now readable by the approved environment job, by its deploy project's human members (the owner alone), and by every administrator of the Infisical organization and of the instance, who can join any project.
+The Worker secrets are, as before, also readable by the NEMAR project's members (the owner among them, QI4).
 Both are also readable by an organization-Admin machine identity, which the owner keeps by decision (QI9) as the operator credential of NEMAR's Infisical scripts, in a file of mode 0600 on an operations host, used by no running service: it can read both deploy projects and the NEMAR project, so both deploy tokens and both Worker secrets; the Free plan cannot pin it to an address; and its use leaves no record.
 The deploy tokens are rotated if that identity's credential may have leaked or changes hands.
 The owner kept the one-year lifetime with that identity unnarrowed (QI10).
@@ -92,9 +92,9 @@ then check that a tenant request answers Cloudflare's `403` under the rule, or `
 
 - GitHub holds no hosted secret: a leak of the repository's or the organization's secrets reveals no deploy token, and, within GitHub, a token never reaches a job that its environment's reviewer has not approved.
 - A deploy depends on the Infisical instance: when it is down, nothing deploys, a kill-switch flip included, which is why the emergency stop above needs no deploy.
-- The administrators of the instance and of its organization, and the organization-Admin machine identity of QI9, can read both deploy tokens and both Worker secrets, and NEMAR's project administrators can read the Worker secrets; with no audit log review on the Free plan, such a read leaves no record the owner can see; rotation when those administrators or a deploy project's administrators change, or when that identity's credential may have leaked or changes hands, is the remedy, and the Cloudflare account's audit log at each rotation is the review that remains.
+- The administrators of the instance and of its organization, and the organization-Admin machine identity of QI9, can read both deploy tokens and both Worker secrets, and the NEMAR project's members (the owner among them, QI4) can read the Worker secrets; with no audit log review on the Free plan, such a read leaves no record the owner can see; rotation when those administrators or a deploy project's administrators change, or when that identity's credential may have leaked or changes hands, is the remedy, and the Cloudflare account's audit log at each rotation is the review that remains.
 - `id-token: write` holds for the whole job, so any step of an approved deploy job, the actions pinned by commit hash and their post steps included, could request an OIDC token and log in; the install steps unset the request variables only as defense in depth, and the limit is the identity's bound claims, its membership, as a Viewer, of a deploy project that holds only its environment's two deploy values, and the reviewer's approval, so such a token reaches nothing that Wrangler's dependencies do not already hold.
-- A deploy token that lasts one year is exposed longer than one of 90 days; the dated reminder, rotation on exposure or membership change, and the token's reach of one Worker bound that.
+- A deploy token that lasts one year is exposed longer than one of 90 days; the dated reminder, rotation on exposure or on a change of those administrators, and the token's reach of one Worker bound that.
 - The deploy step refuses an identity whose access token lives longer than 10 minutes, so a loosened identity fails the deploy rather than going unnoticed.
 - The separation holds only while each deploy project holds nothing but its two values and neither identity joins another project: a secret added to a deploy project becomes readable by that environment's approved deploy job, so a change to either is a change to this ADR.
 - C6 creates the two deploy projects, the Worker folder, the identities and their memberships, and the environment variables, and opens the staging token's reminder; its staging deploy is the first real fetch.
@@ -105,7 +105,7 @@ then check that a tenant request answers Cloudflare's `403` under the rule, or `
 - **Infisical's own GitHub Action** (`Infisical/secrets-action`): a third-party action would handle the access token and write the values where later steps, post actions included, could read them; one `run` step keeps them in one shell (the advisor's item 3).
 - **The instance's address in a variable** (`INFISICAL_DOMAIN`): a variable could send the job's OIDC token to another server, which could log in to the real instance with it.
 - **One identity for both environments, or the other application's identity:** the staging job could read production's token, or the two applications' jobs each other's secrets.
-- **One folder for all four values:** CI could then read `TENANT_ID_KEY` and `ADMIN_TOKEN`, which no deploy needs.
+- **One project, or one folder, for all four values:** CI could then read `TENANT_ID_KEY` and `ADMIN_TOKEN`, which no deploy needs.
 - **A custom role in the NEMAR project that reads only the deploy folder:** custom roles need Infisical Enterprise, and the instance's Free plan refused one on 2026-12-02.
 - **Viewer of the NEMAR project:** the identity would read the Worker secrets, the other environment's deploy token, and NEMAR's own secrets.
 - **Universal Auth with a client secret in GitHub:** a long-lived credential in GitHub, the thing this move removes.
