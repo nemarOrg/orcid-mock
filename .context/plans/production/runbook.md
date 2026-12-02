@@ -204,6 +204,7 @@ Exactly the skill's tick ("The tick", steps 1 to 9), with these project rules:
   | A4.2 | the board log has the lead's decision row for CP1 |
   | A2.4 | Q13 is answered (the line its command prints becomes the live fact `ORCID_VALUE`), or 2026-12-01 has passed with no answer (then `ORCID_VALUE` is `unknown`, and A2.4 starts with its observe round) |
   | C1 | Q15 is closed "Workers Paid" (asked at CP4 on 2026-12-01; any other answer goes to the lead, who re-plans path 4, ADR 0015 and risk R17) |
+  | C15 | QI1 to QI5 are closed, and advisor consult 4 has reviewed the card (the brief in the session's scratchpad, `infisical/advisor-consult-4-brief.md`); its changes are in the card before dispatch (ruling lead-inf-1) |
   | A5.1 | Q5 is closed with the recommended option (met: "minor for fixes") |
   | B1 | Q4 is closed "Cloudflare, start now" (met; its CPU-time revisit trigger is read at CP2) |
 
