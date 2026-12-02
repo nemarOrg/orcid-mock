@@ -19,8 +19,8 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | Manager id | mba-claude-opus |
 | State | running |
 | Cadence | 30m with workers running, 60m waiting on people |
-| Last tick | 2026-12-01T18:51-08:00 |
-| Next tick | 2026-12-01T19:21-08:00 |
+| Last tick | 2026-12-01T19:09-08:00 |
+| Next tick | 2026-12-01T20:09-08:00 |
 | Stop when | every step done, or all remaining work waits on the owner |
 | Created | 2026-11-28T14:33-08:00 |
 
@@ -112,7 +112,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | C13 | [Hosted hardening](../orcid-mock-plan/.context/plans/production/cards/C13.md) | - | worker | network | claude-worker | done | C10, C11 | 163 | - | 2026-12-01T16:47-08:00 | 4h | merged #163 into Epic C (b142e6e, 1249 pass, 16/16); manager verified L1 gate refusal of repo/org vars |
 | A5.9 | [Dependency round](../orcid-mock-plan/.context/plans/production/cards/A5.9.md) | - | worker-light | network | claude-worker | done | - | 161 | r1 merge, 4 follow-ups | 2026-12-01T11:55 | 2h | merged a8e523e (#161) |
 | A5.10 | [Dependency follow-ups after A5.9](../orcid-mock-plan/.context/plans/production/cards/A5.10.md) | - | worker-light | network | - | todo | - | - | - | - | 4h | not before 2026-12-05 (cross-spawn 7.1.0 cooldown); then create its issue and dispatch; C8 depends on it |
-| C14 | [Self-delete ordering and the delisting note](../orcid-mock-plan/.context/plans/production/cards/C14.md) | - | worker-light | network | claude-worker | active | C12 | 166 | - | 2026-12-01T18:41-08:00 | 4h | round 1 verified at 4ff252b; lead-c14-1 comment and residual note requested; then merge |
+| C14 | [Self-delete ordering and the delisting note](../orcid-mock-plan/.context/plans/production/cards/C14.md) | - | worker-light | network | claude-worker | done | C12 | 166 | - | 2026-12-01T18:41-08:00 | 4h | merged #166 into Epic C (e10db99, 1261 pass); lead-c14-1 residual recorded |
 
 ## Questions
 

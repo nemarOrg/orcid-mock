@@ -399,3 +399,5 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-01T18:50-08:00 | C14 PR #166 opened (dc7fb8f, +117 -25); r1 panel of 2 dispatched |
 | 2026-12-01T18:51-08:00 | C14 in review (panel of 2); C6 waits on the owner |
 | 2026-12-01T18:54-08:00 | C14 r1: security merge (2 Low, 1 Info); code fix first (ADR 0015 Medium, 3 Low); fix round 1 sent |
+| 2026-12-01T19:09-08:00 | C14 verified by manager; #166 squash-merged (e10db99). All C7 dependencies done except C6 (owner) |
+| 2026-12-01T19:09-08:00 | C14 merged; C7 waits only on C6 (owner); A5.10 from 2026-12-05 |
