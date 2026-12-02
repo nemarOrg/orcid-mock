@@ -19,7 +19,7 @@ The plan pack is on `main` (step P0), so `.context/plans/production/` exists in 
 
 ## Project rules that every card inherits
 
-- **Tools.** Bun for JavaScript and TypeScript (never `npm` or `npx`, except where Architecture Decision Record (ADR) 0010 allows it once it is accepted); Biome for lint and format.
+- **Tools.** Bun for JavaScript and TypeScript (never `npm` or `npx`, except where Architecture Decision Record (ADR) 0010 allows it once it is accepted); Biome for lint and format; read the npm registry with `curl -s https://registry.npmjs.org/NAME` and `jq`, never with `npm view`, even read-only (the lead's ruling lead-c13-1 of 2026-12-01).
   In `clients/python`: uv only (never `pip`, `conda`, or `virtualenv`), Ruff, Ty, pytest with coverage.
   Run every `uv lock` there, with or without `--check`, through the uv version the workflows pin, not your local one, because a newer uv rewrites the lockfile's `revision` line (uv 0.13 turns 3 into 5):
   `PIN=$(grep -hoE 'version: "0\.[0-9.]+"' .github/workflows/ci.yml | head -1 | grep -oE '[0-9][0-9.]*')`, then `uvx "uv@$PIN" lock ...` (0.13.10 since A5.7, 2026-12-01; `RELEASING.md`, "Pins"); `grep -m1 '^revision' clients/python/uv.lock` must print what it printed before your change.
