@@ -830,6 +830,21 @@ describe("the operator's bulk deletion", () => {
       expect({ query, status: response.status }).toEqual({ query, status: 400 });
       expect(((await response.json()) as { error: string }).error).toBe("invalid_request");
     }
+    // The operator endpoints keep ADR 0009's Origin and Host rules. The foreign host is under
+    // `.test`, because this Worker runs with a test-only issuer, which answers 500 to any request
+    // whose host is not a test host before the admin gate is reached.
+    const foreignOrigin = await worker.fetch(`/tenants?owner=${owner}`, {
+      method: "DELETE",
+      headers: { ...bearer(OPERATOR_TOKEN), origin: "https://evil.example" },
+    });
+    expect(foreignOrigin.status).toBe(403);
+    expect(await foreignOrigin.json()).toEqual({ error: "forbidden_origin" });
+    const foreignHost = await worker.fetch(`/tenants?owner=${owner}`, {
+      method: "DELETE",
+      headers: { ...bearer(OPERATOR_TOKEN), host: "evil.example.test" },
+    });
+    expect(foreignHost.status).toBe(403);
+    expect(await foreignHost.json()).toEqual({ error: "forbidden_host" });
     expect((await listed(worker)).length).toBe(5);
 
     // By owner: all three of A's, whatever their repository.
