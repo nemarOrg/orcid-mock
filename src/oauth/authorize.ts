@@ -5,6 +5,8 @@
 // navigates the browser to the client's redirect URI or shows its own error page. This module
 // reproduces the outcomes (a code redirect, an error redirect, or an error body) in one request.
 // Observed on auth.sandbox.orcid.org/oauth2/authorize on 2026-10-01.
+// Every redirect goes through `redirectToClient` (./interstitial.ts), which in the hosted mode alone
+// puts a page in front of one that leaves the caller's own machine (ADR 0025).
 import type { Context } from "hono";
 import type { AppEnv } from "../app";
 import { JSON_LATIN1, oauthError } from "../errors";
@@ -16,6 +18,7 @@ import { type Checked, fail } from "./checked";
 import { issueCode } from "./codes";
 import { renderConsentPage } from "./consent-page";
 import { readForm } from "./form";
+import { redirectToClient } from "./interstitial";
 import { redirectUriMatches, withFragment, withQuery } from "./redirect-uri";
 import { parseScopes } from "./scopes";
 import { currentSession, startSession } from "./session";
@@ -164,7 +167,7 @@ async function checkRequest(
 }
 
 function errorRedirect(c: Ctx, redirectUri: string, error: string): Response {
-  return c.redirect(withFragment(redirectUri, `error=${error}`), 302);
+  return redirectToClient(c, withFragment(redirectUri, `error=${error}`));
 }
 
 /** Why a user may not sign in, or null: orcid-mock choice, real ORCID refuses these sign-ins. */
@@ -215,7 +218,7 @@ async function redirectWithCode(
     nonce: request.nonce,
     authTimeMs,
   });
-  return c.redirect(codeRedirect(request, code), 302);
+  return redirectToClient(c, codeRedirect(request, code));
 }
 
 /** Signs the user in (session cookie) and redirects to the client with a fresh code. */
@@ -246,7 +249,7 @@ async function silentSignIn(c: Ctx, request: AuthorizeRequest): Promise<Response
     // The code carries the time of the sign-in the session records, not the time of this request.
     return redirectWithCode(c, request, user, session.auth_time_ms);
   }
-  return c.redirect(withFragment(request.redirectUri, "login_required"), 302);
+  return redirectToClient(c, withFragment(request.redirectUri, "login_required"));
 }
 
 /** The redirect URI with `code` and the `state` exactly as received, each encoded once. */
@@ -322,7 +325,7 @@ export async function authorizePost(c: Ctx): Promise<Response> {
       ["error_description", "User denied access"],
     ];
     if (request.state !== null) pairs.push(["state", request.state]);
-    return c.redirect(withQuery(request.redirectUri, pairs), 302);
+    return redirectToClient(c, withQuery(request.redirectUri, pairs));
   }
 
   const target = await signInTarget(c, form.params.get("orcid"), "orcid");

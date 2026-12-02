@@ -16,6 +16,13 @@ import { join } from "node:path";
 import { deriveTenantKeys, mintTenantId, tenantDigest, toHex } from "../src/hosted/ids";
 import { POLICY_BANNER, POLICY_ITEMS } from "../src/hosted/policy";
 import { escapeHtml } from "../src/html";
+import {
+  REDIRECT_SITES,
+  readInterstitial,
+  type Send,
+  type SiteContext,
+  withoutCode,
+} from "./helpers/interstitial";
 import { REDIRECT_URI } from "./helpers/oauth";
 import { startTestIssuer, type TestIssuer } from "./helpers/oidc-issuer";
 import {
@@ -756,6 +763,79 @@ describe("per-tenant limits", () => {
     // At the cap the body is read, and refused as JSON, not for its size.
     const at = await admin("/__admin/baseline", { method: "PUT", body: "x".repeat(HOSTED_CAP) });
     expect(at.status).toBe(400);
+  });
+});
+
+// Every tenant registers any redirect URI, so its sign-in shows a page with one link where ORCID
+// would redirect to a host off the caller's own machine, and redirects as ORCID does to loopback,
+// `.localhost`, and `.test` (ADR 0025). tests/oauth-interstitial.test.ts compares each link with
+// the 302 of a mock with the option off.
+describe("the redirect interstitial", () => {
+  const OUTSIDE = "https://example.com/cb";
+  const DIRECT = [
+    "http://localhost:8080/callback",
+    "http://app.localhost/cb",
+    "http://127.0.0.1:3000/cb",
+    "http://[::1]/cb",
+    "https://ci.test/cb",
+  ];
+  const CLIENT = {
+    client_id: "APP-INTERSTITIAL0001",
+    client_secret: "interstitial-secret",
+    redirect_uris: [OUTSIDE, ...DIRECT],
+  };
+  let tenant: Tenant;
+  let context: SiteContext;
+  const send: Send = (path, init) => worker.fetch(`${tenant.path}${path}`, init);
+
+  beforeAll(async () => {
+    tenant = await createTenant();
+    const baseline = await worker.fetch(`${tenant.path}/__admin/baseline`, {
+      method: "PUT",
+      headers: { ...bearer(tenant.admin_token), "content-type": "application/json" },
+      body: JSON.stringify({
+        clients: [CLIENT],
+        users: [{ orcid: "", name: { given_names: "Alder", visibility: "public" } }],
+      }),
+    });
+    expect(baseline.status).toBe(200);
+    const users = await worker.fetch(`${tenant.path}/__admin/users`, {
+      headers: bearer(tenant.admin_token),
+    });
+    const [user] = (await users.json()) as Array<{ orcid: string }>;
+    context = { clientId: CLIENT.client_id, orcid: user?.orcid ?? "" };
+  });
+
+  for (const site of REDIRECT_SITES) {
+    test(`${site.name}: a page for a host off the caller's machine, ORCID's 302 for the rest`, async () => {
+      const { link } = await readInterstitial(await site.drive(send, OUTSIDE, context));
+      expect(withoutCode(link.href)).toBe(site.expected(OUTSIDE));
+      expect(link.text).toBe("Continue to example.com");
+      for (const uri of DIRECT) {
+        const response = await site.drive(send, uri, context);
+        expect([uri, response.status]).toEqual([uri, 302]);
+        expect(withoutCode(response.headers.get("location") ?? "")).toBe(site.expected(uri));
+      }
+    });
+  }
+
+  test("the code in the page's link is exchanged at the tenant's token endpoint", async () => {
+    const site = REDIRECT_SITES.find((candidate) => candidate.name === "a code for login_as");
+    if (!site) throw new Error("no login_as site");
+    const { link } = await readInterstitial(await site.drive(send, OUTSIDE, context));
+    const exchange = await worker.fetch(`${tenant.path}/oauth/token`, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        client_id: CLIENT.client_id,
+        client_secret: CLIENT.client_secret,
+        grant_type: "authorization_code",
+        code: new URL(link.href).searchParams.get("code") ?? "",
+        redirect_uri: OUTSIDE,
+      }).toString(),
+    });
+    expect(exchange.status).toBe(200);
+    expect(await exchange.json()).toMatchObject({ orcid: context.orcid });
   });
 });
 
