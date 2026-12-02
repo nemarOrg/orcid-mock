@@ -259,7 +259,8 @@ curl -s "$URL/.well-known/openid-configuration" | jq -r .issuer    # prints $URL
 
 ### Hosted service
 
-Coming in 1.2.0, and not deployed yet: path 4 gives each GitHub Actions job a tenant of its own, a mock with its own users, clients, tokens, signing key, and issuer, on a hostname that NEMAR runs, with no secret to keep and nothing to install.
+Coming in 1.2.0, and not deployed yet: path 4 gives a GitHub Actions job a tenant of its own, a mock with its own users, clients, tokens, signing key, and issuer, on a hostname that NEMAR runs, with no secret to keep and nothing to install.
+Only jobs of the GitHub owners, organizations or users, on the service's allowlist create tenants: a job of another owner gets `403 {"error":"owner_not_allowed"}` with how to ask to be listed (Architecture Decision Record (ADR) [0024](.context/decisions/0024-creation-allowlist.md)).
 The policy, its limits, and its operations are in Architecture Decision Records [0013](.context/decisions/0013-tenancy-and-issuer-urls.md) and [0015](.context/decisions/0015-hosted-policy.md); the hostname comes with the release, written `$HOSTED` below.
 A job creates its tenant with a GitHub Actions OpenID Connect (OIDC) token whose audience is `orcid-mock-hosted`, which the job may request once it has `permissions: id-token: write`:
 
@@ -284,6 +285,9 @@ echo "::add-mask::$ADMIN_TOKEN"
 - **A tenant lives 24 hours.**
   `POST $URL/__admin/renew` with its admin token moves its expiry to 24 hours from then, never past 7 days from its creation, and answers the new `expires_at` and `max_lifetime_reached`, which is `true` once no renewal can move it further.
   Past its expiry its URL answers `404`, whatever its storage still holds; an alarm deletes the tenant and everything in it, retrying the deletion when it fails, and the registry forgets the tenant then, or within two hours.
+- **Delete it when the job is done.**
+  `DELETE $URL/__admin/tenant` with its admin token deletes the tenant and everything in it at once and answers `204`; its URL then answers `404`.
+  Each owner may hold 20 live tenants, so a job that deletes its own in a last step with `if: always()`, which runs whether or not the tests passed, leaves the place for the owner's next job; a deleted tenant still counts among the day's creations.
 - **Limits.**
   A request body holds at most 256 kibibytes (`413`), and a tenant at most 200 users and 5 clients (`400 {"error":"limit_exceeded"}`); creations and requests have quotas too, all in [the hosted policy](.context/decisions/0015-hosted-policy.md).
   A token that is missing, expired, or meant for another audience answers `401`.
