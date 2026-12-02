@@ -75,7 +75,7 @@ const UNLINKED_SCHEMES = new Set(["javascript:", "data:", "vbscript:", "file:"])
  * and it is escaped everywhere. The host shown is the one a browser will go to, so a userinfo or a
  * backslash cannot disguise it.
  */
-export function renderInterstitial(target: string): string {
+function renderInterstitial(target: string): string {
   let destination = target;
   let host = target;
   let linked = false;
