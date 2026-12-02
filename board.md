@@ -19,8 +19,8 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | Manager id | mba-claude-opus |
 | State | running |
 | Cadence | 30m with workers running, 60m waiting on people |
-| Last tick | 2026-12-01T19:09-08:00 |
-| Next tick | 2026-12-01T20:09-08:00 |
+| Last tick | 2026-12-01T20:16-08:00 |
+| Next tick | 2026-12-01T21:16-08:00 |
 | Stop when | every step done, or all remaining work waits on the owner |
 | Created | 2026-11-28T14:33-08:00 |
 
@@ -91,7 +91,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | C3 | [Creation page and quota](../orcid-mock-plan/.context/plans/production/cards/C3.md) | - | worker | network | claude-worker | done | C2 | 152 | r1 panel 2; r2 fix first (1 medium); last fixes verified by manager | 2026-12-01T09:08 | - | merged into epic ce7ce46 (#152) |
 | C5 | [Deploy workflows, staging, probe](../orcid-mock-plan/.context/plans/production/cards/C5.md) | - | worker-hard | network | claude-worker | done | C2 | 153 | r1 panel 2 + advisor 2; r2 fix first; last fixes verified by manager with two passing dry runs | 2026-12-01T09:08 | - | merged into epic 8c3145b (#153) |
 | C4 | [Security review, threat model, policy](../orcid-mock-plan/.context/plans/production/cards/C4.md) | - | lead | network | claude-opus | done | C3, C5 | 154 | r1 fix first; fix round verified by manager; policy approved by owner (Q10) | 2026-12-01T11:24 | - | merged into epic c7916a9 (#154); open findings tracked in C10-C13, A5.9; CP5 waits for them and a delta security review |
-| C6 | [Owner: Cloudflare, two environments, keys, DNS](../orcid-mock-plan/.context/plans/production/cards/C6.md) | - | - | owner | - | owner | C5 | - | - | 2026-12-01T11:24 | - | started with the owner 2026-12-01 19:1x; step 1 (domain and zone) first |
+| C6 | [Owner: Cloudflare, two environments, keys, DNS](../orcid-mock-plan/.context/plans/production/cards/C6.md) | - | - | owner | - | owner | C5 | - | - | 2026-12-01T11:24 | - | step 1 blocked: no domain yet; owner to register one via Cloudflare Registrar on the shared account (Q8), then step 2 |
 | C7 | [Epic C final PR: seam review](../orcid-mock-plan/.context/plans/production/cards/C7.md) | - | reviewer | network | - | todo | C4, C6, C10, C11, C12, C13, C14 | - | - | - | 3h | issue #144 |
 | C8 | [Release cut 1.2.0](../orcid-mock-plan/.context/plans/production/cards/C8.md) | - | worker-light | network | - | todo | C7, A5.7, A5.9, A5.10 | - | - | - | 2h | issue #145 |
 | C9 | [Owner: tag v1.2.0, production deploy](../orcid-mock-plan/.context/plans/production/cards/C9.md) | - | - | owner | - | todo | C8 | - | - | - | - | issue #146 |
