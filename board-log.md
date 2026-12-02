@@ -428,3 +428,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-02T11:19-08:00 | C6 step 3: custom project roles need Infisical Enterprise (manager tried, cancelled, nothing created); C15's one-folder role cannot be built in the nemar project; lead asked to re-rule |
 | 2026-12-02T11:45-08:00 | C6 step 3 progress: two Infisical deploy projects with their deploy folders created; staging identity created (No Access, OIDC form half done, paused by another extension's popup in Chrome). C16 PR #170 opened; one reviewer |
 | 2026-12-02T11:54-08:00 | C16 verified by manager; #170 squash-merged into Epic C |
+| 2026-12-02T15:03-08:00 | lead-inf-8 merged: one deploy project; C17 docs card dispatched. Manager in Chrome: created Infisical project orcid-mock-hosted with dev and prod /orcid-mock-hosted/deploy, deleted the two empty QI11 projects (owner-approved) |
