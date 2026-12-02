@@ -244,6 +244,7 @@ Fixed now, because the pack review showed the advisor's proposal could not be bu
 - **Environments.** Two GitHub environments, two Workers, two scoped Cloudflare tokens: `hosted-staging` (dispatched by hand from the epic branch or `main`) and `hosted-production` (release tags only, a required reviewer).
 Settled at CP4 on 2026-12-01 with the owner's answers (section 6) and recorded in ADR 0015 by C1 (ruling lead-cp4-1): the advisor's values stand except 5 clients and a 10,000-request daily budget per tenant, 10 creations an hour per repository, 300 a day, and 100 live tenants; both hosted environments keep a required reviewer, unlike the release environment (decision D19), because Q9 put the hosted Workers on an account that other projects share.
 After the advisor's verdict on C1 (ruling lead-c1-3, with the owner's answers QA and QB of 2026-12-01): each hosted Worker has its own account-owned token (Editor on that Worker and Workers Routes on the dedicated zone, expiring within 90 days), the owner creates each Worker once by hand, the tag and creator keys are derived from `TENANT_ID_KEY` with separate labels, a tenant object is provisioned only by a remote procedure call, and a tenant's budget counts per 24-hour window from its creation.
+On 2026-12-02 the owner amended ADR 0015 (ruling lead-inf-1): deploy tokens last one year, and the hosted secrets live in the owner's Infisical project, read by OIDC machine identities bound to each GitHub environment (C15, ADR 0026).
 After C4's finding H1 and advisor consult 3 (ruling lead-c4-1, with the owner's answers QH1 and QH2 of 2026-12-01): only allowlisted GitHub owners create (ADR 0024 amends ADR 0015's "any repository may create"), each owner within its own caps, with a reserved pool for the probe; and the hosted mode shows an interstitial before redirecting to a host that is not the caller's own machine (ADR 0025).
 
 **D12. The hosted service does not live under `nemar.org`.**
@@ -535,7 +536,7 @@ Gate: the audit report, the owner's approval in the board log, and `SERVER_GATES
 Goal: `deploy-hosted.yml` deploys staging by dispatch and production from release tags, each through its own environment with a narrow token and a required reviewer, with the kill switches as inputs; `probe-hosted.yml` creates a tenant every 6 hours with no secret and runs the conformance suite against it.
 Gate: actionlint and zizmor; a dispatched dry run with no environment; `SERVER_GATES`.
 
-**C6 Owner: Cloudflare account, two environments, keys, DNS, staging** · host `owner` · depends C5, Q15 · [card](cards/C6.md)
+**C6 Owner: Cloudflare account, two environments, keys, DNS, staging** · host `owner` · depends C5, Q15, C15 (from step 3) · [card](cards/C6.md)
 Goal: the dedicated domain's zone on the shared account, two narrow tokens, both environments with reviewers, staging deployed and its secrets set, a billing notification, a green staging probe, and a kill-switch drill.
 Gate: the card's `gh api` and `curl` checks, never printing a value.
 
@@ -559,7 +560,11 @@ Gate: `SERVER_GATES`; `WORKFLOW_GATES`; the card's cases.
 Goal: the tenant self-delete writes its tombstone before it removes the registry row, so a storage failure cannot bring a deleted tenant back, and `SECURITY.md` says what delisting an owner stops (CP5's delta review, L-1 and I-1; ruling lead-cp5-1).
 Gate: `SERVER_GATES`; the card's workerd cases.
 
-**C7 Epic C final PR: seam review, then a regular merge** · host `claude` · tier reviewer · depends C4, C6, C10, C11, C12, C13, C14 · [card](cards/C7.md)
+**C15 Hosted deploy secrets from Infisical, ADR 0026** · host `claude` · tier worker · depends C14, QI1 to QI5, advisor consult 4 · [card](cards/C15.md)
+Goal: the hosted deploys read their Cloudflare credentials from the owner's Infisical project through OIDC machine identities bound to each GitHub environment, with no GitHub secret and no long-lived Infisical credential; Infisical is the source of record for the two Worker secrets; deploy tokens last one year (the owner's decision of 2026-12-02; ruling lead-inf-1).
+Gate: `SERVER_GATES`; `WORKFLOW_GATES`; no `secrets.` left in the deploy workflow; C6's first staging deploy fetches from Infisical.
+
+**C7 Epic C final PR: seam review, then a regular merge** · host `claude` · tier reviewer · depends C4, C6, C10, C11, C12, C13, C14, C15 · [card](cards/C7.md)
 Goal: the epic branch merges into `main` after a seam review finds every Epic C goal met.
 
 **C8 Release cut `1.2.0`** · host `claude` · tier worker-light · depends C7, A5.7, A5.9, A5.10 · [card](cards/C8.md)
@@ -642,6 +647,11 @@ Recorded in the board log's Decisions; each question is closed on the board.
 | Q12 | 2026-11-29, with A2.1's answers | On which day do you add the two npm trusted publishers (decision D5)? | **On rc.2's tag day, in A4.3: rc.1's run publishes nothing to npm, and a configuration expires unless it publishes within two days**; on rc.1's day as you planned, and A4.3 removes and adds both again if rc.2 is tagged more than two days later; on rc.1's day, with rc.2 tagged within two days of it (A4.2 and the CP1 decision then come first, the same or the next day) | A3.2's day |
 | Q13 | 2026-11-30, at CP-S's second reading (rerun 46399126638) | What does the sandbox's client-credentials reply hold in `orcid` (card A2.4)? Run the three commands below in your own terminal, in zsh or bash: they read the client id and secret from you, send the secret on standard input so that it is never an argument, and print one line that names the kind of value and prints it only if it is an iD; tell the manager that line | **Run it and report the line: about a minute, and A2.4 then needs one round**; leave it to A2.4's observe round, which costs an extra pull request, its review, and a sandbox run | 2026-12-01 (after that, A2.4 starts with its observe round) |
 | Q15 | 2026-12-01, at CP4, after Q9's answer | Is the lab organization's shared Cloudflare account, which Q9 chose for the hosted mode, on Workers Paid? (Say only yes or no; never its name or id.) | **Yes, Workers Paid: C1 to C6 proceed as written, with ADR 0015's bound (about 1 million requests a day, at most about 55 US dollars a month) and a 20-dollar billing notification**; no, the Free plan: path 4 does not deploy there, because its 100,000 requests a day are shared with `nemar-api` and the other projects (decision D7, risk R17), and the lead re-plans path 4 (a Paid plan, or NEMAR infrastructure) | before C1 is dispatched |
+| QI1 | 2026-12-02, with the owner's Infisical decision | Which Infisical site holds the NEMAR project? | **Infisical Cloud, in the region the project already uses (say US or EU)**; a self-hosted instance (give its address) | before C15 |
+| QI2 | 2026-12-02 | Which project slug, which two environment slugs, and which folder path hold the hosted secrets? (Slugs and paths only, never a secret.) | **Two environments named for the hosted ones (for example `staging` and `prod`) and one folder, `/orcid-mock-hosted`**; your existing layout | before C15 |
+| QI3 | 2026-12-02 | Do machine identities with GitHub OIDC authentication exist for this, or will you create them? | **You create two, one per hosted environment, OIDC only, bound exactly as C15 says (subject, `repository_id`, `environment`, audience, 10-minute tokens, read access to one folder)**; one identity for both (rejected by the lead: the staging job could then read production's token) | before C15 |
+| QI4 | 2026-12-02 | Who may read the hosted secrets in that project? | **Only you and the two machine identities**; also named NEMAR administrators (name a role, never a person here) | before C6, step 3 |
+| QI5 | 2026-12-02 | Does the organization's GitHub Actions policy allow `Infisical/secrets-action`? | **Yes, or you add it to the allowed actions**; no: C15 stops and the lead re-plans the fetch | before C15 |
 
 Q13's commands, run in order; the second line is one command:
 
@@ -666,6 +676,7 @@ Recorded in the board log's Decisions; read by the lead at CP2 and CP4 (rulings 
 | Q10 | The recommended option: the owner approves the policy text from C4's draft | C4 records the approval with `MB decide --by owner` |
 | QH1 | Listed owners only: an allowlist of GitHub owners, `nemarOrg` at launch, others added on request by a GitHub issue; per-owner caps and a reserved probe pool | C10 (ADR 0024) |
 | QH2 | An interstitial with no script for every redirect target that is not loopback; loopback, `.localhost`, and `.test` redirect directly | C11 (ADR 0025) |
+| 2026-12-02 (a decision, not a question) | Deploy tokens expire after one year, not 90 days; the hosted secrets move to the owner's NEMAR project in Infisical | C15 (ADR 0026), C6 and C9 patched; advisor consult 4 reviews C15 before dispatch (ruling lead-inf-1) |
 
 ## Appendix A. Pack review dispositions
 
