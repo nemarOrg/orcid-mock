@@ -64,7 +64,7 @@ Tags, publishing, deploys, account and secret settings, and the release freeze s
 |---|---|---|
 | P0, the pack PR from `docs/production-plan` (it also changes `AGENTS.md` and `.context/plan.md`) | the manager, under the owner's rule (it merged #69 on 2026-11-28) | regular merge |
 | A later checkpoint docs PR from `docs/production-plan` | the manager, after a one-reviewer review | regular merge |
-| A Track A step PR into `main` that is not a release cut (A1.1 to A1.6, A2.3, A2.4, A4.1, A5.1, A5.5 to A5.9) | the manager, after the merge gate | squash |
+| A Track A step PR into `main` that is not a release cut (A1.1 to A1.6, A2.3, A2.4, A4.1, A5.1, A5.5 to A5.10) | the manager, after the merge gate | squash |
 | An Epic B or Epic C phase PR into its epic branch | the manager, after the merge gate | squash |
 | A review-fix or lead fix-card PR into the branch it fixes | the manager, after its review | squash |
 | A release-cut PR (A3.1, A4.2, A5.3, B7, C8): the version bump that the owner tags next | the manager, after the merge gate and outside a release freeze, before the owner step that follows, which then skips its merge step | squash |
@@ -445,6 +445,11 @@ Goal: `overrides` take undici and sharp (development only, through Miniflare) pa
 Gate: `SERVER_GATES`; the card's audit check.
 Owns: `package.json` (`overrides`, three versions) and `bun.lock`.
 
+**A5.10 Dependency follow-ups after A5.9** · host `claude` · tier worker-light · depends none (not before 2026-12-05) · [card](cards/A5.10.md)
+Goal: `RELEASING.md` records the three Miniflare overrides and when to drop them, `clients/node` overrides cross-spawn to 7.1.0 for its Critical (Windows only), and hono moves to its newest patch past the cooldown, before C8 (ruling lead-c10-1).
+Gate: `SERVER_GATES`; `NODE_GATES`; the card's checks.
+Owns: one row of `RELEASING.md`'s "What stays manual", `clients/node/package.json`'s `overrides` and its `bun.lock`, and the root `package.json`'s hono with `bun.lock`.
+
 **A6 Adopt orcid-mock in nemar-cli (#17)** · host `claude` · tier worker · depends A5.4 · [card](cards/A6.md)
 Goal: no backend test in nemar-cli starts its own ORCID stand-in; each starts `orcid-mock` 1.1.0 (exact; ruling lead-cp2-1, since CP2 ran after `1.1.0` was public) in process through `orcid-mock/server` and signs in users it mints through the admin API.
 Completed by the lead at CP2 on 2026-12-01, in nemar-cli's terms (its `AGENTS.md`, `.rules/git.md`, and testing policy, read on its `dev` branch).
@@ -553,7 +558,7 @@ Gate: `SERVER_GATES`; `WORKFLOW_GATES`; the card's cases.
 **C7 Epic C final PR: seam review, then a regular merge** · host `claude` · tier reviewer · depends C4, C6, C10, C11, C12, C13 · [card](cards/C7.md)
 Goal: the epic branch merges into `main` after a seam review finds every Epic C goal met.
 
-**C8 Release cut `1.2.0`** · host `claude` · tier worker-light · depends C7, A5.7, A5.9 · [card](cards/C8.md)
+**C8 Release cut `1.2.0`** · host `claude` · tier worker-light · depends C7, A5.7, A5.9, A5.10 · [card](cards/C8.md)
 Goal and gate as A3.1, for `1.2.0`.
 
 **C9 Owner: tag `v1.2.0`, approve the production deploy, go live** · host `owner` · depends C8, CP5's go · [card](cards/C9.md)
