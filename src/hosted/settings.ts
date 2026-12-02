@@ -76,6 +76,12 @@ export interface HostedEnv {
   TEST_ONLY_TENANT_DAILY_REQUESTS?: unknown;
   TEST_ONLY_BUDGET_WINDOW_SECONDS?: unknown;
   TEST_ONLY_CREATOR_WINDOW_SECONDS?: unknown;
+  /**
+   * Test-only fault (step C14): `tombstone` makes a tenant's self-deletion fail to write its
+   * tombstone; `registry` makes the tenant's own calls that remove its registry row fail, the
+   * self-deletion's and the alarm's, so a test can follow each failure.
+   */
+  TEST_ONLY_FAIL_SELF_DELETE?: unknown;
   /** The namespace of `OrcidMockHostedTenant`, one object per tenant. */
   HOSTED_TENANT?: DurableObjectNamespaceLike<HostedTenantStub>;
   /** The namespace of `OrcidMockDirectory`, whose one object is named `directory`. */
@@ -106,6 +112,7 @@ const TEST_ONLY_SETTINGS = [
   "TEST_ONLY_TENANT_DAILY_REQUESTS",
   "TEST_ONLY_BUDGET_WINDOW_SECONDS",
   "TEST_ONLY_CREATOR_WINDOW_SECONDS",
+  "TEST_ONLY_FAIL_SELF_DELETE",
 ] as const;
 
 export interface HostedSettings {
@@ -291,6 +298,23 @@ export function isTestHost(url: string): boolean {
   );
 }
 
+/** The step of a tenant's self-deletion that a test makes fail (step C14). */
+export type SelfDeleteFault = "tombstone" | "registry";
+
+const SELF_DELETE_FAULTS: readonly string[] = ["tombstone", "registry"];
+
+/**
+ * The test-only fault a tenant's object should inject, or null (step C14): only when
+ * `TEST_ONLY_FAIL_SELF_DELETE` names a step and `PUBLIC_BASE_URL` names a test host, which the
+ * object checks itself, since it does not read the rest of the settings.
+ */
+export function selfDeleteFault(env: HostedEnv): SelfDeleteFault | null {
+  const value = env.TEST_ONLY_FAIL_SELF_DELETE;
+  if (typeof value !== "string" || !SELF_DELETE_FAULTS.includes(value)) return null;
+  if (typeof env.PUBLIC_BASE_URL !== "string" || !isTestHost(env.PUBLIC_BASE_URL)) return null;
+  return value as SelfDeleteFault;
+}
+
 function isNamespace(value: unknown): boolean {
   return (
     typeof value === "object" &&
@@ -462,6 +486,14 @@ export function readHostedSettings(env: HostedEnv): SettingsResult {
   );
   if (typeof creatorWindowSeconds === "string") {
     return { ok: false, message: creatorWindowSeconds };
+  }
+  const fault = env.TEST_ONLY_FAIL_SELF_DELETE;
+  if (!isUnset(fault) && !(typeof fault === "string" && SELF_DELETE_FAULTS.includes(fault))) {
+    return {
+      ok: false,
+      message:
+        "The TEST_ONLY_FAIL_SELF_DELETE variable must be tombstone or registry when it is set.",
+    };
   }
 
   const tenants = env.HOSTED_TENANT;

@@ -4,6 +4,9 @@
 // was; any other token answers 401. The entry is bundled with wrangler.hosted.toml as a deploy
 // bundles it, and tokens come from the test issuer (tests/helpers/oidc-issuer.ts). Test-only
 // settings lower the caps so that a full one is quick to reach.
+// The deletion writes a tombstone first (step C14): the test-only fault TEST_ONLY_FAIL_SELF_DELETE
+// makes the tombstone write fail (nothing changes, and a retry deletes) or the tenant's registry
+// calls fail (the tenant answers 404 from then on, and its alarm removes the row once it can).
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -11,6 +14,7 @@ import { join } from "node:path";
 import type { Json } from "miniflare";
 import { deriveTenantKeys, ownerPseudonym, tenantDigest } from "../src/hosted/ids";
 import { PROBE_WORKFLOW_REF } from "../src/hosted/quotas";
+import { readHostedSettings, selfDeleteFault } from "../src/hosted/settings";
 import { startTestIssuer, type TestIssuer } from "./helpers/oidc-issuer";
 import {
   bundleWorker,
@@ -361,5 +365,94 @@ describe("a tenant that deletes itself", () => {
     expect((await selfDelete(after, tenant)).status).toBe(204);
     expect((await users(after, tenant)).status).toBe(404);
     expect((await metrics(after)).live_tenants).toBe(0);
+  });
+
+  test("a tombstone that cannot be written answers 500 and changes nothing; a retry deletes", async () => {
+    // The tombstone comes first (step C14): with its write made to fail, the registry row and the
+    // tenant are left as they were, so no instance can serve a tenant the registry no longer counts.
+    const persistDir = await mkdtemp(join(workDir, "persist-"));
+    const failing = await start({ TEST_ONLY_FAIL_SELF_DELETE: "tombstone" }, { persistDir });
+    const tenant = await created(failing);
+    const digest = await tenantDigest(tenant.id);
+    const refused = await selfDelete(failing, tenant);
+    expect(refused.status).toBe(500);
+    expect(await refused.json()).toEqual({ error: "internal_error" });
+    expect(await listedDigests(failing)).toContain(digest);
+    expect((await metrics(failing)).live_tenants).toBe(1);
+    expect((await users(failing, tenant)).status).toBe(200);
+    expect(
+      failing.logs.some(
+        (line) =>
+          line.includes('"event":"tenant_delete_failed"') && line.includes('"step":"tombstone"'),
+      ),
+    ).toBe(true);
+    await failing.stop();
+    workers.splice(workers.indexOf(failing), 1);
+    retired.push(...failing.logs);
+
+    // With the fault cleared, the same request deletes the tenant whole.
+    const cleared = await start({}, { persistDir });
+    expect((await users(cleared, tenant)).status).toBe(200);
+    expect((await selfDelete(cleared, tenant)).status).toBe(204);
+    expect((await users(cleared, tenant)).status).toBe(404);
+    expect(await listedDigests(cleared)).not.toContain(digest);
+    expect((await metrics(cleared)).live_tenants).toBe(0);
+  });
+
+  test("a registry that cannot be told after the tombstone: 404 from then on, and the alarm removes the row", async () => {
+    const persistDir = await mkdtemp(join(workDir, "persist-"));
+    const failing = await start({ TEST_ONLY_FAIL_SELF_DELETE: "registry" }, { persistDir });
+    const tenant = await created(failing);
+    const digest = await tenantDigest(tenant.id);
+    const refused = await selfDelete(failing, tenant);
+    expect(refused.status).toBe(500);
+    expect(await refused.json()).toEqual({ error: "internal_error" });
+    // The tombstone is written, so the tenant is dead, and a retry finds it gone.
+    expect((await users(failing, tenant)).status).toBe(404);
+    expect((await selfDelete(failing, tenant)).status).toBe(404);
+    // The alarm, set to now by the tombstone, cannot tell the directory either, so the row stays.
+    expect(await listedDigests(failing)).toContain(digest);
+    await failing.stop();
+    workers.splice(workers.indexOf(failing), 1);
+    retired.push(...failing.logs);
+
+    // With the fault cleared, a new instance reads the tombstone: still 404, and the alarm, which
+    // survived because it told the directory before deleting the storage, removes the row.
+    const cleared = await start({}, { persistDir });
+    expect((await users(cleared, tenant)).status).toBe(404);
+    const deadline = Date.now() + 45_000;
+    while ((await listedDigests(cleared)).includes(digest) && Date.now() < deadline) {
+      await Bun.sleep(500);
+    }
+    expect(await listedDigests(cleared)).not.toContain(digest);
+    expect((await metrics(cleared)).live_tenants).toBe(0);
+    expect((await users(cleared, tenant)).status).toBe(404);
+  });
+
+  test("the self-delete fault is a test-only setting, refused outside a test host", () => {
+    const base = {
+      PUBLIC_BASE_URL: "https://hosted.example.org",
+      ADMIN_TOKEN: OPERATOR_TOKEN,
+      TENANT_ID_KEY,
+      OIDC_AUDIENCE: AUDIENCE,
+      TEST_ONLY_FAIL_SELF_DELETE: "tombstone",
+    };
+    const checked = readHostedSettings(base);
+    expect(checked.ok ? "" : checked.message).toContain(
+      "TEST_ONLY_FAIL_SELF_DELETE is set, but PUBLIC_BASE_URL is not a loopback or .test address",
+    );
+    expect(selfDeleteFault(base)).toBeNull();
+    expect(selfDeleteFault({ ...base, PUBLIC_BASE_URL })).toBe("tombstone");
+    expect(
+      selfDeleteFault({ ...base, PUBLIC_BASE_URL, TEST_ONLY_FAIL_SELF_DELETE: "registry" }),
+    ).toBe("registry");
+    for (const value of ["yes", "true", "storage"]) {
+      const env = { ...base, PUBLIC_BASE_URL, TEST_ONLY_FAIL_SELF_DELETE: value };
+      expect(selfDeleteFault(env)).toBeNull();
+      const other = readHostedSettings(env);
+      expect(other.ok ? "" : other.message).toContain(
+        "TEST_ONLY_FAIL_SELF_DELETE variable must be",
+      );
+    }
   });
 });

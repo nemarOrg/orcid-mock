@@ -23,7 +23,7 @@ import { Directory } from "./hosted/directory";
 import { createIsolate, directoryOf, tenantDestroyerOf } from "./hosted/entry";
 import { type Acquired, CreatorLimiter } from "./hosted/limiter";
 import { type ExecutionContextLike, handleHostedRequest } from "./hosted/router";
-import type { HostedEnv } from "./hosted/settings";
+import { type HostedEnv, selfDeleteFault } from "./hosted/settings";
 import { HostedTenant } from "./hosted/tenant";
 import type {
   BudgetUsage,
@@ -56,7 +56,11 @@ export class OrcidMockHostedTenant extends DurableObject<HostedEnv> {
 
   constructor(ctx: HostedState, env: HostedEnv) {
     super(ctx, env);
-    this.#tenant = new HostedTenant(ctx.storage, { directory: () => directoryOf(env), log });
+    this.#tenant = new HostedTenant(ctx.storage, {
+      directory: () => directoryOf(env),
+      log,
+      fault: selfDeleteFault(env),
+    });
   }
 
   /** A forwarded request; the tenant answers a failure itself, as a JSON 500 it logs. */

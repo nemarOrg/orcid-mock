@@ -122,8 +122,10 @@ The security review found none of the sign-in page, the policy page, and the err
 - The operator can delete the tenant at once (`DELETE /tenants/{digest}`, by the digest that the registry and the logs show, without seeing its id), delete every tenant of one owner or one creator at once (`DELETE /tenants?owner=` or `?creator=` and its pseudonym), stop all creation (`CREATION_ENABLED=false`), or stop every tenant (`SERVING_ENABLED=false`); both switches take effect at once.
   Rotating `TENANT_ID_KEY` makes every tenant id fail verification, so every tenant becomes unreachable at once, but its registry row still counts as live until it expires or the operator deletes it; rotation also resets every creator's hourly quota and every owner's caps, because the pseudonyms change with it.
 - Only listed owners create, and one owner holds at most 20 live tenants and makes at most 60 creations a day, so no one outside the list can take a place, and no one listed owner can take them all; the probe's reserved pool keeps the uptime check running whatever others do.
-  An owner that abuses the service is taken off the list: its tenants can then no longer be renewed, and the operator can delete them all at once.
+  An owner that abuses the service is taken off the list, which stops its new creations and its renewals at once but not its live tenants, which keep serving until their current expiry, at most 24 hours later;
+  the operator's `DELETE /tenants?owner=` with its pseudonym deletes them at once.
 - Every tenant, and everything in it, is deleted when its lifetime ends, by an alarm that retries the deletion when it fails; the registry row goes with it, or, if the alarm could not report it, the registry's hourly sweep deletes whatever storage is left and then the row, within two hours of the expiry; a tenant past its expiry answers `404` whatever its storage still holds, and nothing is backed up.
+  The sweep's bound runs from the expiry that the registry holds, so the row of a tenant that deleted itself, if its alarm could never tell the directory, can count as live until two hours past the expiry it had before the deletion.
 
 ### Policy
 
