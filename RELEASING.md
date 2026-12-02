@@ -111,27 +111,28 @@ creates the Worker, because a token limited to one Worker can update it but cann
 attaches its hostname under the dedicated domain as a Custom Domain, which creates the hostname's Domain Name System record and certificate;
 and creates its deploy token, the `Editor` role on that one Worker, expiring one year after its creation, with no zone permission, because a deploy places no route.
 
-The deploy tokens, the account id, and the two Worker secrets live in the Neuroelectromagnetic Data Archive and Tools Resource (NEMAR) project of the owner's Infisical, not in GitHub ([ADR 0026](.context/decisions/0026-hosted-secrets-infisical.md)).
-`hosted-staging` uses the project's environment `dev` and `hosted-production` its environment `prod`, each with two folders:
-`/orcid-mock-hosted/deploy` holds `CLOUDFLARE_API_TOKEN` (that Worker's token) and `CLOUDFLARE_ACCOUNT_ID`, which the deploy reads;
-`/orcid-mock-hosted/worker` holds `TENANT_ID_KEY` and `ADMIN_TOKEN`, which no CI identity can read and which the owner pushes to the Worker by hand (below).
+The deploy tokens, the account id, and the two Worker secrets live in the owner's Infisical, not in GitHub ([ADR 0026](.context/decisions/0026-hosted-secrets-infisical.md)).
+Each hosted environment has a deploy project of its own, which holds only that environment's two deploy values:
+staging's, in its environment `dev`, and production's, in its environment `prod`, each hold the folder `/orcid-mock-hosted/deploy` with `CLOUDFLARE_API_TOKEN` (that Worker's token) and `CLOUDFLARE_ACCOUNT_ID`, which the deploy reads, and nothing else in any environment: no other secret, folder, import, or reference.
+The Neuroelectromagnetic Data Archive and Tools Resource (NEMAR) project holds, in its environments `dev` (staging) and `prod` (production), the folder `/orcid-mock-hosted/worker` with `TENANT_ID_KEY` and `ADMIN_TOKEN`, which no identity of this repository's CI can read, because no identity of this repository's CI is a member of the NEMAR project, and which the owner pushes to the Worker by hand (below).
 Each hosted environment has a machine identity of its own in Infisical, with only the OpenID Connect method:
 the issuer and discovery address `https://token.actions.githubusercontent.com`;
 the audience `orcid-mock-hosted-deploy`;
 the subject that `gh api repos/nemarOrg/orcid-mock/actions/oidc/customization/sub` gives as `sub_claim_prefix`, followed by `:environment:hosted-staging` or `:environment:hosted-production`, copied from that answer, with no glob;
 the bound claims `repository_id`, `environment`, `job_workflow_ref` (`nemarOrg/orcid-mock/.github/workflows/deploy-hosted.yml@` and any ref), `event_name` (staging `workflow_dispatch`; production `push` or `workflow_dispatch`), `ref` (staging `refs/heads/main` or `refs/heads/feature/issue-137-epic-hosted`, and `refs/heads/main` alone once Epic C has merged; production `refs/tags/v*`), and `runner_environment` (`github-hosted`);
 an access token lifetime and maximum lifetime of 600 seconds, which the deploy checks, and a limit of 2 uses, the two reads, because the instance's revoke route needs no authorization and so uses none;
-and a role that reads only its environment's `/orcid-mock-hosted/deploy`.
+and membership, with the built-in Viewer role, of its own environment's deploy project only, and of no other project, the NEMAR project included, with the organization role No Access.
+Viewer reads every environment and folder of its project, so adding anything to a deploy project makes it readable by that environment's approved deploy job, and is a change to ADR 0026.
 
 | Setting | Kind | What it holds |
 |---|---|---|
 | `hosted-staging` | GitHub environment | A required reviewer, admin bypass off, and the deployment branches `main` and the Epic C branch (once Epic C merges, `main` alone, and remove the Epic C branch from the staging identity's `ref` claim too); no secret; the variables `HOSTED_HOSTNAME` (staging's bare hostname), `HOSTED_ALLOWED_OWNER_IDS`, `INFISICAL_IDENTITY_ID`, and `INFISICAL_PROJECT_SLUG` (below). |
 | `hosted-production` | GitHub environment | A required reviewer, admin bypass off, and the deployment tags `v*.*.*` only; no secret; the same variables, with production's hostname and identity. |
-| `INFISICAL_IDENTITY_ID`, `INFISICAL_PROJECT_SLUG` | Each hosted environment's variables | The id of that environment's machine identity, and the NEMAR project's slug. Neither is a secret: the identity admits only the approved deploy job of its own environment. As for the switches, the gate refuses every run while a repository or organization variable of either name exists. |
+| `INFISICAL_IDENTITY_ID`, `INFISICAL_PROJECT_SLUG` | Each hosted environment's variables | The id of that environment's machine identity, and the slug of that environment's own deploy project, never the NEMAR project. Neither is a secret: the identity admits only the approved deploy job of its own environment. As for the switches, the gate refuses every run while a repository or organization variable of either name exists. |
 | `CREATION_ENABLED`, `SERVING_ENABLED` | Each hosted environment's variables | The kill switches, `true` or `false`, and `true` when unset; only the owner writes them ([How to flip a kill switch](#how-to-flip-a-kill-switch)). Every deploy, a pushed tag's included, passes the environment's values to the Worker, and refuses to deploy on any other value. No repository or organization variable may have either name, because a job reads one of those when its environment has none; the gate refuses every run while one exists. |
 | `HOSTED_ALLOWED_OWNER_IDS` | Each hosted environment's variable | The GitHub owners, organizations or users, that may create tenants: their decimal ids, separated by commas, with no spaces ([ADR 0024](.context/decisions/0024-creation-allowlist.md)); `nemarOrg`'s alone at launch. Each deploy passes it to the Worker as `ALLOWED_OWNER_IDS`, and refuses to deploy when it is empty or malformed. As for the switches, the gate refuses every run while a repository or organization variable of this name exists. |
 | `HOSTED_HOSTNAME_STAGING`, `HOSTED_HOSTNAME_PRODUCTION` | Repository variables | The hostnames the probe reads; a Worker is probed on schedule once its variable is set. |
-| `TENANT_ID_KEY`, `ADMIN_TOKEN` | Each Worker's secrets, in Cloudflare, kept in Infisical's `/orcid-mock-hosted/worker` | Set by the owner in a terminal, never by a workflow (below). |
+| `TENANT_ID_KEY`, `ADMIN_TOKEN` | Each Worker's secrets, in Cloudflare, kept in the NEMAR project's `/orcid-mock-hosted/worker` in Infisical | Set by the owner in a terminal, never by a workflow (below). |
 
 Unlike the `release` environment ([ADR 0022](.context/decisions/0022-release-without-approval.md)), both hosted environments require a reviewer and keep "Allow administrators to bypass configured protection rules" off, because a hosted deploy writes to an account that other projects share; the workflow refuses to deploy through either one otherwise.
 
@@ -152,8 +153,8 @@ Unlike the `release` environment ([ADR 0022](.context/decisions/0022-release-wit
   Pushing the tag starts the Release workflow and, beside it, `deploy-hosted.yml`, whose gate requires that the run's commit is a first-parent commit of `main`, that the tag is `v` and `package.json`'s version, and that it is the highest such tag in the repository: production runs only the highest stable release, and a rollback is a new patch release.
   The production job then waits for the `hosted-production` reviewer, who approves only after confirming that the run's commit is `main`'s and that the tag's Release run is green.
   `1.2.0`'s tag is the first: after the reviewer approves, it deploys production.
-- Each deploy installs the Worker's runtime dependencies (`--production`, so not the tests' Wrangler) and the deploy's own Wrangler from `deploy/` ([Pins](#pins)) in steps that hold no token and run without the variables that request an OpenID Connect token, which is defense in depth, not a boundary: earlier steps and their post steps receive those variables, and Wrangler and its children can read the deploy step's starting environment; the limit is the identity's bound claims, its role on the deploy folder alone, and the reviewer's approval, so a token minted elsewhere in the job reaches nothing that Wrangler's dependencies do not already hold;
-  then its last step requests the job's OpenID Connect token for the audience `orcid-mock-hosted-deploy`, logs in to Infisical as its environment's machine identity, reads `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` from that environment's `/orcid-mock-hosted/deploy`, masks both,
+- Each deploy installs the Worker's runtime dependencies (`--production`, so not the tests' Wrangler) and the deploy's own Wrangler from `deploy/` ([Pins](#pins)) in steps that hold no token and run without the variables that request an OpenID Connect token, which is defense in depth, not a boundary: earlier steps and their post steps receive those variables, and Wrangler and its children can read the deploy step's starting environment; the limit is the identity's bound claims, its membership, as a Viewer, of a deploy project that holds only its environment's two deploy values, and the reviewer's approval, so a token minted elsewhere in the job reaches nothing that Wrangler's dependencies do not already hold;
+  then its last step requests the job's OpenID Connect token for the audience `orcid-mock-hosted-deploy`, logs in to Infisical as its environment's machine identity, reads `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` from `/orcid-mock-hosted/deploy` of its deploy project, masks both,
   runs `wrangler deploy` with `--name` set to that Worker, `PUBLIC_BASE_URL` set to `https://HOSTED_HOSTNAME`, both kill switches from the environment's variables, `ALLOWED_OWNER_IDS` from `HOSTED_ALLOWED_OWNER_IDS`, `PROBE_REPOSITORY_ID` set to this repository's id, and `--durable-objects-code-update-mode immediate`, and with no route, so the Worker's Custom Domain stays as the owner attached it,
   and revokes the Infisical access token whatever the result; it logs that it logged in, read the two names, and revoked the token, and never a value; a failed revocation fails the step and says whether the deploy itself succeeded.
   The token and the account id reach only that last step's shell, never `GITHUB_ENV`, `GITHUB_OUTPUT`, or a file.
@@ -217,10 +218,10 @@ The registry and the logs name owners by pseudonym only, never by id: once the o
 ### How to rotate a token
 
 Each deploy token expires one year after its creation; a dated issue in this repository, opened when the token is created (steps C6 and C9), reminds the owner 30 days before.
-Rotate it then, at once on any suspicion that it was exposed, and whenever the administrators of the Infisical instance or of the NEMAR project change, because each of them can read it:
+Rotate it then, at once on any suspicion that it was exposed, and whenever the administrators of the Infisical instance, of its organization, or of that token's deploy project change, because each of them can read it:
 
 1. Create its replacement in Cloudflare with the same policy: the `Editor` role on that one Worker, no zone permission, expiring one year after its creation.
-2. Store it as `CLOUDFLARE_API_TOKEN` in that environment's `/orcid-mock-hosted/deploy` folder in Infisical (`dev` for staging, `prod` for production), pasting the value into Infisical's dashboard, never into a command line.
+2. Store it as `CLOUDFLARE_API_TOKEN` in that environment's deploy project (`dev` for staging, `prod` for production), folder `/orcid-mock-hosted/deploy`, pasting the value into Infisical's dashboard, never into a command line.
 3. Prove it with a deploy (for production, a dispatch on the current release tag), whose last step logs that it read the two names.
 4. Revoke the old token in Cloudflare.
 5. Read the Cloudflare account's audit log since the last rotation for deployments of `orcid-mock-hosted` and `orcid-mock-hosted-staging` and changes to their tokens that no approved deploy explains.
@@ -230,7 +231,7 @@ Rotate it then, at once on any suspicion that it was exposed, and whenever the a
 An expired token fails the deploy step and changes nothing.
 
 `TENANT_ID_KEY` and the operator `ADMIN_TOKEN` are each Worker's own secrets.
-Infisical's `/orcid-mock-hosted/worker` folder of the Worker's environment is their source of record, which no CI identity can read: the owner stores a new value there first, then sets it on the Worker in a terminal, from a file and on standard input, never as an argument, with the deploy's Wrangler:
+The NEMAR project's `/orcid-mock-hosted/worker` folder, in the Worker's environment, is their source of record, which no identity of this repository's CI can read: the owner stores a new value there first, then sets it on the Worker in a terminal, from a file and on standard input, never as an argument, with the deploy's Wrangler:
 `bun x wrangler@4.168.0 secret put NAME --config wrangler.hosted.toml --env staging`, without `--env staging` for production, and with `CLOUDFLARE_ACCOUNT_ID` exported in that shell;
 then a deploy restarts every object on the new value.
 Rotating `TENANT_ID_KEY` cuts off every tenant and resets every creator's quota (ADR 0015).
