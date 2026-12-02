@@ -62,7 +62,8 @@ There is no page for people: the only pages the hosted mode serves are the sign-
 A tenant lives 24 hours.
 `POST {tenant base URL}/__admin/renew` with its admin token moves its expiry to 24 hours from then, never past 7 days from its creation.
 At expiry its alarm deletes its storage, and a request that arrives first finds the stored expiry passed and answers `404` (ADR 0013).
-`DELETE {tenant base URL}/__admin/tenant` with its admin token deletes it before that, at once: the registry row goes first, which frees its live place and no daily one, then its storage, and it answers `204` (step C12).
+`DELETE {tenant base URL}/__admin/tenant` with its admin token deletes it before that, at once: it writes a tombstone first, then removes the registry row, which frees its live place and no daily one, then deletes its storage, and it answers `204`.
+If the tombstone cannot be written, nothing changes and the request answers `500`; a failure after it answers `500` too, and the tenant answers `404` from then on, while its alarm removes the row and the storage that are left (steps C12 and C14).
 
 **Creation quotas.**
 At most 10 creations an hour per creator, counted in a limiter Durable Object keyed by the creator pseudonym (decision D11), because Cloudflare's rate-limit binding takes only periods of 10 or 60 seconds and counts approximately, per location.
