@@ -8,14 +8,7 @@
 // option off, the default for every other way of running the mock, nothing here changes a redirect.
 import type { Context } from "hono";
 import type { AppEnv } from "../app";
-import { escapeHtml } from "../html";
-
-/**
- * The Content Security Policy of the pages this mock renders, the sign-in page and this one: no
- * script and no external asset. A form's own redirect target is left unrestricted, since some
- * browsers apply `form-action` to the redirect that follows a submission.
- */
-export const PAGE_CONTENT_SECURITY_POLICY = "default-src 'none'; style-src 'unsafe-inline'";
+import { escapeHtml, STRICT_PAGE_CSP } from "../html";
 
 /** An IPv4 address in 127.0.0.0/8, as the URL Standard writes a host it parsed as one. */
 const LOOPBACK_IPV4 = /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/;
@@ -62,7 +55,7 @@ export function redirectToClient(c: Context<AppEnv>, target: string): Response {
     // The tenant's URL is a bearer secret (ADR 0015); the link must not hand it to the target.
     "Referrer-Policy": "no-referrer",
     "X-Frame-Options": "DENY",
-    "Content-Security-Policy": PAGE_CONTENT_SECURITY_POLICY,
+    "Content-Security-Policy": STRICT_PAGE_CSP,
   });
 }
 
