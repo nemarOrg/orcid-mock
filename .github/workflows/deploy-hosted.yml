@@ -35,6 +35,9 @@ name: Deploy hosted
 # repository's id as PROBE_REPOSITORY_ID, whose probe workflow on main alone creates in the reserved
 # pool (ADR 0024). Both are public ids, which the step's environment shows in the run's log;
 # Wrangler lists them as hidden, and the Worker logs only pseudonyms.
+# The gate refuses to run while a repository or organization variable named CREATION_ENABLED,
+# SERVING_ENABLED, or HOSTED_ALLOWED_OWNER_IDS exists, because a deploy job would read it where its
+# environment has none.
 #
 # The deploy's Wrangler is the exact version in deploy/package.json and deploy/bun.lock, apart from
 # the repository's own test pin (ADR 0011); the install steps hold no token.
@@ -84,6 +87,12 @@ jobs:
         env:
           INPUT_ENVIRONMENT: ${{ inputs.environment }}
           INPUT_DRY_RUN: ${{ inputs.dry-run }}
+          # This job has no environment, so these read only repository and organization variables,
+          # which a deploy job would fall back to where its environment has none: each must be
+          # empty (the lead's ruling lead-c13-2). Only their names are ever printed.
+          INHERITED_CREATION_ENABLED: ${{ vars.CREATION_ENABLED }}
+          INHERITED_SERVING_ENABLED: ${{ vars.SERVING_ENABLED }}
+          INHERITED_HOSTED_ALLOWED_OWNER_IDS: ${{ vars.HOSTED_ALLOWED_OWNER_IDS }}
           # Reads the hosted environment's protection; this job's token may only read.
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -153,6 +162,30 @@ jobs:
           self_check ||
             fail "The gate's policy comparison misjudged a fixed answer."
           echo "The policy comparison passed its fixed answers."
+
+          # A deploy job's vars.X falls back to a repository or organization variable of the same
+          # name when its environment has none, which would let one admit owners or set a switch
+          # where the owner set nothing; so none may exist. The names of NAME=VALUE pairs whose
+          # value is not empty, never the values; checked on fixed pairs first.
+          nonempty_names() {
+            local pair names=()
+            for pair in "$@"; do
+              [ -z "${pair#*=}" ] || names+=("${pair%%=*}")
+            done
+            echo "${names[*]:-}"
+          }
+          [ -z "$(nonempty_names A= B=)" ] &&
+            [ "$(nonempty_names A=false B=)" = A ] &&
+            [ "$(nonempty_names A= B=1,2 C==x)" = "B C" ] &&
+            [ "$(nonempty_names A=true B=0 C=' ')" = "A B C" ] ||
+            fail "The gate's check of inherited variables misjudged a fixed answer."
+          inherited="$(nonempty_names \
+            "CREATION_ENABLED=${INHERITED_CREATION_ENABLED}" \
+            "SERVING_ENABLED=${INHERITED_SERVING_ENABLED}" \
+            "HOSTED_ALLOWED_OWNER_IDS=${INHERITED_HOSTED_ALLOWED_OWNER_IDS}")"
+          [ -z "${inherited}" ] ||
+            fail "A repository or organization variable is set for ${inherited}; delete it, because a deploy job would read it where its environment has none. Set it on each hosted environment instead."
+          echo "No repository or organization variable is set for CREATION_ENABLED, SERVING_ENABLED, or HOSTED_ALLOWED_OWNER_IDS."
 
           # wrangler.hosted.toml names this environment's Worker and has no binding kind but Durable
           # Objects of the Worker's own classes, migrations that only create those classes, vars,
