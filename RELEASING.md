@@ -119,13 +119,13 @@ Each hosted environment has a machine identity of its own in Infisical, with onl
 the issuer and discovery address `https://token.actions.githubusercontent.com`;
 the audience `orcid-mock-hosted-deploy`;
 the subject that `gh api repos/nemarOrg/orcid-mock/actions/oidc/customization/sub` gives as `sub_claim_prefix`, followed by `:environment:hosted-staging` or `:environment:hosted-production`, copied from that answer, with no glob;
-the bound claims `repository_id`, `environment`, `job_workflow_ref` (`nemarOrg/orcid-mock/.github/workflows/deploy-hosted.yml@` and any ref), `event_name` (staging `workflow_dispatch`; production `push` or `workflow_dispatch`), `ref` (staging `refs/heads/main` or `refs/heads/feature/issue-137-epic-hosted`; production `refs/tags/v*`), and `runner_environment` (`github-hosted`);
-an access token lifetime and maximum lifetime of 600 seconds, which the deploy checks, and a limit of 3 uses;
+the bound claims `repository_id`, `environment`, `job_workflow_ref` (`nemarOrg/orcid-mock/.github/workflows/deploy-hosted.yml@` and any ref), `event_name` (staging `workflow_dispatch`; production `push` or `workflow_dispatch`), `ref` (staging `refs/heads/main` or `refs/heads/feature/issue-137-epic-hosted`, and `refs/heads/main` alone once Epic C has merged; production `refs/tags/v*`), and `runner_environment` (`github-hosted`);
+an access token lifetime and maximum lifetime of 600 seconds, which the deploy checks, and a limit of 2 uses, the two reads, because the instance's revoke route needs no authorization and so uses none;
 and a role that reads only its environment's `/orcid-mock-hosted/deploy`.
 
 | Setting | Kind | What it holds |
 |---|---|---|
-| `hosted-staging` | GitHub environment | A required reviewer, admin bypass off, and the deployment branches `main` and the Epic C branch; no secret; the variables `HOSTED_HOSTNAME` (staging's bare hostname), `HOSTED_ALLOWED_OWNER_IDS`, `INFISICAL_IDENTITY_ID`, and `INFISICAL_PROJECT_SLUG` (below). |
+| `hosted-staging` | GitHub environment | A required reviewer, admin bypass off, and the deployment branches `main` and the Epic C branch (once Epic C merges, `main` alone, and remove the Epic C branch from the staging identity's `ref` claim too); no secret; the variables `HOSTED_HOSTNAME` (staging's bare hostname), `HOSTED_ALLOWED_OWNER_IDS`, `INFISICAL_IDENTITY_ID`, and `INFISICAL_PROJECT_SLUG` (below). |
 | `hosted-production` | GitHub environment | A required reviewer, admin bypass off, and the deployment tags `v*.*.*` only; no secret; the same variables, with production's hostname and identity. |
 | `INFISICAL_IDENTITY_ID`, `INFISICAL_PROJECT_SLUG` | Each hosted environment's variables | The id of that environment's machine identity, and the NEMAR project's slug. Neither is a secret: the identity admits only the approved deploy job of its own environment. As for the switches, the gate refuses every run while a repository or organization variable of either name exists. |
 | `CREATION_ENABLED`, `SERVING_ENABLED` | Each hosted environment's variables | The kill switches, `true` or `false`, and `true` when unset; only the owner writes them ([How to flip a kill switch](#how-to-flip-a-kill-switch)). Every deploy, a pushed tag's included, passes the environment's values to the Worker, and refuses to deploy on any other value. No repository or organization variable may have either name, because a job reads one of those when its environment has none; the gate refuses every run while one exists. |
@@ -140,22 +140,22 @@ Unlike the `release` environment ([ADR 0022](.context/decisions/0022-release-wit
 - **The gate.** Every run starts with a `gate` job that has no environment and no secret and installs nothing, and that fails, rather than skips, on anything it refuses, so a refused run never reaches an environment's approval.
   It checks the ref (below); that `wrangler.hosted.toml` names each environment's Worker; and that the file has no binding kind but Durable Objects of the Worker's own classes, migrations, `vars`, `observability`, and rate limits, because a deploy token can bind any key-value, object-storage, or database resource of the shared account.
   For a real deploy, it reads the environment through GitHub's interface and refuses unless the environment exists, requires a reviewer, keeps admin bypass off, and has custom deployment policies whose names are exactly the environment's:
-  for `hosted-staging`, the branches `main` and `feature/issue-137-epic-hosted`, or `main` alone once Epic C has merged;
+  for `hosted-staging`, the branches `main` and `feature/issue-137-epic-hosted`, or `main` alone once Epic C has merged, when the owner also removes the Epic C branch from the staging identity's `ref` claim;
   for `hosted-production`, the tag pattern `v*.*.*` alone.
   It logs the rule types, the counts, and the policies' names, and before any of this checks its own comparison on fixed answers, so a broken comparison refuses every deploy.
   Every run, a dry run's included, also fails while a repository or organization variable named `CREATION_ENABLED`, `SERVING_ENABLED`, `HOSTED_ALLOWED_OWNER_IDS`, `INFISICAL_IDENTITY_ID`, or `INFISICAL_PROJECT_SLUG` exists, naming the variable and never its value, because a deploy job would read it where its environment has none.
   A dry run only reports what that check would find.
-- **Staging** is a hand dispatch from the Epic C branch until it merges, and from `main` after:
+- **Staging** is a hand dispatch from the Epic C branch until it merges, and from `main` after, once the staging policy is `main` alone and the Epic C branch is removed from the staging identity's `ref` claim:
   `gh workflow run deploy-hosted.yml --repo nemarOrg/orcid-mock --ref feature/issue-137-epic-hosted -f environment=staging`, or `--ref main`.
   The run waits for the `hosted-staging` reviewer, then deploys.
 - **Production** deploys from a release tag `vX.Y.Z`, in digits only; a prerelease tag such as `v1.2.0-rc.1` starts nothing.
   Pushing the tag starts the Release workflow and, beside it, `deploy-hosted.yml`, whose gate requires that the run's commit is a first-parent commit of `main`, that the tag is `v` and `package.json`'s version, and that it is the highest such tag in the repository: production runs only the highest stable release, and a rollback is a new patch release.
   The production job then waits for the `hosted-production` reviewer, who approves only after confirming that the run's commit is `main`'s and that the tag's Release run is green.
   `1.2.0`'s tag is the first: after the reviewer approves, it deploys production.
-- Each deploy installs the Worker's runtime dependencies (`--production`, so not the tests' Wrangler) and the deploy's own Wrangler from `deploy/` ([Pins](#pins)) in steps that hold no token and cannot request one;
+- Each deploy installs the Worker's runtime dependencies (`--production`, so not the tests' Wrangler) and the deploy's own Wrangler from `deploy/` ([Pins](#pins)) in steps that hold no token and run without the variables that request an OpenID Connect token, which is defense in depth, not a boundary: earlier steps and their post steps receive those variables, and Wrangler and its children can read the deploy step's starting environment; the limit is the identity's bound claims, its role on the deploy folder alone, and the reviewer's approval, so a token minted elsewhere in the job reaches nothing that Wrangler's dependencies do not already hold;
   then its last step requests the job's OpenID Connect token for the audience `orcid-mock-hosted-deploy`, logs in to Infisical as its environment's machine identity, reads `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` from that environment's `/orcid-mock-hosted/deploy`, masks both,
-  runs `wrangler deploy` with `--name` set to that Worker, `PUBLIC_BASE_URL` set to `https://HOSTED_HOSTNAME`, both kill switches from the environment's variables, `ALLOWED_OWNER_IDS` from `HOSTED_ALLOWED_OWNER_IDS`, `PROBE_REPOSITORY_ID` set to this repository's id, and `--durable-objects-code-update-mode immediate`, and with no route, so the Worker's Custom Domain stays as the owner attached it.
-  and revokes the Infisical access token whatever the result; it logs that it logged in, read the two names, and revoked the token, and never a value.
+  runs `wrangler deploy` with `--name` set to that Worker, `PUBLIC_BASE_URL` set to `https://HOSTED_HOSTNAME`, both kill switches from the environment's variables, `ALLOWED_OWNER_IDS` from `HOSTED_ALLOWED_OWNER_IDS`, `PROBE_REPOSITORY_ID` set to this repository's id, and `--durable-objects-code-update-mode immediate`, and with no route, so the Worker's Custom Domain stays as the owner attached it,
+  and revokes the Infisical access token whatever the result; it logs that it logged in, read the two names, and revoked the token, and never a value; a failed revocation fails the step and says whether the deploy itself succeeded.
   The token and the account id reach only that last step's shell, never `GITHUB_ENV`, `GITHUB_OUTPUT`, or a file.
   While Infisical is down, or a token has expired, nothing deploys: [How to stop serving without a deploy](#how-to-stop-serving-without-a-deploy) says what to do then.
   The Worker's secrets survive a deploy; a variable set in the dashboard does not.
@@ -191,7 +191,7 @@ When no deploy can run, because Infisical is down or a deploy token has expired,
 Then, in this order:
 
 1. Set the environment's `SERVING_ENABLED` to `false` as above, so that no later deploy turns serving back on.
-2. In Cloudflare's dashboard, add a rule to the dedicated zone's Web Application Firewall custom rules that blocks requests whose hostname is the Worker's `HOSTED_HOSTNAME`; it survives deploys and expired tokens, and it is the default stop (the owner's answer QI8).
+2. In Cloudflare's dashboard, add a rule to the dedicated zone's Web Application Firewall custom rules that blocks requests whose hostname is the Worker's `HOSTED_HOSTNAME`; it survives deploys and expired tokens, and it is the default stop ([ADR 0026](.context/decisions/0026-hosted-secrets-infisical.md)).
    Instead of the rule, the Worker's own `SERVING_ENABLED` variable can be set to `false` in the dashboard, which the next deploy replaces with the environment's value.
 3. Check it from outside: the `curl` of a tenant request above answers `403` from Cloudflare under the rule, or `503` under the Worker variable.
 
@@ -223,7 +223,8 @@ Rotate it then, at once on any suspicion that it was exposed, and whenever the a
 2. Store it as `CLOUDFLARE_API_TOKEN` in that environment's `/orcid-mock-hosted/deploy` folder in Infisical (`dev` for staging, `prod` for production), pasting the value into Infisical's dashboard, never into a command line.
 3. Prove it with a deploy (for production, a dispatch on the current release tag), whose last step logs that it read the two names.
 4. Revoke the old token in Cloudflare.
-5. Read Infisical's record of that period for logins and reads that no deploy explains, if the instance can show one: on Infisical's Free plan, which the instance runs on 2026-12-02, its Audit Logs page is not available, so this step needs a paid plan (ADR 0026).
+5. Read the Cloudflare account's audit log since the last rotation for deployments of `orcid-mock-hosted` and `orcid-mock-hosted-staging` and changes to their tokens that no approved deploy explains.
+   Infisical's own record of logins and reads would need a paid plan, and is not available today (ADR 0026).
 6. Open the next dated reminder issue, due 30 days before the new token's expiry.
 
 An expired token fails the deploy step and changes nothing.
