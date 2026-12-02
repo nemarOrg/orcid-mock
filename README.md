@@ -275,6 +275,9 @@ echo "::add-mask::$ADMIN_TOKEN"
 - **The base URL is the tenant.**
   Point the application at it as at any mock (for NEMAR: `ORCID_API_BASE` and `ORCID_PUB_API_BASE`); its issuer is that URL, with its path, and the conformance suite runs against it [as against a local mock](#against-the-mock), with `ORCID_MOCK_ADMIN_TOKEN` set to the tenant's admin token.
   Anyone who has the URL can sign in to it and read what its fixture makes public, so keep its data fictional.
+- **Redirects off your machine show a page.**
+  A sign-in redirects at once only to an http or https address on `localhost`, a `.localhost` or `.test` name, 127.0.0.0/8, or `[::1]`, as the conformance suite's `http://localhost:8080/callback` is.
+  Any other redirect address, such as a preview deployment's, gets a page with no script instead, and a test must follow its one link, "Continue to HOST", which carries the code and state ([ADR 0025](.context/decisions/0025-hosted-redirect-interstitial.md)).
 - **The admin token** is in that answer and nowhere else; the service keeps only its digest.
   Every admin call needs it, as `Authorization: Bearer $ADMIN_TOKEN`, and it opens no other tenant.
   A tenant starts with the bundled starter users; load your own with `PUT $URL/__admin/baseline`, as on a [self-hosted Worker](#self-hosted-on-cloudflare).
