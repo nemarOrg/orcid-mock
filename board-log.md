@@ -393,3 +393,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-01T18:35-08:00 | C12 round 1 verified by manager; #164 squash-merged. Hosted code cards C10-C13 done; next: C6 (owner), CP5, C7 |
 | 2026-12-01T18:36-08:00 | C4 fix cards all done (C10-C13 on Epic C at 37345a8, A5.9 on main). A5.10 added (not before 2026-12-05; in C8 Depends). Lead asked to run CP5 with a delta security review |
 | 2026-12-01T18:36-08:00 | C12, C13 merged; CP5 with the lead; C6 waits on the owner |
+| 2026-12-01T18:41-08:00 | lead-cp5-1 merged 6ae7034: CP5 go (no open Critical/High/Medium; delta review 10/10); C14 from L-1 and I-1; machine account a condition of C9. Owner confirmation asked as QCP5. C14 dispatched (#165) |

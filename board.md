@@ -47,7 +47,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 
 | Item | Limit | Used | Resets | Notes |
 |---|---|---|---|---|
-| Agents today | 100 | 74 | daily | owner raised to 100 for 2026-12-01 (in session, 13:5x); standing daily limit 60 |
+| Agents today | 100 | 76 | daily | owner raised to 100 for 2026-12-01 (in session, 13:5x); standing daily limit 60 |
 | Agents this wave | 15 | 0 | wave | template default; no named waves in this plan (D13); applies only if a checkpoint names one |
 | Advisor consults | 10 | 3 | never | whole plan; lead tier, or Fable on the plan's frontier triggers (section 0.6); each also spends Agents today |
 
@@ -92,7 +92,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | C5 | [Deploy workflows, staging, probe](../orcid-mock-plan/.context/plans/production/cards/C5.md) | - | worker-hard | network | claude-worker | done | C2 | 153 | r1 panel 2 + advisor 2; r2 fix first; last fixes verified by manager with two passing dry runs | 2026-12-01T09:08 | - | merged into epic 8c3145b (#153) |
 | C4 | [Security review, threat model, policy](../orcid-mock-plan/.context/plans/production/cards/C4.md) | - | lead | network | claude-opus | done | C3, C5 | 154 | r1 fix first; fix round verified by manager; policy approved by owner (Q10) | 2026-12-01T11:24 | - | merged into epic c7916a9 (#154); open findings tracked in C10-C13, A5.9; CP5 waits for them and a delta security review |
 | C6 | [Owner: Cloudflare, two environments, keys, DNS](../orcid-mock-plan/.context/plans/production/cards/C6.md) | - | - | owner | - | owner | C5 | - | - | 2026-12-01T11:24 | - | owner: card C6 (Workers, Custom Domains, per-Worker tokens, secrets, namespace-id check); environments already exist |
-| C7 | [Epic C final PR: seam review](../orcid-mock-plan/.context/plans/production/cards/C7.md) | - | reviewer | network | - | todo | C4, C6, C10, C11, C12, C13 | - | - | - | 3h | issue #144 |
+| C7 | [Epic C final PR: seam review](../orcid-mock-plan/.context/plans/production/cards/C7.md) | - | reviewer | network | - | todo | C4, C6, C10, C11, C12, C13, C14 | - | - | - | 3h | issue #144 |
 | C8 | [Release cut 1.2.0](../orcid-mock-plan/.context/plans/production/cards/C8.md) | - | worker-light | network | - | todo | C7, A5.7, A5.9, A5.10 | - | - | - | 2h | issue #145 |
 | C9 | [Owner: tag v1.2.0, production deploy](../orcid-mock-plan/.context/plans/production/cards/C9.md) | - | - | owner | - | todo | C8 | - | - | - | - | issue #146 |
 | A1.4 | [Bounded fixture validation (ADR 0016)](../orcid-mock-plan/.context/plans/production/cards/A1.4.md) | - | worker-hard | network | claude-worker | done | P0 | 100 | r1 code+comments/tests/errors 7 fixed; r2 clean | 2026-11-28T19:11-08:00 | 1d | merged to main; synced into epic c30407c |
@@ -112,6 +112,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | C13 | [Hosted hardening](../orcid-mock-plan/.context/plans/production/cards/C13.md) | - | worker | network | claude-worker | done | C10, C11 | 163 | - | 2026-12-01T16:47-08:00 | 4h | merged #163 into Epic C (b142e6e, 1249 pass, 16/16); manager verified L1 gate refusal of repo/org vars |
 | A5.9 | [Dependency round](../orcid-mock-plan/.context/plans/production/cards/A5.9.md) | - | worker-light | network | claude-worker | done | - | 161 | r1 merge, 4 follow-ups | 2026-12-01T11:55 | 2h | merged a8e523e (#161) |
 | A5.10 | [Dependency follow-ups after A5.9](../orcid-mock-plan/.context/plans/production/cards/A5.10.md) | - | worker-light | network | - | todo | - | - | - | - | 4h | not before 2026-12-05 (cross-spawn 7.1.0 cooldown); then create its issue and dispatch; C8 depends on it |
+| C14 | [Self-delete ordering and the delisting note](../orcid-mock-plan/.context/plans/production/cards/C14.md) | - | worker-light | network | claude-worker | active | C12 | - | - | 2026-12-01T18:41-08:00 | 4h | worker dispatched (issue #165) per lead-cp5-1; then review and merge |
 
 ## Questions
 
@@ -133,6 +134,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | QP1 | C10 | Approve the added /policy words: a few places are kept for the service's own uptime probe? | Approve (Recommended) / Drop the words / Reword | Approve (Recommended) | 2026-12-02T18:00 | answered | Approve: keep the added /policy words on the probe's reserved places (owner, 2026-12-01T16:19-08:00) |
 | QP2 | C12 | Name the per-owner caps on /policy: Creation has caps for each owner (20 live tenants and 60 creations a UTC day) and for the service as a whole? | Approve (Recommended) / Leave as is / Reword | Approve (Recommended) | 2026-12-02T18:00 | answered | Approve: /policy names per-owner caps (20 live, 60 creations a UTC day); lands in C12 (owner, 2026-12-01T16:46-08:00) |
 | QP3 | C12 | Spell out UTC on /policy: 60 creations a Coordinated Universal Time (UTC) day? | Spell it out (Recommended) / Keep UTC | Spell it out (Recommended) | 2026-12-02T18:00 | answered | Spell it out: 60 creations a Coordinated Universal Time (UTC) day, on /policy and SECURITY.md (owner, 2026-12-01T18:19-08:00) |
+| QCP5 | C9 | Confirm CP5's security go: no open Critical, High or Medium finding; C14 fixes one Low; C9 waits for the write-role machine account? | Confirm the go (Recommended) / Hold | Confirm the go (Recommended) | 2026-12-03T18:00 | open |  |
 
 ## Proposals
 
