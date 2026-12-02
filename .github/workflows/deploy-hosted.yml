@@ -23,8 +23,10 @@ name: Deploy hosted
 # Each environment requires a reviewer and holds its own Cloudflare token, which can deploy only its
 # own Worker, because the account is shared with other projects. A deploy places no route: the
 # owner attaches each Worker's hostname once as a Custom Domain, which a deploy leaves in place. The
-# kill switches CREATION_ENABLED and SERVING_ENABLED are inputs, true unless set false; a pushed
-# tag sets both true. --durable-objects-code-update-mode immediate restarts every Durable Object on
+# kill switches CREATION_ENABLED and SERVING_ENABLED are each hosted environment's variables of
+# those names, which only the owner writes, true when unset: every deploy, a pushed tag's included,
+# passes the environment's values, so no deploy can undo a switch an operator set false (the lead's
+# ruling lead-c4-2). --durable-objects-code-update-mode immediate restarts every Durable Object on
 # the new version, so a switch takes effect at once (the lead's ruling lead-b4-3). A deploy never
 # sets a TEST_ONLY_ setting, with which the Worker answers 500.
 #
@@ -49,14 +51,6 @@ on:
           - staging
           - production
         default: staging
-      creation:
-        description: CREATION_ENABLED, the kill switch for creating tenants
-        type: boolean
-        default: true
-      serving:
-        description: SERVING_ENABLED, the kill switch for every tenant request
-        type: boolean
-        default: true
       dry-run:
         description: Build with the same arguments and upload nothing; uses no environment and no secret
         type: boolean
@@ -92,8 +86,6 @@ jobs:
         env:
           INPUT_ENVIRONMENT: ${{ inputs.environment }}
           INPUT_DRY_RUN: ${{ inputs.dry-run }}
-          INPUT_CREATION: ${{ inputs.creation }}
-          INPUT_SERVING: ${{ inputs.serving }}
           # Reads the hosted environment's protection; this job's token may only read.
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -102,19 +94,18 @@ jobs:
 
           # A push is a tag that the trigger admitted, so production; a dispatch says what it is.
           if [ "${GITHUB_EVENT_NAME}" = push ]; then
-            target=production dry_run=false creation=true serving=true
+            target=production dry_run=false
           elif [ "${GITHUB_EVENT_NAME}" = workflow_dispatch ]; then
             target="${INPUT_ENVIRONMENT}" dry_run="${INPUT_DRY_RUN}"
-            creation="${INPUT_CREATION}" serving="${INPUT_SERVING}"
           else
             fail "Unexpected event ${GITHUB_EVENT_NAME}."
           fi
-          for value in "${dry_run}" "${creation}" "${serving}"; do
-            [ "${value}" = true ] || [ "${value}" = false ] || fail "A switch or dry-run must be true or false."
-          done
+          [ "${dry_run}" = true ] || [ "${dry_run}" = false ] || fail "dry-run must be true or false."
           case "${target}" in
-            staging) worker=orcid-mock-hosted-staging wrangler_env=staging environment=hosted-staging ;;
-            production) worker=orcid-mock-hosted wrangler_env="" environment=hosted-production ;;
+            staging)
+              worker=orcid-mock-hosted-staging wrangler_env=staging environment=hosted-staging ;;
+            production)
+              worker=orcid-mock-hosted wrangler_env="" environment=hosted-production ;;
             *) fail "Unknown environment '${target}'." ;;
           esac
 
@@ -187,11 +178,21 @@ jobs:
           # The environment's protection, read through the API and never written: a required
           # reviewer, a deployment branch or tag policy, and admin bypass off. Only rule types and
           # counts are logged.
+          get() {
+            curl -sS --max-time 30 -o "$2" -w '%{http_code}' \
+              -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" \
+              "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/environments/${environment}$1"
+          }
+          # protection's lines as one, for an annotation, with its status.
+          protection_line() {
+            local out status=0
+            out="$(protection)" || status=$?
+            printf '%s' "${out//$'\n'/; }"
+            return "${status}"
+          }
           protection() {
             local reply="${RUNNER_TEMP}/environment.json" status
-            status="$(curl -sS --max-time 30 -o "${reply}" -w '%{http_code}' \
-              -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" \
-              "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/environments/${environment}")"
+            status="$(get "" "${reply}")"
             if [ "${status}" != 200 ]; then
               echo "${environment}: GET answered ${status}"
               return 1
@@ -206,9 +207,36 @@ jobs:
               and .can_admins_bypass == false' "${reply}" > /dev/null
           }
 
+          # The kill switches as the environment's variables hold them, for the log and the dry
+          # run, which uses no environment: the deploy job itself reads them from its environment.
+          # A variable that is unset is true.
+          switch_of() {
+            local reply="${RUNNER_TEMP}/variable.json" status
+            status="$(get "/variables/$1" "${reply}")"
+            case "${status}" in
+              200) jq -r .value "${reply}" ;;
+              404) echo "unset" ;;
+              *) echo "unreadable (GET answered ${status})" ;;
+            esac
+          }
+          creation_read="$(switch_of CREATION_ENABLED)"
+          serving_read="$(switch_of SERVING_ENABLED)"
+          echo "${environment}'s variables: CREATION_ENABLED ${creation_read}; SERVING_ENABLED ${serving_read}"
+          # The dry run bundles with what was read, unset or unreadable being true; a value that is
+          # neither true nor false fails here as the deploy job would fail on it.
+          creation=true serving=true
+          for read in "${creation_read}" "${serving_read}"; do
+            case "${read}" in
+              true | false | unset | unreadable*) ;;
+              *) fail "${environment}'s variables CREATION_ENABLED and SERVING_ENABLED must be true or false, or unset." ;;
+            esac
+          done
+          if [ "${creation_read}" = false ]; then creation=false; fi
+          if [ "${serving_read}" = false ]; then serving=false; fi
+
           if [ "${dry_run}" = true ]; then
             # A dry run uses no environment, so it only reports what a real deploy would find.
-            if summary="$(protection)"; then
+            if summary="$(protection_line)"; then
               echo "::notice title=Dry run::${summary}: a real deploy would pass this check."
             else
               echo "::notice title=Dry run::${summary}: a real deploy would be refused here."
@@ -235,12 +263,16 @@ jobs:
               [ "${tag}" = "${highest}" ] ||
                 fail "${tag} is not the highest stable tag, ${highest}; production deploys only the highest, and a rollback is a new patch release."
             fi
-            summary="$(protection)" ||
+            summary="$(protection_line)" ||
               fail "${summary}. ${environment} must exist, require a reviewer, have a deployment branch or tag policy, and keep admin bypass off."
             echo "${summary}"
           fi
 
-          echo "Target: ${target} (${worker}); CREATION_ENABLED=${creation} SERVING_ENABLED=${serving}"
+          if [ "${target}" = dry-run ]; then
+            echo "Target: dry-run (${worker}); CREATION_ENABLED=${creation} SERVING_ENABLED=${serving}, from ${environment}'s variables"
+          else
+            echo "Target: ${target} (${worker}); the deploy job reads CREATION_ENABLED and SERVING_ENABLED from ${environment}'s variables"
+          fi
           {
             echo "target=${target}"
             echo "worker=${worker}"
@@ -341,6 +373,27 @@ jobs:
           [ -n "${HOSTED_HOSTNAME}" ] || fail "The hosted-staging environment has no variable HOSTED_HOSTNAME."
           [[ "${HOSTED_HOSTNAME}" =~ ^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$ ]] ||
             fail "HOSTED_HOSTNAME must be a lowercase hostname, with no scheme, port, or path."
+      # The kill switches, this environment's variables, which only the owner writes: each is true
+      # or false, and true when unset, so a deploy never undoes a switch set false (the lead's
+      # ruling lead-c4-2).
+      - name: Read the kill switches
+        id: switches
+        env:
+          CREATION_ENABLED: ${{ vars.CREATION_ENABLED }}
+          SERVING_ENABLED: ${{ vars.SERVING_ENABLED }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error title=Deploy refused::$1"; exit 1; }
+          creation="${CREATION_ENABLED:-true}" serving="${SERVING_ENABLED:-true}"
+          for value in "${creation}" "${serving}"; do
+            [ "${value}" = true ] || [ "${value}" = false ] ||
+              fail "The hosted-staging environment's variables CREATION_ENABLED and SERVING_ENABLED must be true or false, or unset."
+          done
+          echo "CREATION_ENABLED=${creation} SERVING_ENABLED=${serving}, from hosted-staging's variables (true when unset)"
+          {
+            echo "creation=${creation}"
+            echo "serving=${serving}"
+          } >> "${GITHUB_OUTPUT}"
       # The owners allowed to create (ADR 0024): checked here so that a typo fails the deploy rather
       # than the Worker, which refuses a malformed list on every request. The step reports their count.
       - name: Check the allowed owners
@@ -369,8 +422,8 @@ jobs:
           ALLOWED_OWNER_IDS: ${{ vars.HOSTED_ALLOWED_OWNER_IDS }}
           PROBE_REPOSITORY_ID: ${{ github.repository_id }}
           WORKER: ${{ needs.gate.outputs.worker }}
-          CREATION: ${{ needs.gate.outputs.creation }}
-          SERVING: ${{ needs.gate.outputs.serving }}
+          CREATION: ${{ steps.switches.outputs.creation }}
+          SERVING: ${{ steps.switches.outputs.serving }}
         run: |
           set -euo pipefail
           if [ -z "${CLOUDFLARE_API_TOKEN}" ] || [ -z "${CLOUDFLARE_ACCOUNT_ID}" ]; then
@@ -419,6 +472,27 @@ jobs:
           [ -n "${HOSTED_HOSTNAME}" ] || fail "The hosted-production environment has no variable HOSTED_HOSTNAME."
           [[ "${HOSTED_HOSTNAME}" =~ ^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$ ]] ||
             fail "HOSTED_HOSTNAME must be a lowercase hostname, with no scheme, port, or path."
+      # The kill switches, this environment's variables, which only the owner writes: each is true
+      # or false, and true when unset, so a deploy never undoes a switch set false (the lead's
+      # ruling lead-c4-2).
+      - name: Read the kill switches
+        id: switches
+        env:
+          CREATION_ENABLED: ${{ vars.CREATION_ENABLED }}
+          SERVING_ENABLED: ${{ vars.SERVING_ENABLED }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error title=Deploy refused::$1"; exit 1; }
+          creation="${CREATION_ENABLED:-true}" serving="${SERVING_ENABLED:-true}"
+          for value in "${creation}" "${serving}"; do
+            [ "${value}" = true ] || [ "${value}" = false ] ||
+              fail "The hosted-production environment's variables CREATION_ENABLED and SERVING_ENABLED must be true or false, or unset."
+          done
+          echo "CREATION_ENABLED=${creation} SERVING_ENABLED=${serving}, from hosted-production's variables (true when unset)"
+          {
+            echo "creation=${creation}"
+            echo "serving=${serving}"
+          } >> "${GITHUB_OUTPUT}"
       # The owners allowed to create (ADR 0024): checked here so that a typo fails the deploy rather
       # than the Worker, which refuses a malformed list on every request. The step reports their count.
       - name: Check the allowed owners
@@ -447,8 +521,8 @@ jobs:
           ALLOWED_OWNER_IDS: ${{ vars.HOSTED_ALLOWED_OWNER_IDS }}
           PROBE_REPOSITORY_ID: ${{ github.repository_id }}
           WORKER: ${{ needs.gate.outputs.worker }}
-          CREATION: ${{ needs.gate.outputs.creation }}
-          SERVING: ${{ needs.gate.outputs.serving }}
+          CREATION: ${{ steps.switches.outputs.creation }}
+          SERVING: ${{ steps.switches.outputs.serving }}
         run: |
           set -euo pipefail
           if [ -z "${CLOUDFLARE_API_TOKEN}" ] || [ -z "${CLOUDFLARE_ACCOUNT_ID}" ]; then

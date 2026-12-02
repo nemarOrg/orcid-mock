@@ -115,6 +115,7 @@ and creates its deploy token, the `Editor` role on that one Worker, expiring wit
 |---|---|---|
 | `hosted-staging` | GitHub environment | A required reviewer, admin bypass off, and the deployment branches `main` and the Epic C branch; the secrets `CLOUDFLARE_API_TOKEN` (staging's token) and `CLOUDFLARE_ACCOUNT_ID`; the variables `HOSTED_HOSTNAME` (staging's bare hostname) and `HOSTED_ALLOWED_OWNER_IDS` (below). |
 | `hosted-production` | GitHub environment | A required reviewer, admin bypass off, and the deployment tags `v*.*.*` only; the same two secrets, with production's token; the variables `HOSTED_HOSTNAME` (production's bare hostname) and `HOSTED_ALLOWED_OWNER_IDS`. |
+| `CREATION_ENABLED`, `SERVING_ENABLED` | Each hosted environment's variables | The kill switches, `true` or `false`, and `true` when unset; only the owner writes them ([How to flip a kill switch](#how-to-flip-a-kill-switch)). Every deploy, a pushed tag's included, passes the environment's values to the Worker, and refuses to deploy on any other value. No repository or organization variable has either name, because a job reads one of those when its environment has none. |
 | `HOSTED_ALLOWED_OWNER_IDS` | Each hosted environment's variable | The GitHub owners, organizations or users, that may create tenants: their decimal ids, separated by commas, with no spaces ([ADR 0024](.context/decisions/0024-creation-allowlist.md)); `nemarOrg`'s alone at launch. Each deploy passes it to the Worker as `ALLOWED_OWNER_IDS`, and refuses to deploy when it is empty or malformed. |
 | `HOSTED_HOSTNAME_STAGING`, `HOSTED_HOSTNAME_PRODUCTION` | Repository variables | The hostnames the probe reads; a Worker is probed on schedule once its variable is set. |
 | `TENANT_ID_KEY`, `ADMIN_TOKEN` | Each Worker's secrets, in Cloudflare | Set by the owner in a terminal, never by a workflow (below). |
@@ -126,6 +127,7 @@ Unlike the `release` environment ([ADR 0022](.context/decisions/0022-release-wit
 - **The gate.** Every run starts with a `gate` job that has no environment and no secret and installs nothing, and that fails, rather than skips, on anything it refuses, so a refused run never reaches an environment's approval.
   It checks the ref (below); that `wrangler.hosted.toml` names each environment's Worker; and that the file has no binding kind but Durable Objects of the Worker's own classes, migrations, `vars`, `observability`, and rate limits, because a deploy token can bind any key-value, object-storage, or database resource of the shared account.
   For a real deploy, it reads the environment through GitHub's interface and refuses unless the environment exists, requires a reviewer, has a deployment branch or tag policy, and keeps admin bypass off; it logs only the rule types and counts.
+  It also logs the kill switches as the environment's variables hold them, when GitHub lets the run's token read them.
   A dry run only reports what that check would find.
 - **Staging** is a hand dispatch from the Epic C branch until it merges, and from `main` after:
   `gh workflow run deploy-hosted.yml --repo nemarOrg/orcid-mock --ref feature/issue-137-epic-hosted -f environment=staging`, or `--ref main`.
@@ -135,24 +137,30 @@ Unlike the `release` environment ([ADR 0022](.context/decisions/0022-release-wit
   The production job then waits for the `hosted-production` reviewer, who approves only after confirming that the run's commit is `main`'s and that the tag's Release run is green.
   `1.2.0`'s tag is the first: after the reviewer approves, it deploys production.
 - Each deploy installs the Worker's runtime dependencies (`--production`, so not the tests' Wrangler) and the deploy's own Wrangler from `deploy/` ([Pins](#pins)) in steps that hold no token,
-  and runs `wrangler deploy` with `--name` set to that Worker, `PUBLIC_BASE_URL` set to `https://HOSTED_HOSTNAME`, both kill switches, `ALLOWED_OWNER_IDS` from `HOSTED_ALLOWED_OWNER_IDS`, `PROBE_REPOSITORY_ID` set to this repository's id, and `--durable-objects-code-update-mode immediate`, and with no route, so the Worker's Custom Domain stays as the owner attached it.
+  and runs `wrangler deploy` with `--name` set to that Worker, `PUBLIC_BASE_URL` set to `https://HOSTED_HOSTNAME`, both kill switches from the environment's variables, `ALLOWED_OWNER_IDS` from `HOSTED_ALLOWED_OWNER_IDS`, `PROBE_REPOSITORY_ID` set to this repository's id, and `--durable-objects-code-update-mode immediate`, and with no route, so the Worker's Custom Domain stays as the owner attached it.
   The token and the account id reach only that last step, and neither is printed.
   The Worker's secrets survive a deploy; a variable set in the dashboard does not.
   No deploy sets a `TEST_ONLY_` setting, with which the Worker answers `500`.
   Real deploys to one environment queue behind each other, and none is cancelled or replaced while it waits, a kill-switch flip included.
 - **A dry run**, `-f dry-run=true`, runs from any branch: it bundles the Worker with the same arguments and a placeholder hostname under `.invalid`, with `--dry-run`, so nothing is uploaded, and it uses no environment and no secret.
+  Its kill switches are the ones the gate read from the environment's variables, or `true` when the gate could not read them.
 
 ### How to flip a kill switch
 
-`CREATION_ENABLED` (creating tenants) and `SERVING_ENABLED` (every tenant request) are deploy variables, and each answers `503` while it is `false`, so a switch is a deploy.
-Real deploys to one environment queue behind each other, so before dispatching a flip, reject any run that is waiting in that environment's group, `deploy-hosted-production` (or `deploy-hosted-staging`), such as a tag's deploy awaiting approval (the run's page, Review deployments, Reject), or the flip waits behind it.
-For production, dispatch on the current release tag, the highest `vX.Y.Z`, and approve the run:
-`gh workflow run deploy-hosted.yml --repo nemarOrg/orcid-mock --ref vX.Y.Z -f environment=production -f serving=false`, or `-f creation=false`.
-For staging, the same with `-f environment=staging` and `--ref feature/issue-137-epic-hosted` until Epic C merges, then `--ref main`.
-The switch takes effect at once, because the immediate code update restarts every Durable Object on the new version.
+`CREATION_ENABLED` (creating tenants) and `SERVING_ENABLED` (every tenant request) are each hosted environment's variables, which only the owner writes, and the Worker answers `503` while one is `false`.
+Every deploy passes the environment's values, a pushed tag's deploy included, so no deploy turns a switch back on that the owner set `false` (the lead's ruling lead-c4-2); a switch takes effect with the next deploy.
+To flip one, set the variable, then dispatch a deploy:
 
-- Every deploy sets both switches, and an input left out is `true`, so a dispatch names each switch that must stay `false`; to turn one back on, dispatch with it `true`.
-- A pushed tag deploys with both switches on, so while a switch must stay off, reject the tag's run and dispatch on the new tag with the switch off instead.
+`gh variable set SERVING_ENABLED --env hosted-production --repo nemarOrg/orcid-mock --body false` (or `CREATION_ENABLED`, and `--body true` to turn it back on);
+`gh variable get SERVING_ENABLED --env hosted-production --repo nemarOrg/orcid-mock` shows it, and an unset variable is `true`.
+
+Real deploys to one environment queue behind each other, so before dispatching, reject any run that is waiting in that environment's group, `deploy-hosted-production` (or `deploy-hosted-staging`), such as a tag's deploy awaiting approval (the run's page, Review deployments, Reject), or the flip waits behind it.
+For production, dispatch on the current release tag, the highest `vX.Y.Z`, and approve the run:
+`gh workflow run deploy-hosted.yml --repo nemarOrg/orcid-mock --ref vX.Y.Z -f environment=production`.
+For staging, set the variable with `--env hosted-staging` and dispatch with `-f environment=staging` and `--ref feature/issue-137-epic-hosted` until Epic C merges, then `--ref main`.
+The switch takes effect at once, because the immediate code update restarts every Durable Object on the new version.
+The deploy job logs the values it passed, `CREATION_ENABLED=... SERVING_ENABLED=...`, in its "Read the kill switches" step.
+
 - To check a switch from outside: while `SERVING_ENABLED` is `false`, a tenant request answers `503` before its id is checked, so `curl -s -o /dev/null -w '%{http_code}\n' "https://HOSTED_HOSTNAME/t/$(openssl rand -hex 32)/"` prints `503`, and `404` once serving is back on;
   while `CREATION_ENABLED` is `false`, `curl -s -o /dev/null -w '%{http_code}\n' -X POST "https://HOSTED_HOSTNAME/tenants"` prints `503`, and `401` once creation is back on, because that request carries no token.
 - `GET /tenants/metrics`, with the Worker's operator token, reports `creation_enabled` and `serving_enabled` as the Worker reads them.
@@ -167,7 +175,7 @@ To add an owner, once a maintainer agrees:
 1. Read its id, which is public, with `gh api users/NAME --jq .id` (an organization answers there too); ids, not names, because a name can be changed and then taken by another account.
 2. Append it to the variable in each environment, comma-separated with no spaces: `gh variable get HOSTED_ALLOWED_OWNER_IDS --env hosted-staging --repo nemarOrg/orcid-mock` shows the list, and `gh variable set HOSTED_ALLOWED_OWNER_IDS --env hosted-staging --repo nemarOrg/orcid-mock --body "LIST"` sets it; then the same with `--env hosted-production`.
    Never write the list into the repository.
-3. Deploy each Worker, which is when the list takes effect: staging by dispatch, and production by a dispatch on the current release tag with the switches as they are ([How to flip a kill switch](#how-to-flip-a-kill-switch) shows both).
+3. Deploy each Worker, which is when the list takes effect: staging by dispatch, and production by a dispatch on the current release tag ([How to flip a kill switch](#how-to-flip-a-kill-switch) shows both).
 4. Answer the issue.
 
 Removing an owner is the same with its id taken out.
@@ -180,7 +188,7 @@ The registry and the logs name owners by pseudonym only, never by id: once the o
 Each deploy token expires within 90 days.
 Before it does, the owner creates its replacement in Cloudflare with the same policy (the `Editor` role on that one Worker, no zone permission, expiring within 90 days; step C6),
 stores it with `gh secret set CLOUDFLARE_API_TOKEN --env hosted-staging --repo nemarOrg/orcid-mock` (or `--env hosted-production`), pasting the value at the prompt and never as an argument,
-proves it with a deploy (for production, a dispatch on the current release tag with the switches as they are),
+proves it with a deploy (for production, a dispatch on the current release tag),
 and then deletes the old token in Cloudflare.
 An expired token fails the deploy step and changes nothing.
 
