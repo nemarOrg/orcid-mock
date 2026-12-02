@@ -560,8 +560,8 @@ Gate: `SERVER_GATES`; `WORKFLOW_GATES`; the card's cases.
 Goal: the tenant self-delete writes its tombstone before it removes the registry row, so a storage failure cannot bring a deleted tenant back, and `SECURITY.md` says what delisting an owner stops (CP5's delta review, L-1 and I-1; ruling lead-cp5-1).
 Gate: `SERVER_GATES`; the card's workerd cases.
 
-**C15 Hosted deploy secrets from Infisical, ADR 0026** · host `claude` · tier worker · depends C14, QI1 to QI5, advisor consult 4 · [card](cards/C15.md)
-Goal: the hosted deploys read their Cloudflare credentials from the owner's Infisical project through OIDC machine identities bound to each GitHub environment, with no GitHub secret and no long-lived Infisical credential; Infisical is the source of record for the two Worker secrets; deploy tokens last one year (the owner's decision of 2026-12-02; ruling lead-inf-1).
+**C15 Hosted deploy secrets from Infisical, ADR 0026** · host `claude` · tier worker · depends C14, QI1b, QI1c, QI2b, QI3b, QI6 to QI8 · [card](cards/C15.md)
+Goal: the hosted deploys read their Cloudflare credentials from the owner's self-hosted Infisical, in one `run` step with no third-party action, through two new OIDC machine identities bound to each GitHub environment's immutable subject and to the deploy workflow, with separate deploy and worker folders, no GitHub secret, and no long-lived Infisical credential (ruling lead-inf-2, after advisor consult 4); Infisical is the source of record for the two Worker secrets; deploy tokens last one year (the owner's decision of 2026-12-02; ruling lead-inf-1).
 Gate: `SERVER_GATES`; `WORKFLOW_GATES`; no `secrets.` left in the deploy workflow; C6's first staging deploy fetches from Infisical.
 
 **C7 Epic C final PR: seam review, then a regular merge** · host `claude` · tier reviewer · depends C4, C6, C10, C11, C12, C13, C14, C15 · [card](cards/C7.md)
@@ -652,6 +652,13 @@ Recorded in the board log's Decisions; each question is closed on the board.
 | QI3 | 2026-12-02 | Do machine identities with GitHub OIDC authentication exist for this, or will you create them? | **You create two, one per hosted environment, OIDC only, bound exactly as C15 says (subject, `repository_id`, `environment`, audience, 10-minute tokens, read access to one folder)**; one identity for both (rejected by the lead: the staging job could then read production's token) | before C15 |
 | QI4 | 2026-12-02 | Who may read the hosted secrets in that project? | **Only you and the two machine identities**; also named NEMAR administrators (name a role, never a person here) | before C6, step 3 |
 | QI5 | 2026-12-02 | Does the organization's GitHub Actions policy allow `Infisical/secrets-action`? | **Yes, or you add it to the allowed actions**; no: C15 stops and the lead re-plans the fetch | before C15 |
+| QI1b | 2026-12-02, after QI1 (self-hosted) | May the self-hosted Infisical address appear in the public workflow? | **No: it stays in each environment's `INFISICAL_DOMAIN`, and the workflow pins its digest**; yes, write it in the workflow | before C15 |
+| QI1c | 2026-12-02 | Is the self-hosted instance reachable from GitHub-hosted runners over the internet, with its OpenID Connect login enabled? | **Yes**; no: C15 stops and the lead re-plans (for example a self-hosted runner, or GitHub secrets after all) | before C15 |
+| QI2b | 2026-12-02, after QI2 (`dev` and `prod`) | Map `hosted-staging` to `dev` and `hosted-production` to `prod`, each with the folders `/orcid-mock-hosted/deploy` and `/orcid-mock-hosted/worker`? | **Yes**; another mapping or path (say which) | before C6, step 3 |
+| QI3b | 2026-12-02, after QI3 (reuse the existing identity) | May we create two new identities dedicated to these deploys, leaving the existing one with its app? | **Yes, two new ones: reusing the existing identity would break its app's binding or widen it to both apps, and one identity for both environments lets staging read production's token**; reuse it anyway (the lead advises against it) | before C6, step 3 |
+| QI6 | 2026-12-02 (advisor consult 4) | Does the instance keep audit logs of logins, secret reads, and identity changes, and for how long? | **Yes, for at least a year (the token's life)**; shorter (say how long) | before C15 |
+| QI7 | 2026-12-02 (advisor consult 4) | How many administrators do the Infisical organization and the NEMAR project have, by role? (Counts only, no names.) | **A count you are content to trust with a production deploy token** | before C6, step 3 |
+| QI8 | 2026-12-02 (advisor consult 4) | When a deploy cannot run, which emergency stop is the default? | **Set the environment's `SERVING_ENABLED` first, then the dashboard's**; a zone firewall rule blocking the hosted hostname | before C9 |
 
 Q13's commands, run in order; the second line is one command:
 
@@ -676,6 +683,7 @@ Recorded in the board log's Decisions; read by the lead at CP2 and CP4 (rulings 
 | Q10 | The recommended option: the owner approves the policy text from C4's draft | C4 records the approval with `MB decide --by owner` |
 | QH1 | Listed owners only: an allowlist of GitHub owners, `nemarOrg` at launch, others added on request by a GitHub issue; per-owner caps and a reserved probe pool | C10 (ADR 0024) |
 | QH2 | An interstitial with no script for every redirect target that is not loopback; loopback, `.localhost`, and `.test` redirect directly | C11 (ADR 0025) |
+| QI1 to QI5 | Self-hosted Infisical; the existing NEMAR project, environments `dev` and `prod`; an existing identity of another app (not reused, QI3b); readers the owner and NEMAR's project administrators; all actions allowed | C15 and C6 follow lead-inf-2 (advisor consult 4 applied); the trust base widens (ADR 0026) |
 | 2026-12-02 (a decision, not a question) | Deploy tokens expire after one year, not 90 days; the hosted secrets move to the owner's NEMAR project in Infisical | C15 (ADR 0026), C6 and C9 patched; advisor consult 4 reviews C15 before dispatch (ruling lead-inf-1) |
 
 ## Appendix A. Pack review dispositions
