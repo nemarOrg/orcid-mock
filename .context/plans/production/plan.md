@@ -659,6 +659,8 @@ Recorded in the board log's Decisions; each question is closed on the board.
 | QI6 | 2026-12-02 (advisor consult 4) | Does the instance keep audit logs of logins, secret reads, and identity changes, and for how long? | **Yes, for at least a year (the token's life)**; shorter (say how long) | before C15 |
 | QI7 | 2026-12-02 (advisor consult 4) | How many administrators do the Infisical organization and the NEMAR project have, by role? (Counts only, no names.) | **A count you are content to trust with a production deploy token** | before C6, step 3 |
 | QI8 | 2026-12-02 (advisor consult 4) | When a deploy cannot run, which emergency stop is the default? | **Set the environment's `SERVING_ENABLED` first, then the dashboard's**; a zone firewall rule blocking the hosted hostname | before C9 |
+| QI9 | 2026-12-02, after QI7 | Your Infisical organization has a machine identity with the organization Admin role, last used about four months ago, which can read the hosted deploy tokens. Delete it, or narrow it, before a deploy token is stored? | **Delete it if nothing uses it; if an app needs it, give it a project role that cannot read `/orcid-mock-hosted`, and rotate its credential**; keep it as it is (then whoever holds its credential can read both deploy tokens, with no audit log to show it) | before C6, step 3 |
+| QI10 | 2026-12-02, after QI6 | Infisical's Free plan shows no audit log, so reads of a deploy token cannot be reviewed. Keep the tokens' one-year lifetime? | **Keep one year if QI9 removes or narrows the Admin identity, reviewing the Cloudflare account's audit log at each rotation**; go back to 90 days, or upgrade Infisical to a plan with audit logs | before C6, step 3 |
 
 Q13's commands, run in order; the second line is one command:
 
@@ -683,6 +685,7 @@ Recorded in the board log's Decisions; read by the lead at CP2 and CP4 (rulings 
 | Q10 | The recommended option: the owner approves the policy text from C4's draft | C4 records the approval with `MB decide --by owner` |
 | QH1 | Listed owners only: an allowlist of GitHub owners, `nemarOrg` at launch, others added on request by a GitHub issue; per-owner caps and a reserved probe pool | C10 (ADR 0024) |
 | QH2 | An interstitial with no script for every redirect target that is not loopback; loopback, `.localhost`, and `.test` redirect directly | C11 (ADR 0025) |
+| QI6, QI7 | Infisical's Free plan, with no audit log view (storage reported on); one user (Admin) and two organization machine identities, one with the organization Admin role, one with no access (read by the manager in the dashboard, counts only, 2026-12-02) | No Infisical audit review is claimed (a residual); QI9 and QI10 gate C6, step 3 (ruling lead-inf-4) |
 | QI1 to QI5 | Self-hosted Infisical; the existing NEMAR project, environments `dev` and `prod`; an existing identity of another app (not reused, QI3b); readers the owner and NEMAR's project administrators; all actions allowed | C15 and C6 follow lead-inf-2 (advisor consult 4 applied); the trust base widens (ADR 0026) |
 | 2026-12-02 (a decision, not a question) | Deploy tokens expire after one year, not 90 days; the hosted secrets move to the owner's NEMAR project in Infisical | C15 (ADR 0026), C6 and C9 patched; advisor consult 4 reviews C15 before dispatch (ruling lead-inf-1) |
 
