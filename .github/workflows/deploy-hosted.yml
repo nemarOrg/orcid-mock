@@ -11,7 +11,7 @@ name: Deploy hosted
 #                to the Worker orcid-mock-hosted
 #   dry run      a hand dispatch with dry-run on, from any branch: the same arguments with a
 #                placeholder hostname and --dry-run, so nothing is uploaded; no environment, no
-#                Cloudflare token, no account id
+#                OpenID Connect token, no Infisical login, no Cloudflare token, no account id
 #
 # The gate job decides which of the three a run is, with no environment and no secret, and fails,
 # never skips, on anything it refuses, so nothing it refuses reaches an environment's approval:
@@ -20,13 +20,16 @@ name: Deploy hosted
 # first-parent history that equals package.json's version and is the highest stable tag; a
 # rollback is a new patch release (the lead's ruling lead-c5-2).
 #
-# Each environment requires a reviewer and holds its own Cloudflare token, which can deploy only its
-# own Worker, because the account is shared with other projects. A deploy places no route: the
-# owner attaches each Worker's hostname once as a Custom Domain, which a deploy leaves in place. The
-# kill switches CREATION_ENABLED and SERVING_ENABLED are each hosted environment's variables of
-# those names, which only the owner writes, true when unset: every deploy, a pushed tag's included,
-# passes the environment's values, so no deploy can undo a switch an operator set false (the lead's
-# ruling lead-c4-2). --durable-objects-code-update-mode immediate restarts every Durable Object on
+# Each environment requires a reviewer and has its own Cloudflare token, which can deploy only its
+# own Worker, because the account is shared with other projects. The token and the account id live
+# in Infisical, not in GitHub (ADR 0026): each deploy job, once approved, logs in to Infisical with
+# its OpenID Connect token as its environment's machine identity and reads them in its last step;
+# this workflow holds no secret. A deploy places no route: the owner attaches each Worker's
+# hostname once as a Custom Domain, which a deploy leaves in place. The kill switches
+# CREATION_ENABLED and SERVING_ENABLED are each hosted environment's variables of those names,
+# which only the owner writes, true when unset: every deploy, a pushed tag's included, passes the
+# environment's values, so no deploy can undo a switch an operator set false (the lead's ruling
+# lead-c4-2). --durable-objects-code-update-mode immediate restarts every Durable Object on
 # the new version, so a switch takes effect at once (the lead's ruling lead-b4-3). A deploy never
 # sets a TEST_ONLY_ setting, with which the Worker answers 500.
 #
@@ -36,8 +39,8 @@ name: Deploy hosted
 # pool (ADR 0024). Both are public ids, which the step's environment shows in the run's log;
 # Wrangler lists them as hidden, and the Worker logs only pseudonyms.
 # The gate refuses to run while a repository or organization variable named CREATION_ENABLED,
-# SERVING_ENABLED, or HOSTED_ALLOWED_OWNER_IDS exists, because a deploy job would read it where its
-# environment has none.
+# SERVING_ENABLED, HOSTED_ALLOWED_OWNER_IDS, INFISICAL_IDENTITY_ID, or INFISICAL_PROJECT_SLUG
+# exists, because a deploy job would read it where its environment has none.
 #
 # The deploy's Wrangler is the exact version in deploy/package.json and deploy/bun.lock, apart from
 # the repository's own test pin (ADR 0011); the install steps hold no token.
@@ -55,7 +58,7 @@ on:
           - production
         default: staging
       dry-run:
-        description: Build with the same arguments and upload nothing; uses no environment and no secret
+        description: Build with the same arguments and upload nothing; uses no environment and no credential
         type: boolean
         default: false
 
@@ -93,6 +96,8 @@ jobs:
           INHERITED_CREATION_ENABLED: ${{ vars.CREATION_ENABLED }}
           INHERITED_SERVING_ENABLED: ${{ vars.SERVING_ENABLED }}
           INHERITED_HOSTED_ALLOWED_OWNER_IDS: ${{ vars.HOSTED_ALLOWED_OWNER_IDS }}
+          INHERITED_INFISICAL_IDENTITY_ID: ${{ vars.INFISICAL_IDENTITY_ID }}
+          INHERITED_INFISICAL_PROJECT_SLUG: ${{ vars.INFISICAL_PROJECT_SLUG }}
           # Reads the hosted environment's protection; this job's token may only read.
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -164,9 +169,9 @@ jobs:
           echo "The policy comparison passed its fixed answers."
 
           # A deploy job's vars.X falls back to a repository or organization variable of the same
-          # name when its environment has none, which would let one admit owners or set a switch
-          # where the owner set nothing; so none may exist. The names of NAME=VALUE pairs whose
-          # value is not empty, never the values; checked on fixed pairs first.
+          # name when its environment has none, which would let one admit owners, set a switch, or
+          # choose the Infisical identity or project where the owner set nothing; so none may exist.
+          # The names of NAME=VALUE pairs whose value is not empty, never the values.
           nonempty_names() {
             local pair names=()
             for pair in "$@"; do
@@ -174,18 +179,29 @@ jobs:
             done
             echo "${names[*]:-}"
           }
+          # The names of the five that are set, given their values in this order.
+          inherited_names() {
+            nonempty_names "CREATION_ENABLED=$1" "SERVING_ENABLED=$2" "HOSTED_ALLOWED_OWNER_IDS=$3" \
+              "INFISICAL_IDENTITY_ID=$4" "INFISICAL_PROJECT_SLUG=$5"
+          }
+          # Checked on fixed pairs and values first, each of the five names alone included.
           [ -z "$(nonempty_names A= B=)" ] &&
             [ "$(nonempty_names A=false B=)" = A ] &&
             [ "$(nonempty_names A= B=1,2 C==x)" = "B C" ] &&
-            [ "$(nonempty_names A=true B=0 C=' ')" = "A B C" ] ||
+            [ "$(nonempty_names A=true B=0 C=' ')" = "A B C" ] &&
+            [ -z "$(inherited_names '' '' '' '' '')" ] &&
+            [ "$(inherited_names false '' '' '' '')" = CREATION_ENABLED ] &&
+            [ "$(inherited_names '' false '' '' '')" = SERVING_ENABLED ] &&
+            [ "$(inherited_names '' '' 1 '' '')" = HOSTED_ALLOWED_OWNER_IDS ] &&
+            [ "$(inherited_names '' '' '' x '')" = INFISICAL_IDENTITY_ID ] &&
+            [ "$(inherited_names '' '' '' '' x)" = INFISICAL_PROJECT_SLUG ] ||
             fail "The gate's check of inherited variables misjudged a fixed answer."
-          inherited="$(nonempty_names \
-            "CREATION_ENABLED=${INHERITED_CREATION_ENABLED}" \
-            "SERVING_ENABLED=${INHERITED_SERVING_ENABLED}" \
-            "HOSTED_ALLOWED_OWNER_IDS=${INHERITED_HOSTED_ALLOWED_OWNER_IDS}")"
+          inherited="$(inherited_names "${INHERITED_CREATION_ENABLED}" "${INHERITED_SERVING_ENABLED}" \
+            "${INHERITED_HOSTED_ALLOWED_OWNER_IDS}" "${INHERITED_INFISICAL_IDENTITY_ID}" \
+            "${INHERITED_INFISICAL_PROJECT_SLUG}")"
           [ -z "${inherited}" ] ||
             fail "A repository or organization variable is set for ${inherited}; delete it, because a deploy job would read it where its environment has none. Set it on each hosted environment instead."
-          echo "No repository or organization variable is set for CREATION_ENABLED, SERVING_ENABLED, or HOSTED_ALLOWED_OWNER_IDS."
+          echo "No repository or organization variable is set for CREATION_ENABLED, SERVING_ENABLED, HOSTED_ALLOWED_OWNER_IDS, INFISICAL_IDENTITY_ID, or INFISICAL_PROJECT_SLUG."
 
           # wrangler.hosted.toml names this environment's Worker and has no binding kind but Durable
           # Objects of the Worker's own classes, migrations that only create those classes, vars,
@@ -409,8 +425,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: hosted-staging
+    # The id-token permission lets this job request an OpenID Connect token, which its deploy step
+    # uses to log in to Infisical; GitHub names the environment in the token's subject only for a
+    # job that declares it, and runs that job only after the environment's reviewer approves. Any
+    # step of the job, its pinned actions included, could request one too: the limit is the
+    # identity's bound claims and its role, which reads only the deploy folder (ADR 0026).
     permissions:
       contents: read
+      id-token: write
     # One real deploy per environment at a time; a later one waits its turn, and never cancels or
     # replaces one that is queued, a kill-switch flip included. actionlint does not know `queue`
     # yet (.github/actionlint.yaml).
@@ -473,17 +495,28 @@ jobs:
           [[ "${ALLOWED_OWNER_IDS}" =~ ^[0-9]{1,20}(,[0-9]{1,20})*$ ]] ||
             fail "HOSTED_ALLOWED_OWNER_IDS must be GitHub owner ids in decimal digits, separated by commas, with no spaces."
           echo "Owners allowed to create: $(tr ',' '\n' <<< "${ALLOWED_OWNER_IDS}" | wc -l | tr -d ' ')"
+      # Without the variables that request an OpenID Connect token, as defense in depth only: a
+      # process the install leaves running, or an earlier step, could still have them, and a token
+      # minted that way reaches only the deploy folder, which Wrangler's dependencies see anyway.
       - name: Install the Worker's dependencies
-        run: bun install --frozen-lockfile --production
+        run: env -u ACTIONS_ID_TOKEN_REQUEST_TOKEN -u ACTIONS_ID_TOKEN_REQUEST_URL bun install --frozen-lockfile --production
       - name: Install the deploy's Wrangler
         working-directory: deploy
-        run: bun install --frozen-lockfile
-      # The only step that holds the token and the account id; neither is ever echoed. No route: the
-      # Worker's Custom Domain, attached once by the owner, stays as it is.
-      - name: Deploy orcid-mock-hosted-staging
+        run: env -u ACTIONS_ID_TOKEN_REQUEST_TOKEN -u ACTIONS_ID_TOKEN_REQUEST_URL bun install --frozen-lockfile
+      # The only step that holds a credential, and the job's last, so no later step or post action
+      # can see one (ADR 0026): it requests the job's OpenID Connect token for the deploy's own
+      # audience, logs in to Infisical as hosted-staging's machine identity, reads the Cloudflare
+      # token and account id from the Infisical environment dev, deploys, and revokes the
+      # Infisical access token whatever the result. No credential goes to GITHUB_ENV, GITHUB_OUTPUT,
+      # or a file.
+      # No route: the Worker's Custom Domain, attached once by the owner, stays as it is.
+      - name: Deploy orcid-mock-hosted-staging with credentials from Infisical
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          ENVIRONMENT_NAME: hosted-staging
+          INFISICAL_ENVIRONMENT: dev
+          INFISICAL_IDENTITY_ID: ${{ vars.INFISICAL_IDENTITY_ID }}
+          INFISICAL_PROJECT_SLUG: ${{ vars.INFISICAL_PROJECT_SLUG }}
+          WRANGLER_ENV: "staging"
           HOSTED_HOSTNAME: ${{ vars.HOSTED_HOSTNAME }}
           ALLOWED_OWNER_IDS: ${{ vars.HOSTED_ALLOWED_OWNER_IDS }}
           PROBE_REPOSITORY_ID: ${{ github.repository_id }}
@@ -492,13 +525,125 @@ jobs:
           SERVING: ${{ steps.switches.outputs.serving }}
         run: |
           set -euo pipefail
-          if [ -z "${CLOUDFLARE_API_TOKEN}" ] || [ -z "${CLOUDFLARE_ACCOUNT_ID}" ]; then
-            echo "::error title=Deploy refused::The hosted-staging environment lacks the secret CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID."
-            exit 1
+          fail() { echo "::error title=Deploy refused::$1"; exit 1; }
+          # Written here, never read from a setting, so no setting can send this job's OpenID Connect
+          # token to another address, or have one minted for another audience.
+          infisical=https://infisical.nemar.org
+          audience=orcid-mock-hosted-deploy
+          folder=/orcid-mock-hosted/deploy
+          user_agent="orcid-mock-deploy (+https://github.com/nemarOrg/orcid-mock)"
+          [[ "${INFISICAL_IDENTITY_ID}" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]] ||
+            fail "The ${ENVIRONMENT_NAME} environment's variable INFISICAL_IDENTITY_ID must be its machine identity's id."
+          [[ "${INFISICAL_PROJECT_SLUG}" =~ ^[a-z0-9][a-z0-9-]{0,63}$ ]] ||
+            fail "The ${ENVIRONMENT_NAME} environment's variable INFISICAL_PROJECT_SLUG must be the Infisical project's slug."
+          if [ -z "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ] || [ -z "${ACTIONS_ID_TOKEN_REQUEST_TOKEN:-}" ]; then
+            fail "No OpenID Connect token on offer: the job lacks the id-token permission."
           fi
+
+          # One request; the credential that authorizes it comes on standard input, as a header line or
+          # as the body, never on a command line, which other processes can read. Prints the answer's body,
+          # then its status on a line of its own; nothing is written to a file.
+          send() {
+            local how="$1"
+            shift
+            if [ "${how}" = header ]; then
+              curl -sS --max-time 30 -A "${user_agent}" -H @- -w '\n%{http_code}' "$@"
+            else
+              curl -sS --max-time 30 -A "${user_agent}" -H 'Content-Type: application/json' \
+                --data-binary @- -w '\n%{http_code}' "$@"
+            fi
+          }
+          status_of() { printf '%s' "${1##*$'\n'}"; }
+          body_of() { printf '%s' "${1%$'\n'*}"; }
+          # An error answer's message, which never holds a credential, for the log.
+          message_of() { body_of "$1" | jq -r '.message // empty' 2> /dev/null | head -c 300 || true; }
+
+          # GitHub's OpenID Connect token for the deploy's own audience. The request variables are then
+          # unset in this shell, which tidies but does not hide them: /proc keeps the environment this
+          # step started with, which Wrangler and its children, the same user, could read.
+          reply="$(printf 'Authorization: Bearer %s\n' "${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" |
+            send header "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=${audience}")" ||
+            fail "GitHub issued no OpenID Connect token for the audience ${audience}."
+          unset ACTIONS_ID_TOKEN_REQUEST_TOKEN ACTIONS_ID_TOKEN_REQUEST_URL
+          [ "$(status_of "${reply}")" = 200 ] ||
+            fail "GitHub answered $(status_of "${reply}") to the OpenID Connect token request."
+          oidc="$(body_of "${reply}" | jq -r '.value // empty' 2> /dev/null || true)"
+          [[ "${oidc}" =~ ^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$ ]] ||
+            fail "GitHub's OpenID Connect reply is not a JSON Web Token."
+          echo "::add-mask::${oidc}"
+
+          # Revokes the Infisical access token when the step ends, whatever its result (Infisical's
+          # POST /api/v1/auth/token/revoke); a deploy that cannot revoke it fails, so it is never missed.
+          access=""
+          revoke() {
+            local result=$? reply
+            [ -n "${access}" ] || exit "${result}"
+            if reply="$(printf '{"accessToken":"%s"}' "${access}" | send body -X POST "${infisical}/api/v1/auth/token/revoke")" &&
+              [ "$(status_of "${reply}")" = 200 ]; then
+              echo "Revoked the Infisical access token."
+            else
+              if [ "${result}" = 0 ]; then
+                echo "::error title=Infisical::The deploy itself succeeded, but the Infisical access token was not revoked ($(status_of "${reply:-}") $(message_of "${reply:-}")); it lives at most 600 seconds."
+                result=1
+              else
+                echo "::error title=Infisical::The access token was not revoked ($(status_of "${reply:-}") $(message_of "${reply:-}")), and the deploy itself exited ${result}; it expires within 10 minutes on its own."
+              fi
+            fi
+            exit "${result}"
+          }
+          trap revoke EXIT
+
+          # Log in as this environment's machine identity (Infisical's OIDC Auth,
+          # POST /api/v1/auth/oidc-auth/login), which admits only this repository's job in this
+          # environment, on its own refs and events (ADR 0026).
+          reply="$(printf '{"identityId":"%s","jwt":"%s"}' "${INFISICAL_IDENTITY_ID}" "${oidc}" |
+            send body -X POST "${infisical}/api/v1/auth/oidc-auth/login")" ||
+            fail "Infisical at ${infisical} did not answer the login."
+          [ "$(status_of "${reply}")" = 200 ] ||
+            fail "Infisical refused the login with $(status_of "${reply}"): $(message_of "${reply}")"
+          access="$(body_of "${reply}" | jq -r '.accessToken // empty' 2> /dev/null || true)"
+          [[ "${access}" =~ ^[A-Za-z0-9._-]+$ ]] || { access=""; fail "Infisical's login answer holds no access token."; }
+          echo "::add-mask::${access}"
+          # The identity's token lifetimes must be at most 10 minutes, as ADR 0026 sets them; 0 is unlimited.
+          body_of "${reply}" | jq -e '(.expiresIn | type == "number") and .expiresIn > 0 and .expiresIn <= 600
+            and (.accessTokenMaxTTL | type == "number") and .accessTokenMaxTTL > 0 and .accessTokenMaxTTL <= 600' > /dev/null ||
+            fail "The ${ENVIRONMENT_NAME} machine identity's access token lives longer than 10 minutes; set its lifetime and maximum lifetime to 600 seconds."
+          echo "Logged in to Infisical as the ${ENVIRONMENT_NAME} machine identity."
+
+          # Exactly the two names, from this environment's deploy folder, with no import and no reference
+          # expanded (Infisical's GET /api/v3/secrets/raw/{secretName}), each into a variable of this shell
+          # alone and masked before anything else is printed.
+          read_secret() {
+            local reply value
+            reply="$(printf 'Authorization: Bearer %s\n' "${access}" |
+              send header --get "${infisical}/api/v3/secrets/raw/$1" \
+                --data-urlencode "workspaceSlug=${INFISICAL_PROJECT_SLUG}" \
+                --data-urlencode "environment=${INFISICAL_ENVIRONMENT}" \
+                --data-urlencode "secretPath=${folder}" \
+                --data-urlencode type=shared --data-urlencode viewSecretValue=true \
+                --data-urlencode expandSecretReferences=false --data-urlencode include_imports=false)" ||
+              fail "Infisical did not answer the read of $1."
+            [ "$(status_of "${reply}")" = 200 ] ||
+              fail "Infisical answered $(status_of "${reply}") to the read of $1 in ${INFISICAL_ENVIRONMENT}:${folder}: $(message_of "${reply}")"
+            value="$(body_of "${reply}" |
+              jq -r --arg name "$1" 'if .secret.secretKey == $name then .secret.secretValue // empty else empty end' 2> /dev/null || true)"
+            [ -n "${value}" ] && [ "${value}" = "${value%%$'\n'*}" ] ||
+              fail "Infisical's ${INFISICAL_ENVIRONMENT}:${folder} has no single-line value for $1."
+            echo "::add-mask::${value}"
+            printf -v "$2" '%s' "${value}"
+          }
+          cf_token="" cf_account=""
+          read_secret CLOUDFLARE_API_TOKEN cf_token
+          read_secret CLOUDFLARE_ACCOUNT_ID cf_account
+          [[ "${cf_token}" =~ ^[A-Za-z0-9_-]{40,200}$ ]] || fail "CLOUDFLARE_API_TOKEN in Infisical is not shaped like a Cloudflare token."
+          [[ "${cf_account}" =~ ^[0-9a-f]{32}$ ]] || fail "CLOUDFLARE_ACCOUNT_ID in Infisical is not a Cloudflare account id."
+          echo "Read CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID from ${INFISICAL_ENVIRONMENT}:${folder}."
+
+          # Wrangler gets the two in its environment alone, never as arguments. No route: the Worker's
+          # Custom Domain, attached once by the owner, stays as it is.
           echo "CREATION_ENABLED=${CREATION} SERVING_ENABLED=${SERVING}"
-          deploy/node_modules/.bin/wrangler deploy \
-            --config wrangler.hosted.toml --env staging --name "${WORKER}" \
+          CLOUDFLARE_API_TOKEN="${cf_token}" CLOUDFLARE_ACCOUNT_ID="${cf_account}" deploy/node_modules/.bin/wrangler deploy \
+            --config wrangler.hosted.toml --env "${WRANGLER_ENV}" --name "${WORKER}" \
             --var "PUBLIC_BASE_URL:https://${HOSTED_HOSTNAME}" \
             --var "CREATION_ENABLED:${CREATION}" --var "SERVING_ENABLED:${SERVING}" \
             --var "ALLOWED_OWNER_IDS:${ALLOWED_OWNER_IDS}" --var "PROBE_REPOSITORY_ID:${PROBE_REPOSITORY_ID}" \
@@ -511,8 +656,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: hosted-production
+    # The id-token permission lets this job request an OpenID Connect token, which its deploy step
+    # uses to log in to Infisical; GitHub names the environment in the token's subject only for a
+    # job that declares it, and runs that job only after the environment's reviewer approves. Any
+    # step of the job, its pinned actions included, could request one too: the limit is the
+    # identity's bound claims and its role, which reads only the deploy folder (ADR 0026).
     permissions:
       contents: read
+      id-token: write
     concurrency:
       group: deploy-hosted-production
       cancel-in-progress: false
@@ -572,17 +723,28 @@ jobs:
           [[ "${ALLOWED_OWNER_IDS}" =~ ^[0-9]{1,20}(,[0-9]{1,20})*$ ]] ||
             fail "HOSTED_ALLOWED_OWNER_IDS must be GitHub owner ids in decimal digits, separated by commas, with no spaces."
           echo "Owners allowed to create: $(tr ',' '\n' <<< "${ALLOWED_OWNER_IDS}" | wc -l | tr -d ' ')"
+      # Without the variables that request an OpenID Connect token, as defense in depth only: a
+      # process the install leaves running, or an earlier step, could still have them, and a token
+      # minted that way reaches only the deploy folder, which Wrangler's dependencies see anyway.
       - name: Install the Worker's dependencies
-        run: bun install --frozen-lockfile --production
+        run: env -u ACTIONS_ID_TOKEN_REQUEST_TOKEN -u ACTIONS_ID_TOKEN_REQUEST_URL bun install --frozen-lockfile --production
       - name: Install the deploy's Wrangler
         working-directory: deploy
-        run: bun install --frozen-lockfile
-      # The only step that holds the token and the account id; neither is ever echoed. Production
-      # is Wrangler's top-level environment, `--env ""`; no route, as for staging.
-      - name: Deploy orcid-mock-hosted
+        run: env -u ACTIONS_ID_TOKEN_REQUEST_TOKEN -u ACTIONS_ID_TOKEN_REQUEST_URL bun install --frozen-lockfile
+      # The only step that holds a credential, and the job's last, so no later step or post action
+      # can see one (ADR 0026): it requests the job's OpenID Connect token for the deploy's own
+      # audience, logs in to Infisical as hosted-production's machine identity, reads the Cloudflare
+      # token and account id from the Infisical environment prod, deploys, and revokes the
+      # Infisical access token whatever the result. No credential goes to GITHUB_ENV, GITHUB_OUTPUT,
+      # or a file.
+      # Production is Wrangler's top-level environment, `--env ""`; no route, as for staging.
+      - name: Deploy orcid-mock-hosted with credentials from Infisical
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          ENVIRONMENT_NAME: hosted-production
+          INFISICAL_ENVIRONMENT: prod
+          INFISICAL_IDENTITY_ID: ${{ vars.INFISICAL_IDENTITY_ID }}
+          INFISICAL_PROJECT_SLUG: ${{ vars.INFISICAL_PROJECT_SLUG }}
+          WRANGLER_ENV: ""
           HOSTED_HOSTNAME: ${{ vars.HOSTED_HOSTNAME }}
           ALLOWED_OWNER_IDS: ${{ vars.HOSTED_ALLOWED_OWNER_IDS }}
           PROBE_REPOSITORY_ID: ${{ github.repository_id }}
@@ -591,13 +753,125 @@ jobs:
           SERVING: ${{ steps.switches.outputs.serving }}
         run: |
           set -euo pipefail
-          if [ -z "${CLOUDFLARE_API_TOKEN}" ] || [ -z "${CLOUDFLARE_ACCOUNT_ID}" ]; then
-            echo "::error title=Deploy refused::The hosted-production environment lacks the secret CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID."
-            exit 1
+          fail() { echo "::error title=Deploy refused::$1"; exit 1; }
+          # Written here, never read from a setting, so no setting can send this job's OpenID Connect
+          # token to another address, or have one minted for another audience.
+          infisical=https://infisical.nemar.org
+          audience=orcid-mock-hosted-deploy
+          folder=/orcid-mock-hosted/deploy
+          user_agent="orcid-mock-deploy (+https://github.com/nemarOrg/orcid-mock)"
+          [[ "${INFISICAL_IDENTITY_ID}" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]] ||
+            fail "The ${ENVIRONMENT_NAME} environment's variable INFISICAL_IDENTITY_ID must be its machine identity's id."
+          [[ "${INFISICAL_PROJECT_SLUG}" =~ ^[a-z0-9][a-z0-9-]{0,63}$ ]] ||
+            fail "The ${ENVIRONMENT_NAME} environment's variable INFISICAL_PROJECT_SLUG must be the Infisical project's slug."
+          if [ -z "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ] || [ -z "${ACTIONS_ID_TOKEN_REQUEST_TOKEN:-}" ]; then
+            fail "No OpenID Connect token on offer: the job lacks the id-token permission."
           fi
+
+          # One request; the credential that authorizes it comes on standard input, as a header line or
+          # as the body, never on a command line, which other processes can read. Prints the answer's body,
+          # then its status on a line of its own; nothing is written to a file.
+          send() {
+            local how="$1"
+            shift
+            if [ "${how}" = header ]; then
+              curl -sS --max-time 30 -A "${user_agent}" -H @- -w '\n%{http_code}' "$@"
+            else
+              curl -sS --max-time 30 -A "${user_agent}" -H 'Content-Type: application/json' \
+                --data-binary @- -w '\n%{http_code}' "$@"
+            fi
+          }
+          status_of() { printf '%s' "${1##*$'\n'}"; }
+          body_of() { printf '%s' "${1%$'\n'*}"; }
+          # An error answer's message, which never holds a credential, for the log.
+          message_of() { body_of "$1" | jq -r '.message // empty' 2> /dev/null | head -c 300 || true; }
+
+          # GitHub's OpenID Connect token for the deploy's own audience. The request variables are then
+          # unset in this shell, which tidies but does not hide them: /proc keeps the environment this
+          # step started with, which Wrangler and its children, the same user, could read.
+          reply="$(printf 'Authorization: Bearer %s\n' "${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" |
+            send header "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=${audience}")" ||
+            fail "GitHub issued no OpenID Connect token for the audience ${audience}."
+          unset ACTIONS_ID_TOKEN_REQUEST_TOKEN ACTIONS_ID_TOKEN_REQUEST_URL
+          [ "$(status_of "${reply}")" = 200 ] ||
+            fail "GitHub answered $(status_of "${reply}") to the OpenID Connect token request."
+          oidc="$(body_of "${reply}" | jq -r '.value // empty' 2> /dev/null || true)"
+          [[ "${oidc}" =~ ^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$ ]] ||
+            fail "GitHub's OpenID Connect reply is not a JSON Web Token."
+          echo "::add-mask::${oidc}"
+
+          # Revokes the Infisical access token when the step ends, whatever its result (Infisical's
+          # POST /api/v1/auth/token/revoke); a deploy that cannot revoke it fails, so it is never missed.
+          access=""
+          revoke() {
+            local result=$? reply
+            [ -n "${access}" ] || exit "${result}"
+            if reply="$(printf '{"accessToken":"%s"}' "${access}" | send body -X POST "${infisical}/api/v1/auth/token/revoke")" &&
+              [ "$(status_of "${reply}")" = 200 ]; then
+              echo "Revoked the Infisical access token."
+            else
+              if [ "${result}" = 0 ]; then
+                echo "::error title=Infisical::The deploy itself succeeded, but the Infisical access token was not revoked ($(status_of "${reply:-}") $(message_of "${reply:-}")); it lives at most 600 seconds."
+                result=1
+              else
+                echo "::error title=Infisical::The access token was not revoked ($(status_of "${reply:-}") $(message_of "${reply:-}")), and the deploy itself exited ${result}; it expires within 10 minutes on its own."
+              fi
+            fi
+            exit "${result}"
+          }
+          trap revoke EXIT
+
+          # Log in as this environment's machine identity (Infisical's OIDC Auth,
+          # POST /api/v1/auth/oidc-auth/login), which admits only this repository's job in this
+          # environment, on its own refs and events (ADR 0026).
+          reply="$(printf '{"identityId":"%s","jwt":"%s"}' "${INFISICAL_IDENTITY_ID}" "${oidc}" |
+            send body -X POST "${infisical}/api/v1/auth/oidc-auth/login")" ||
+            fail "Infisical at ${infisical} did not answer the login."
+          [ "$(status_of "${reply}")" = 200 ] ||
+            fail "Infisical refused the login with $(status_of "${reply}"): $(message_of "${reply}")"
+          access="$(body_of "${reply}" | jq -r '.accessToken // empty' 2> /dev/null || true)"
+          [[ "${access}" =~ ^[A-Za-z0-9._-]+$ ]] || { access=""; fail "Infisical's login answer holds no access token."; }
+          echo "::add-mask::${access}"
+          # The identity's token lifetimes must be at most 10 minutes, as ADR 0026 sets them; 0 is unlimited.
+          body_of "${reply}" | jq -e '(.expiresIn | type == "number") and .expiresIn > 0 and .expiresIn <= 600
+            and (.accessTokenMaxTTL | type == "number") and .accessTokenMaxTTL > 0 and .accessTokenMaxTTL <= 600' > /dev/null ||
+            fail "The ${ENVIRONMENT_NAME} machine identity's access token lives longer than 10 minutes; set its lifetime and maximum lifetime to 600 seconds."
+          echo "Logged in to Infisical as the ${ENVIRONMENT_NAME} machine identity."
+
+          # Exactly the two names, from this environment's deploy folder, with no import and no reference
+          # expanded (Infisical's GET /api/v3/secrets/raw/{secretName}), each into a variable of this shell
+          # alone and masked before anything else is printed.
+          read_secret() {
+            local reply value
+            reply="$(printf 'Authorization: Bearer %s\n' "${access}" |
+              send header --get "${infisical}/api/v3/secrets/raw/$1" \
+                --data-urlencode "workspaceSlug=${INFISICAL_PROJECT_SLUG}" \
+                --data-urlencode "environment=${INFISICAL_ENVIRONMENT}" \
+                --data-urlencode "secretPath=${folder}" \
+                --data-urlencode type=shared --data-urlencode viewSecretValue=true \
+                --data-urlencode expandSecretReferences=false --data-urlencode include_imports=false)" ||
+              fail "Infisical did not answer the read of $1."
+            [ "$(status_of "${reply}")" = 200 ] ||
+              fail "Infisical answered $(status_of "${reply}") to the read of $1 in ${INFISICAL_ENVIRONMENT}:${folder}: $(message_of "${reply}")"
+            value="$(body_of "${reply}" |
+              jq -r --arg name "$1" 'if .secret.secretKey == $name then .secret.secretValue // empty else empty end' 2> /dev/null || true)"
+            [ -n "${value}" ] && [ "${value}" = "${value%%$'\n'*}" ] ||
+              fail "Infisical's ${INFISICAL_ENVIRONMENT}:${folder} has no single-line value for $1."
+            echo "::add-mask::${value}"
+            printf -v "$2" '%s' "${value}"
+          }
+          cf_token="" cf_account=""
+          read_secret CLOUDFLARE_API_TOKEN cf_token
+          read_secret CLOUDFLARE_ACCOUNT_ID cf_account
+          [[ "${cf_token}" =~ ^[A-Za-z0-9_-]{40,200}$ ]] || fail "CLOUDFLARE_API_TOKEN in Infisical is not shaped like a Cloudflare token."
+          [[ "${cf_account}" =~ ^[0-9a-f]{32}$ ]] || fail "CLOUDFLARE_ACCOUNT_ID in Infisical is not a Cloudflare account id."
+          echo "Read CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID from ${INFISICAL_ENVIRONMENT}:${folder}."
+
+          # Wrangler gets the two in its environment alone, never as arguments. No route: the Worker's
+          # Custom Domain, attached once by the owner, stays as it is.
           echo "CREATION_ENABLED=${CREATION} SERVING_ENABLED=${SERVING}"
-          deploy/node_modules/.bin/wrangler deploy \
-            --config wrangler.hosted.toml --env "" --name "${WORKER}" \
+          CLOUDFLARE_API_TOKEN="${cf_token}" CLOUDFLARE_ACCOUNT_ID="${cf_account}" deploy/node_modules/.bin/wrangler deploy \
+            --config wrangler.hosted.toml --env "${WRANGLER_ENV}" --name "${WORKER}" \
             --var "PUBLIC_BASE_URL:https://${HOSTED_HOSTNAME}" \
             --var "CREATION_ENABLED:${CREATION}" --var "SERVING_ENABLED:${SERVING}" \
             --var "ALLOWED_OWNER_IDS:${ALLOWED_OWNER_IDS}" --var "PROBE_REPOSITORY_ID:${PROBE_REPOSITORY_ID}" \

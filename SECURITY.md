@@ -68,7 +68,7 @@ The hosted service gives each CI job a tenant of its own: a mock with its own us
 - The operator token, the hosted Worker's own `ADMIN_TOKEN`, opens no tenant; it lists the registry (digests, pseudonyms, and times, never a tenant id), deletes a tenant by the digest that the registry and the logs show, or every tenant of one owner or one creator by its pseudonym, and reads the metrics.
   The two kill switches are the variables `CREATION_ENABLED` and `SERVING_ENABLED` of each hosted environment, which only the owner writes.
   Every deploy goes through the repository's deploy workflow, behind a required reviewer on each hosted environment, whose administrators' bypass stays off; each deploy job, a pushed tag's included, reads both switches from its environment and refuses any value other than `true`, `false`, or unset.
-  The workflow's gate, a job with no environment and no secret, refuses a repository- or organization-level variable named `CREATION_ENABLED`, `SERVING_ENABLED`, or `HOSTED_ALLOWED_OWNER_IDS`, which a deploy job would otherwise read where its environment has none, and checks the environment's required reviewer, that admin bypass is off, and its exact deployment branch and tag policy names.
+  The workflow's gate, a job with no environment and no secret, refuses a repository- or organization-level variable named `CREATION_ENABLED`, `SERVING_ENABLED`, `HOSTED_ALLOWED_OWNER_IDS`, `INFISICAL_IDENTITY_ID`, or `INFISICAL_PROJECT_SLUG`, which a deploy job would otherwise read where its environment has none, and checks the environment's required reviewer, that admin bypass is off, and its exact deployment branch and tag policy names.
   Production deploys only the highest stable release tag, `vX.Y.Z` on `main`'s first-parent history and equal to the package version; a rollback is a new patch release.
   That gate runs inside the workflow it guards, so it is defense in depth: the real barriers are the release-tags ruleset, under which only the repository's admin role can create, update, or delete a `v*.*.*` tag, and each hosted environment's required reviewers.
 - A made-up or altered tenant id answers `404` and reaches no Durable Object; an expired id reaches its own object, which answers `404` and writes nothing ([ADR 0013](.context/decisions/0013-tenancy-and-issuer-urls.md)), and so does a valid id that was never provisioned.
@@ -77,7 +77,7 @@ The hosted service gives each CI job a tenant of its own: a mock with its own us
 
 The hosted Workers run on a Cloudflare account that other projects share, among them the Neuroelectromagnetic Data Archive and Tools Resource (NEMAR) and its `nemar-api` Worker.
 
-- Each hosted Worker has its own account-owned deploy token: Cloudflare's `Editor` role on that one Worker and no zone permission, expiring within 90 days and kept only in its own GitHub environment, which requires a reviewer; the deploy workflow refuses any Worker name but the two hosted ones.
+- Each hosted Worker has its own account-owned deploy token: Cloudflare's `Editor` role on that one Worker and no zone permission, expiring one year after its creation; the deploy workflow refuses any Worker name but the two hosted ones.
   A deploy places no route: the owner creates each hosted Worker once by hand and attaches its hostname once as a Custom Domain, which a deploy leaves in place.
   Such a token cannot create, change, or delete another Worker or read its secrets, and the staging token cannot deploy production.
   The residual risk is in bindings, which need no permission on the bound resource: a compromised hosted deploy could bind any key-value, object-storage, or database resource of the account and read or write another project's data, a risk accepted with the shared account.
@@ -94,6 +94,24 @@ The hosted Workers run on a Cloudflare account that other projects share, among 
   Refused requests are kept cheap: once a tenant's object has refused a request for its budget, each Worker isolate that saw it refuses that tenant itself until the window ends, a made-up id costs one Worker request and no object, and a rate-limiting rule on the dedicated zone blocks any client address above 200 requests in 10 seconds, for 10 seconds, before the Worker runs.
   One source that stays below that rule, with made-up ids, costs Worker requests only: at most about 1.7 million a day and about 15 US dollars a month.
   The notification and the kill switches cover that source and a flood spread over many addresses; the rule's threshold is not lower, because parallel CI suites from one runner must pass it.
+
+### Where the hosted secrets live
+
+The deploy tokens, the account id, and the hosted Workers' `TENANT_ID_KEY` and `ADMIN_TOKEN` live in NEMAR's project in a self-hosted Infisical instance, not in GitHub, which holds no hosted secret ([ADR 0026](.context/decisions/0026-hosted-secrets-infisical.md)).
+
+- Each hosted environment has a machine identity of its own that logs in only with a GitHub Actions OpenID Connect token for the audience `orcid-mock-hosted-deploy` whose subject names this repository's job in that environment, from this deploy workflow, on that environment's refs and events, on a GitHub-hosted runner.
+  GitHub names an environment in a token's subject only for a job that declares it, and runs that job only after the environment's reviewer approves, so no job before approval, and no other job, workflow, or repository, can log in.
+  The identity's access token lives at most 10 minutes and 2 uses, the two reads (the instance's revoke route needs no authorization, so it uses none), and the deploy revokes it when its step ends; its role reads only the environment's deploy folder, with the token and the account id, and never the folder that holds the Worker secrets.
+- The deploy step's own shell holds the two values, masked in the log, and passes them to Wrangler in its environment; they never reach `GITHUB_ENV`, `GITHUB_OUTPUT`, a file, or a later step.
+  The instance's address is written in the workflow, so no setting can send the job's token to another server.
+  Any step of an approved deploy job, its pinned actions and their post steps included, could request a token while the job runs; the install steps run without the request variables only as defense in depth, because earlier steps receive them, a process an install leaves running can outlive its step, and Wrangler and its children can read the deploy step's starting environment.
+  The real limit is the identity's bound claims, its role, which reads only the deploy folder, and the environment's reviewer approval, so such a token reaches nothing that Wrangler's dependencies do not already hold during the deploy.
+- The trust base is wider than GitHub's: every administrator of the Infisical instance and of NEMAR's project (the owner and NEMAR's project administrators) can read both deploy tokens and both Worker secrets.
+  So can an organization-Admin machine identity, which the owner keeps by decision as the operator credential of NEMAR's Infisical scripts, in a file of mode 0600 on an operations host, used by no running service: it can read both `/orcid-mock-hosted` folders, the Free plan cannot pin it to an address, and its use leaves no record; the owner kept the one-year token lifetime with it unnarrowed.
+  The instance runs Infisical's Free plan, on which its Audit Logs page is not available, so identity logins, secret reads, and changes to an identity cannot be reviewed today; reviewing them needs a paid plan.
+  The review that remains is the Cloudflare account's audit log, read at each rotation for deployments of the two hosted Workers and changes to their tokens that no approved deploy explains.
+  A token is rotated at once on any suspected exposure, whenever those administrators change, and whenever the Admin identity's credential may have leaked or changes hands.
+- While Infisical is down, nothing deploys; serving is then stopped without a deploy, by a firewall rule on the dedicated zone that blocks the hosted hostname, after the environment's `SERVING_ENABLED` is set to `false` (`RELEASING.md`, "How to stop serving without a deploy").
 
 ### Open redirects
 
