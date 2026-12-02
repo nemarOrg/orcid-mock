@@ -406,3 +406,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-01T20:16-08:00 | C6 waits on the owner's domain purchase; nothing else ready (A5.10 from 2026-12-05) |
 | 2026-12-01T21:16-08:00 | quiet: C6 waits on the owner's domain |
 | 2026-12-01T22:57-08:00 | quiet: C6 waits on the owner's domain |
+| 2026-12-01T23:59-08:00 | quiet: C6 waits on the owner's domain |
