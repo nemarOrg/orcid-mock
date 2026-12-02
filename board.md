@@ -19,8 +19,8 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | Manager id | mba-claude-opus |
 | State | running |
 | Cadence | 30m with workers running, 60m waiting on people |
-| Last tick | 2026-12-01T16:47-08:00 |
-| Next tick | 2026-12-01T17:47-08:00 |
+| Last tick | 2026-12-01T18:20-08:00 |
+| Next tick | 2026-12-01T18:50-08:00 |
 | Stop when | every step done, or all remaining work waits on the owner |
 | Created | 2026-11-28T14:33-08:00 |
 
@@ -108,24 +108,14 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | A5.8 | [Docs follow-ups after 1.1.0](../orcid-mock-plan/.context/plans/production/cards/A5.8.md) | - | worker-light | network | claude-worker | done | - | 149 | r1 merge, nits plus lead-c1-2 widening; manager verified | 2026-12-01T01:06 | 2h | merged 990e14c (#149) |
 | C10 | [Creation authorization by owner allowlist](../orcid-mock-plan/.context/plans/production/cards/C10.md) | - | worker-hard | network | claude-worker | done | C3, C5 | 162 | - | 2026-12-01T11:44 | 1d | merged #162 into Epic C (2de9f97, 1244 pass, 16/16); manager verified round 1 (header strip, fail-closed renewal); policy caps wording to QP2 |
 | C11 | [Redirect interstitial](../orcid-mock-plan/.context/plans/production/cards/C11.md) | - | worker-hard | network | claude-worker | done | C2 | 160 | r1 panel 2: no security or correctness defect; rebase plus 5 small fixes | 2026-12-01T11:44 | 1d | merged #160 into Epic C (head 50fa742, 1221 pass, checks green); manager verified round 1 |
-| C12 | [A tenant deletes itself](../orcid-mock-plan/.context/plans/production/cards/C12.md) | - | worker-light | network | - | active | C10 | - | - | 2026-12-01T16:47-08:00 | 4h | fix round 1 sent (QP3, storage-failure tombstone, probe retry, 5 tests, ADR 0015, RELEASING, README); then manager verifies and merges |
-| C13 | [Hosted hardening](../orcid-mock-plan/.context/plans/production/cards/C13.md) | - | worker | network | - | review | C10, C11 | - | - | 2026-12-01T16:47-08:00 | 4h | r1 fix first (Medium auth: repo/org var fallback enforceable in gate); lead re-ruling lead-c13b, then fix round |
+| C12 | [A tenant deletes itself](../orcid-mock-plan/.context/plans/production/cards/C12.md) | - | worker-light | network | claude-worker | active | C10 | 164 | - | 2026-12-01T16:47-08:00 | 4h | fix round 1 sent (QP3, storage-failure tombstone, probe retry, 5 tests, ADR 0015, RELEASING, README); then manager verifies and merges |
+| C13 | [Hosted hardening](../orcid-mock-plan/.context/plans/production/cards/C13.md) | - | worker | network | claude-worker | review | C10, C11 | 163 | - | 2026-12-01T16:47-08:00 | 4h | r1 fix first (Medium auth: repo/org var fallback enforceable in gate); lead re-ruling lead-c13b, then fix round |
 | A5.9 | [Dependency round](../orcid-mock-plan/.context/plans/production/cards/A5.9.md) | - | worker-light | network | claude-worker | done | - | 161 | r1 merge, 4 follow-ups | 2026-12-01T11:55 | 2h | merged a8e523e (#161) |
 
 ## Questions
 
 | ID | Step | Question | Options | Default | Needed by | State | Answer |
 |---|---|---|---|---|---|---|---|
-| Q0 | P0 | Approve the plan as written: budgets (30 agents/day, 10 advisor consults), parity (no Sonnet; Fable only on 0.6 triggers), merge authority (section 0.4)? | Approve as written (Recommended) / Approve with changes you state / Not yet | none | 2026-11-30T17:00 | closed | Approve as written (owner, 2026-11-28T14:42-08:00) |
-| Q1 | A2.1 | Does the npm organization nemarorg exist under your control? | It exists, proceed (Recommended) / Create the free org nemarorg on npmjs.com now / Rename the scope before anything is public | none | 2026-12-01T17:00 | closed | We have it on ../nemar-cli, the same org will make this (the npm account behind nemar-cli owns the packages; A2.1 confirms the @nemarorg scope) (owner, 2026-11-28T14:42-08:00) |
-| Q2 | A3.2 | How are the two npm packages first created at rc.1 (plan D5)? | By hand: bun publish with interactive 2FA, no token kept (Recommended) / By hand with a 7-day bypass token, deleted after / By hand with the npm CLI (npm login, npm publish --otp) | none | 2026-12-01T17:00 | closed | I make oidc for it (owner configures npm trusted publishing; OIDC from rc.1 if npm allows it before the package exists, else a minimal hand creation) (owner, 2026-11-28T14:42-08:00) |
-| Q3 | A4.1 | May the Release workflow's npm job use the npm CLI (publish, dist-tag), the one exception to Bun-only (ADR 0010)? | Yes, with trusted publishing (Recommended) / Stage-only tokens: npm stage publish plus your 2FA per release / Wait for bun OIDC (automated npm releases stop ~January 2027) | none | 2026-12-02T17:00 | closed | Yes: npm CLI with trusted publishing in the release npm job (ADR 0010) (owner, 2026-11-28T14:42-08:00) |
-| Q4 | B1 | Where do paths 3 and 4 run, and does Epic B start now (plan D2, D7)? | Cloudflare, start now: own branch, Track A first, nothing on main before v1.0.0 (Recommended) / Cloudflare, hold Epic B until v1.0.0 / A container on NEMAR infrastructure (lead re-plans) | none | 2026-11-30T17:00 | closed | Cloudflare, Epic B starts now, nothing on main before v1.0.0; NEMAR infra if CPU time is high (revisit at CP2) (owner, 2026-11-28T14:42-08:00) |
-| Q5 | A5.1 | What does 1.0.0 promise about change (plan D15)? | README Versioning names the public surface; additive changes and fidelity fixes are minors in release notes; latest minor gets security fixes (Recommended) / Same, but response-changing fidelity fixes are majors / No written policy | none | 2026-12-07T17:00 | closed | Minor for fixes (README Versioning; additive and fidelity fixes are minors; latest minor gets security fixes) (owner, 2026-11-28T14:42-08:00) |
-| Q11 | - | A4.1: may ADR 0010's npm exception also cover installing npm 11.21.3 (exact, immutable) in the release npm job, since no Node 24 release yet bundles npm 11.21 (needed to move dist-tags under trusted publishing)? | Accept exact npm 11.21.3 (Recommended) / Bundled npm, owner moves next by hand / Wait for a Node 24 bundling npm 11.21 | none | 2026-12-01 | closed | Accept exact npm 11.21.3 (owner, 2026-11-28T22:53-08:00) |
-| Q12 | - | On which day do you add the two npm trusted publishers? | On rc.2's tag day, in A4.3 (Recommended) / On rc.1's day; A4.3 re-adds them if rc.2 is over 2 days later / On rc.1's day with rc.2 tagged within 2 days | none | 2026-12-03T17:00 | closed | On rc.2's tag day, in A4.3 (owner, 2026-11-29T17:16-08:00) |
-| Q13 | A2.4 | What does your sandbox client-credentials reply put in orcid? Run the Q13 command (plan section 6) in your own terminal and report its one line. | null / the client id / iD: 0009-... / another string / error | none | 2026-12-01 | closed | another string (not printed) (owner, 2026-11-30T07:43-08:00) |
-| Q14 | A2.4 | Run the q13b command (lead-a24-1) in your own terminal and report its one line. | the empty string / the four letters null / facts line / error | none | 2026-12-01 | closed | withdrawn: lead-a24-2 replaced lead-a24-1, no owner action |
 | Q7 | CP2 | Who is the hosted service for, and how do they create a tenant (D11)? | CI and previews: POST /tenants with a GitHub Actions OIDC token, no public page (Recommended) / the same plus a Turnstile page / a Turnstile page only | none | 2027-01-08 | answered | CI via OIDC: POST /tenants with a GitHub Actions OIDC token, per-repository quota, admin-token renewal to a max lifetime; no public page (owner, 2026-12-01) (owner, 2026-12-01T00:02-08:00) |
 | Q8 | CP2 | Which hostname serves the hosted mode (D12)? | A dedicated registrable domain outside nemar.org (Recommended) / the workers.dev address only | none | 2027-01-08 | answered | A dedicated registrable domain outside nemar.org (owner, 2026-12-01) (owner, 2026-12-01T00:02-08:00) |
 | Q9 | CP2 | Which Cloudflare account and plan host it? | Dedicated account on Workers Paid with a billing alert and the kill switches (Recommended) / dedicated account on Free / NEMAR's existing account | none | 2027-01-08 | answered | Neither dedicated option: the existing organization Cloudflare account that hosts NEMAR and other projects; no second account (owner, 2026-12-01) (owner, 2026-12-01T00:02-08:00) |
@@ -147,8 +137,6 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 
 | ID | Time | Proposal | Why | State |
 |---|---|---|---|---|
-| P1 | 2026-11-28T19:13-08:00 | lead: tell workers to keep scratch files in a scratchpad subdirectory named after their card (shared scratchpad collided between A1.1 and B1) | A1.1 worker patch note 2026-11-28 | accepted |
-| P-auto | 2026-11-30 | owner asks that the release approval become automatic once the workflow is proven | each tag waits hours on a manual approval; changing the release environment's reviewers is a repository setting and a plan decision (runbook section 9), so it goes to the lead and owner after rc.2 | accepted |
 
 ## Agents
 
