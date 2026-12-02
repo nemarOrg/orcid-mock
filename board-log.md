@@ -415,3 +415,5 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-02T09:12-08:00 | C6 step 1 done: the owner registered the dedicated domain on the shared account |
 | 2026-12-02T09:17-08:00 | C6 step 2a: manager created orcid-mock-hosted-staging and orcid-mock-hosted from Hello World in Chrome and attached their Custom Domains; both answer 200; workers_dev=false in wrangler.hosted.toml turns off workers.dev at first deploy |
 | 2026-12-02T09:24-08:00 | owner decision: 1-year deploy tokens and Infisical for hosted secrets; lead asked to plan the ADR amendment and cards; C6 step 3 on hold |
+| 2026-12-02T09:27-08:00 | lead-inf-1 merged; advisor consult 4 on C15 running |
+| 2026-12-02T09:27-08:00 | lead-inf-1 merged 2f5bdaa: ADR 0026 plan, C15 (Infisical via GitHub OIDC), C6/C9 patched, QI1-QI5; QI5 answered by API (org and repo allow all actions); advisor consult 4 dispatched on C15 |
