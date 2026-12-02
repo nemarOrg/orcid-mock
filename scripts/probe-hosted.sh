@@ -7,9 +7,11 @@
 # GitHub Actions OpenID Connect token whose audience is the Worker's name and no stored credential
 # (Architecture Decision Record (ADR) 0015), loads the starter fixture, runs the conformance suite
 # against the tenant as the README's "Against the mock" section does, and checks that a made-up
-# tenant id answers 404. The tenant is left to expire. The token, the tenant's admin token, and its
-# id are masked before anything can print them, each after its form is checked, and nothing after
-# the token request can mint another one.
+# tenant id answers 404. It leaves the tenant's base URL and admin token in a file under
+# RUNNER_TEMP, readable by the job's user only, for the job's last step,
+# scripts/probe-hosted-delete.sh, which deletes the tenant whether or not this script passed
+# (step C12). The token, the tenant's admin token, and its id are masked before anything can print
+# them, each after its form is checked, and nothing after the token request can mint another one.
 set -euo pipefail
 
 fail() {
@@ -74,6 +76,11 @@ tenant_id="${base_url#"https://${hostname}/t/"}"
 [[ "${tenant_id}" =~ ^[0-9a-f]{64}$ ]] ||
   fail "The 201 reply's base_url is not a tenant of https://${hostname}."
 echo "::add-mask::${tenant_id}"
+# For the job's last step, which deletes the tenant; RUNNER_TEMP goes with the job, and umask 077
+# keeps the file to the job's user.
+jq -n --arg base_url "${base_url}" --arg admin_token "${token}" \
+  '{base_url: $base_url, admin_token: $admin_token}' > "${RUNNER_TEMP:-/tmp}/orcid-mock-probe-tenant.json" ||
+  fail "Could not keep the tenant for the last step, which deletes it."
 expires_at="$(jq -er .expires_at "${reply}")" || fail "The 201 reply has no expires_at."
 [[ "${expires_at}" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$ ]] ||
   fail "The 201 reply's expires_at is not an ISO 8601 time."

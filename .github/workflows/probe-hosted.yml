@@ -4,8 +4,10 @@ name: Probe hosted
 # hosted Worker whose hostname is a repository variable, scripts/probe-hosted.sh creates a tenant
 # the way any GitHub Actions job does, with a GitHub Actions OpenID Connect (OIDC) token and no
 # stored credential (Architecture Decision Record (ADR) 0015), loads the starter fixture, runs the
-# conformance suite against the tenant, and checks that a made-up tenant id answers 404. The tenant
-# is left to expire. A failed run is the uptime alert.
+# conformance suite against the tenant, and checks that a made-up tenant id answers 404. The job's
+# last step, scripts/probe-hosted-delete.sh, runs whether or not the probe passed: it checks that the
+# policy page answers 200 and deletes the tenant with its own admin token, so the tenant frees its
+# place in the probe's pool at once (step C12). A failed run is the uptime alert.
 #
 #   HOSTED_HOSTNAME_STAGING      staging's hostname, set with the staging environment
 #   HOSTED_HOSTNAME_PRODUCTION   production's, set once production is deployed
@@ -58,6 +60,12 @@ jobs:
         env:
           HOSTED_HOSTNAME: ${{ vars.HOSTED_HOSTNAME_PRODUCTION }}
         run: bash scripts/probe-hosted.sh production
+      # Whether or not the probe passed; it needs no OpenID Connect token, so it runs without one.
+      - name: Check the policy page and delete the tenant
+        if: always()
+        env:
+          HOSTED_HOSTNAME: ${{ vars.HOSTED_HOSTNAME_PRODUCTION }}
+        run: env -u ACTIONS_ID_TOKEN_REQUEST_TOKEN -u ACTIONS_ID_TOKEN_REQUEST_URL bash scripts/probe-hosted-delete.sh production
 
   staging:
     name: Probe staging
@@ -87,3 +95,8 @@ jobs:
         env:
           HOSTED_HOSTNAME: ${{ vars.HOSTED_HOSTNAME_STAGING }}
         run: bash scripts/probe-hosted.sh staging
+      - name: Check the policy page and delete the tenant
+        if: always()
+        env:
+          HOSTED_HOSTNAME: ${{ vars.HOSTED_HOSTNAME_STAGING }}
+        run: env -u ACTIONS_ID_TOKEN_REQUEST_TOKEN -u ACTIONS_ID_TOKEN_REQUEST_URL bash scripts/probe-hosted-delete.sh staging
