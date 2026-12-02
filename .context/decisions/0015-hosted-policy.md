@@ -1,6 +1,6 @@
 # Architecture Decision Record (ADR) 0015: The hosted service's policy, limits, and operations on a shared account
 
-**Status:** accepted; amends [ADR 0013](0013-tenancy-and-issuer-urls.md) and [ADR 0016](0016-fixture-size-limits.md); amended by [ADR 0024](0024-creation-allowlist.md), under which only listed GitHub owners create, each within caps of its own, with a reserved pool for the probe, in place of "Any repository may create", and the allowlist and the operator's bulk deletion replace the remedy of deleting one actor's tenants
+**Status:** accepted; amends [ADR 0013](0013-tenancy-and-issuer-urls.md) and [ADR 0016](0016-fixture-size-limits.md); amended by [ADR 0024](0024-creation-allowlist.md), under which only listed GitHub owners create, each within caps of its own, with a reserved pool for the probe, in place of "Any repository may create", and the allowlist and the operator's bulk deletion replace the remedy of deleting one actor's tenants; amended by step C12, under which a tenant's own admin token deletes it at once (Lifetime)
 **Date:** 2026-12-01
 **Owner:** Seyed Yahya Shirazi
 
@@ -62,6 +62,7 @@ There is no page for people: the only pages the hosted mode serves are the sign-
 A tenant lives 24 hours.
 `POST {tenant base URL}/__admin/renew` with its admin token moves its expiry to 24 hours from then, never past 7 days from its creation.
 At expiry its alarm deletes its storage, and a request that arrives first finds the stored expiry passed and answers `404` (ADR 0013).
+`DELETE {tenant base URL}/__admin/tenant` with its admin token deletes it before that, at once: the registry row goes first, which frees its live place and no daily one, then its storage, and it answers `204` (step C12).
 
 **Creation quotas.**
 At most 10 creations an hour per creator, counted in a limiter Durable Object keyed by the creator pseudonym (decision D11), because Cloudflare's rate-limit binding takes only periods of 10 or 60 seconds and counts approximately, per location.
@@ -75,7 +76,7 @@ The rate-limit binding is only a 60-second burst guard, 60 creations a minute pe
 - the store bounds of step B6.1 ([ADR 0012](0012-durable-object-store.md): each client keeps its newest 10,000 tokens, and expired codes and sessions are deleted as new ones are written);
 - 20 requests a second as a burst guard, the rate-limit binding at 1,200 per 60 seconds per tenant, approximate and per location;
 - and 10,000 requests in each 24-hour window counted from the tenant's creation, not per UTC day (the lead's ruling lead-c1-3), counted by the tenant object (approximate: kept in memory and written every 100 requests, so an eviction loses at most 99), past which it answers `429` with `Retry-After` until that window ends.
-  A renewal (`POST {tenant base URL}/__admin/renew`) is exempt from that budget, and from the isolates' memory of its refusals, but not from the burst guard or the admin token, so a tenant that spent its window can still be kept (the lead's ruling lead-c3-1).
+  A renewal (`POST {tenant base URL}/__admin/renew`) is exempt from that budget, and from the isolates' memory of its refusals, but not from the burst guard or the admin token, so a tenant that spent its window can still be kept (the lead's ruling lead-c3-1); so is an authorized deletion (`DELETE {tenant base URL}/__admin/tenant`), so such a tenant can still free its place (step C12).
 
 ADR 0016's two limits, 5,000 JavaScript Object Notation (JSON) values per record and 100 issues per validation, still hold.
 
@@ -121,6 +122,7 @@ Until both `TENANT_ID_KEY` and the operator `ADMIN_TOKEN` are set and valid, the
 
 **Logging.**
 One structured line per creation, renewal, deletion, expiry, and refusal, with the event, the tenant id's digest, the creator pseudonym, and the reason; never a request body, a token, fixture data, or an address, network or email.
+A tenant's deletion of itself logs `tenant_deleted` with `by: "tenant"`.
 Workers Logs keep them for their default period, 7 days on Workers Paid.
 Its invocation logs are turned off (`invocation_logs = false`, a key the pinned Wrangler 4.116.0 accepts), because each records a request's URL, which holds the tenant id and fixture iDs.
 There are no analytics.

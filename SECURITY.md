@@ -56,13 +56,15 @@ The hosted service gives each CI job a tenant of its own: a mock with its own us
   Who is listed, and every cap below, may change without notice.
   A token without a decimal `repository_owner_id` answers `401`, and one whose owner is not listed answers `403 {"error":"owner_not_allowed"}` with how to ask, before anything is spent or counted against a quota.
   A listed owner creates within the quotas: 10 creations an hour per repository; 20 live tenants and 60 creations a day per owner; and 98 live tenants and 292 creations a day for everyone, beside a reserved pool of 2 live tenants and 8 creations a day, each living 1 hour, that only the project's own uptime probe, its scheduled workflow on `main`, can use, with a burst guard of its own and without the hourly quota per repository, so that nothing else, its own owner and repository included, can lock the probe out.
-  Past any of them the creation answers `429` with `Retry-After` and the quota's scope (`creator`, `owner_live`, `owner_daily`, `live`, `daily`, `pool_live`, or `pool_daily`), and creates nothing; the quotas are counted by the repository and owner ids of the verified token, so no header, address, or location changes whose quota a creation uses, and an expired or deleted tenant frees its live place at once.
+  Past any of them the creation answers `429` with `Retry-After` and the quota's scope (`creator`, `owner_live`, `owner_daily`, `live`, `daily`, `pool_live`, or `pool_daily`), and creates nothing; the quotas are counted by the repository and owner ids of the verified token, so no header, address, or location changes whose quota a creation uses, and an expired or deleted tenant frees its live place at once, though never a place in a day's creations.
   A request without a Bearer value shaped like a token answers `401` at once and is not counted; a burst guard of 60 creations a minute per owner, approximate and counted per Cloudflare location, answers `429` once the token is verified and its owner is listed, so only a listed owner can spend it, and only its own.
   It gets the tenant's base URL and admin token once; the service keeps only the token's SHA-256 digest and two pseudonyms, hash-based message authentication codes (HMAC) of the repository id and of the owner id under keys derived from the secret `TENANT_ID_KEY`, which nobody without that secret can link to the repository or the owner.
 - Anyone who has a tenant's URL can use its OAuth flow and record API, sign in as any of its fixture users, and read whatever its fixture makes public, as with the self-hosted Worker above.
   The tenant id is the only thing that keeps others out, so a tenant URL printed in a public CI log is public; keep fixture data fictional.
 - Only a tenant's admin token opens its admin API, and it opens no other tenant and no operator endpoint.
   A renewal also needs the tenant's owner to be listed still: once it is not, a renewal with the admin token answers `403 owner_not_allowed`, and the tenant ends at its expiry; a renewal without it answers `401` and learns nothing of the owner.
+  `DELETE {base URL}/__admin/tenant` with the tenant's admin token deletes the tenant and its registry row at once and answers `204`, freeing the live place it held under its own owner's caps, or the probe's pool's, and everyone's; another tenant's token and the operator token answer `401` there.
+  The project's own uptime probe deletes its tenant this way after every run, whether or not the run passed.
 - The operator token, the hosted Worker's own `ADMIN_TOKEN`, opens no tenant; it lists the registry (digests, pseudonyms, and times, never a tenant id), deletes a tenant by the digest that the registry and the logs show, or every tenant of one owner or one creator by its pseudonym, and reads the metrics.
   The two kill switches are the variables `CREATION_ENABLED` and `SERVING_ENABLED` of each hosted environment, which only the owner writes.
   Every deploy goes through the repository's deploy workflow, behind a required reviewer on each hosted environment, whose administrators' bypass stays off; each deploy job, a pushed tag's included, reads both switches from its environment and refuses any value other than `true`, `false`, or unset.
@@ -140,12 +142,12 @@ It then lists these items, which this list copies word for word:
 - Anyone who has a tenant's web address can use the tenant, sign in as its users, and read what it makes public, so a tenant's web address printed in a public log is public.
 - The service is best effort, with no service-level objective and no support hours: it may be slow, change, or stop at any time, and nothing in it is backed up.
 - A tenant, and everything in it, is deleted when its lifetime ends: 24 hours after its creation, or later if it is renewed, and never more than 7 days after it.
-  A tenant used for abuse is deleted at once.
+  Its own admin token can delete it at any time before that, and a tenant used for abuse is deleted at once.
 - Only GitHub owners, accounts or organizations, on the service's list can create tenants: nemarOrg at launch.
   To ask for another owner to be listed, open an issue in the repository.
 - The operator may change the caps and who may create tenants, delete any tenant, or stop creating or serving tenants at any time, without notice.
 - Each tenant holds at most 200 users and 5 clients, takes request bodies of at most 256 kibibytes, and answers at most 10,000 requests in each 24 hours from its creation.
-  Creation has caps for each owner and for the service as a whole, and a few places are kept for the service's own uptime probe.
+  Creation has caps for each owner (20 live tenants and 60 creations a Coordinated Universal Time (UTC) day) and for the service as a whole, and a few places are kept for the service's own uptime probe.
   A fixture that orcid-mock loads elsewhere can be refused here.
 - Do not use a tenant to send people to other sites, to pass as ORCID or anyone else, or to collect information about anyone.
 - The service's own logs hold no request body, token, or network address.

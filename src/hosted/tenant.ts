@@ -9,11 +9,14 @@
 // store creates its schema (ADR 0012). Its alarm, set at its expiry, deletes its storage with
 // `deleteAll` and then tells the directory, so a failure leaves the registry row in sight, which the
 // directory's sweep removes once it is an hour past its expiry;
-// `POST {base URL}/__admin/renew`, with the tenant's admin token, moves the expiry and the alarm.
+// `POST {base URL}/__admin/renew`, with the tenant's admin token, moves the expiry and the alarm;
+// `DELETE {base URL}/__admin/tenant`, with the same token, removes the registry row and deletes the
+// storage at once, so a job that is done with its tenant frees its live place (step C12).
 // While the storage is being deleted, every request answers 404 and no renewal is taken.
-// Each live request but a renewal counts against the tenant's budget, 10,000 in each 24-hour window
-// from its creation, past which it answers 429 until the window ends (ADR 0015, step C3).
-import { adminRefusal, withAdminGate } from "../admin-gate";
+// Each live request but an authorized renewal or deletion counts against the tenant's budget,
+// 10,000 in each 24-hour window from its creation, past which it answers 429 until the window ends
+// (ADR 0015, step C3).
+import { adminRefusal, refusalResponse, withAdminGate } from "../admin-gate";
 import type { FetchHandler } from "../app";
 import { createMockApp } from "../bootstrap";
 import type { CoreConfig } from "../config";
@@ -42,6 +45,20 @@ export const HOSTED_FIXTURE_LIMITS = { users: 200, clients: 5 } as const;
 
 /** The renewal route, under the tenant's base URL; orcid-mock's own, with no ORCID counterpart. */
 export const RENEW_PATH = "/__admin/renew";
+
+/**
+ * The route with which a tenant deletes itself, `DELETE` under the tenant's base URL, with its own
+ * admin token; orcid-mock's own, with no ORCID counterpart (step C12).
+ */
+export const SELF_DELETE_PATH = "/__admin/tenant";
+
+/** Whether a request, by its method and raw path, is a tenant's renewal. */
+export const isRenewal = (method: string, path: string): boolean =>
+  method === "POST" && path === RENEW_PATH;
+
+/** Whether a request, by its method and raw path, is a tenant's deletion of itself. */
+export const isSelfDeletion = (method: string, path: string): boolean =>
+  method === "DELETE" && path === SELF_DELETE_PATH;
 
 /** The table that holds what the creation stored; the store's own tables are ADR 0012's. */
 const TENANT_TABLE = "hosted_tenant";
@@ -219,6 +236,11 @@ export class HostedTenant {
   /** Set while the storage is being deleted, at expiry or by the operator. */
   #ending = false;
   /**
+   * Set for good once a self-deletion has removed the registry row, whatever the storage deletion
+   * then does, so this instance never serves the tenant again (step C12).
+   */
+  #deleted = false;
+  /**
    * The digest of a tenant whose storage the alarm deleted but whose expiry the directory has not
    * heard of yet, so that a retried alarm in this same instance can still tell it; best effort,
    * since it is not stored, and the directory's sweep covers what it misses.
@@ -226,7 +248,10 @@ export class HostedTenant {
   #unreported: string | null = null;
   /** The budget count; undefined until read with the record. */
   #usage: Usage | undefined;
-  /** Renewals run one after another, so that each starts from the expiry the last one set. */
+  /**
+   * Renewals and self-deletions run one after another, so that each starts from the expiry the last
+   * one set, and none runs halfway through a deletion.
+   */
   #renewals: Promise<unknown> = Promise.resolve();
 
   constructor(storage: HostedStorage, opts: HostedTenantOptions) {
@@ -253,17 +278,28 @@ export class HostedTenant {
           this.#log.warn("internal_header_received", { tenant: record?.digest ?? null, name });
         }
       }
-      if (record === null || this.#ending || now >= record.expires_ms) {
+      if (record === null || this.#gone() || now >= record.expires_ms) {
         return tenantNotFound();
       }
       // The raw path, as the entry compares it, so no request has to build the app to learn it.
-      const renewal = request.method === "POST" && requestTarget(request.url).path === RENEW_PATH;
-      // Only an authorized renewal is exempt from the budget (lead-c3-1); every other request,
-      // an unauthorized renewal included, spends it, or is refused before the app is built.
-      const authorized = renewal && (await this.#renewalAuthorized(request, record));
+      const path = requestTarget(request.url).path;
+      const renewal = isRenewal(request.method, path);
+      const deletion = isSelfDeletion(request.method, path);
+      // The admin gate's verdict on a renewal or a deletion, made here before the budget.
+      const refusal = renewal || deletion ? await this.#adminCheck(request, record, path) : null;
+      // Only an authorized renewal or deletion is exempt from the budget (lead-c3-1), so a tenant
+      // that spent it can still be renewed or deleted; every other request, an unauthorized
+      // renewal or deletion included, spends it, or is refused before the app is built.
+      const authorized = (renewal || deletion) && refusal === null;
       if (!authorized) {
         const refused = this.#spend(record, now);
         if (refused !== null) return refused;
+      }
+      if (deletion) {
+        // Another tenant's token, or the operator's, answers the admin gate's 401.
+        if (refusal !== null) return refusalResponse(refusal);
+        route = "delete";
+        return await this.#deleteSelf();
       }
       // An authorized renewal whose owner is no longer listed, as the entry decided, is refused
       // (finding L2, ADR 0024); only after the admin token, so a renewal without it learns
@@ -365,7 +401,7 @@ export class HostedTenant {
     }
     const record = this.#stored();
     if (record === null) return;
-    if (Date.now() < record.expires_ms) {
+    if (!this.#deleted && Date.now() < record.expires_ms) {
       // The tenant lives on (a renewal moved its expiry), so its count is written now too.
       this.#writeUsage();
       await this.#storage.setAlarm(record.expires_ms);
@@ -424,23 +460,99 @@ export class HostedTenant {
    */
   budget(): BudgetUsage | null {
     const record = this.#stored();
-    if (record === null || this.#ending) return null;
+    if (record === null || this.#gone()) return null;
     const usage = this.#currentUsage(record, Date.now());
     return { window: usage.window, used: usage.used, refused: usage.refused };
   }
 
   /**
-   * Whether a renewal passes the admin gate that will answer it (ADR 0014): the same Origin, Host,
-   * and token checks, made here before the budget, so that only the tenant's own admin can renew
-   * past it. A renewal that fails them spends the budget like any request, and the gate refuses it.
+   * Why the admin gate refuses a renewal or a deletion, or null when it passes (ADR 0014): the same
+   * Origin, Host, and token checks as the app's admin API, made here before the budget, so that
+   * only the tenant's own admin can renew or delete past it. A request that fails them spends the
+   * budget like any request, and is refused: a renewal by the app's gate, a deletion here.
    */
-  async #renewalAuthorized(request: Request, record: TenantRecord): Promise<boolean> {
-    const refusal = await adminRefusal(
-      { method: request.method, path: RENEW_PATH, headers: request.headers },
+  #adminCheck(request: Request, record: TenantRecord, path: string) {
+    return adminRefusal(
+      { method: request.method, path, headers: request.headers },
       record.base_url,
       fromHex(record.admin_token_digest),
     );
-    return refusal === null;
+  }
+
+  /** A deletion of the tenant by its own admin, after the renewals and deletions before it. */
+  #deleteSelf(): Promise<Response> {
+    const deletion = this.#renewals.then(() => this.#deleteSelfOnce());
+    this.#renewals = deletion.catch(() => {});
+    return deletion;
+  }
+
+  /** Whether the tenant is being deleted, or a self-deletion has removed its registry row. */
+  #gone(): boolean {
+    return this.#ending || this.#deleted;
+  }
+
+  /**
+   * Removes the registry row first, which frees the tenant's live place under its owner's or the
+   * pool's caps and everyone's, and leaves every daily creation count as it was; then deletes the
+   * storage, the alarm included, and answers 204 (step C12). If the directory cannot be told,
+   * nothing changes and the deletion can be sent again. Once the row is gone the tenant is dead
+   * whatever follows: this instance answers 404 for good (`#deleted`), and a best-effort tombstone
+   * (the stored record expired, and the alarm set to now) makes an instance that replaces it answer
+   * 404 too while the alarm retries the deletion. So a storage deletion that fails answers 500, and
+   * a retry answers 204 or 404, never the tenant.
+   */
+  async #deleteSelfOnce(): Promise<Response> {
+    const record = this.#stored();
+    if (record === null || this.#gone() || Date.now() >= record.expires_ms) {
+      return tenantNotFound();
+    }
+    // Every request answers 404 from here on, and no renewal is taken.
+    this.#ending = true;
+    let removed: { creator: string; owner: string | null } | null;
+    try {
+      removed = await this.#directory().remove(record.digest);
+    } catch (error) {
+      this.#ending = false;
+      throw error;
+    }
+    this.#deleted = true;
+    if (removed === null) {
+      // The registry no longer held the tenant: an earlier deletion removed its row and then could
+      // not delete its storage, and no tombstone was written; or the operator deleted it meanwhile.
+      this.#log.warn("tenant_delete_retry", { tenant: record.digest, step: "self_delete_retry" });
+    }
+    await this.#tombstone(record);
+    await this.#deleteStorage(record.digest, "tenant_delete_failed");
+    this.#log.info("tenant_deleted", {
+      tenant: record.digest,
+      creator: removed?.creator ?? null,
+      owner: removed?.owner ?? null,
+      by: "tenant",
+    });
+    return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
+  }
+
+  /**
+   * Marks a tenant whose registry row is gone as expired, in storage, and sets its alarm to now, so
+   * that any later instance answers 404 and the alarm deletes the storage if this deletion cannot.
+   * Best effort: a failure is logged, and `#deleted` still keeps this instance from serving.
+   */
+  async #tombstone(record: TenantRecord): Promise<void> {
+    const now = Date.now();
+    try {
+      this.#sql(
+        `UPDATE ${TENANT_TABLE} SET value = ? WHERE key = ?`,
+        JSON.stringify({ ...record, expires_ms: now }),
+        TENANT_KEY,
+      );
+      await this.#storage.setAlarm(now);
+    } catch (error) {
+      this.#log.error("tenant_delete_failed", {
+        tenant: record.digest,
+        step: "tombstone",
+        ...describe(error),
+      });
+    }
   }
 
   /**
@@ -503,7 +615,7 @@ export class HostedTenant {
   /** Writes the count when it changed since it was last written. */
   #writeUsage(): void {
     const usage = this.#usage;
-    if (usage === undefined || usage.used === usage.written || this.#ending) return;
+    if (usage === undefined || usage.used === usage.written || this.#gone()) return;
     if (this.#stored() === null) return;
     this.#sql(
       `INSERT INTO ${TENANT_TABLE} (key, value) VALUES (?, ?) ` +
@@ -524,7 +636,7 @@ export class HostedTenant {
   async #renewOnce(): Promise<Response> {
     const record = this.#stored();
     const now = Date.now();
-    if (record === null || this.#ending || now >= record.expires_ms) return tenantNotFound();
+    if (record === null || this.#gone() || now >= record.expires_ms) return tenantNotFound();
     // 24 hours from now, never past 7 days from creation, and never earlier than it was.
     const expiresMs = Math.max(
       record.expires_ms,
@@ -534,7 +646,7 @@ export class HostedTenant {
     const registered = await this.#directory().renewed(record.digest, expiresMs);
     // A tenant that the registry does not hold, or that expired or was deleted meanwhile, is not
     // renewed: nothing is written, and the line says the two disagreed.
-    if (!registered || this.#record !== record || this.#ending) {
+    if (!registered || this.#record !== record || this.#gone()) {
       this.#log.warn("registry_mismatch", {
         tenant: record.digest,
         step: "renew",
