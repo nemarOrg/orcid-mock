@@ -4,7 +4,8 @@
 // page's text for what risk R13 forbids; tests/hosted-worker.test.ts serves the page in workerd.
 import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
-import { POLICY_BANNER, POLICY_ITEMS, renderPolicyPage } from "../src/hosted/policy";
+import { POLICY_BANNER } from "../src/banner";
+import { POLICY_ITEMS, renderPolicyPage } from "../src/hosted/policy";
 
 const SECURITY_MD = join(import.meta.dir, "..", "SECURITY.md");
 
@@ -114,5 +115,20 @@ describe("the policy text", () => {
       '<a href="https://github.com/nemarOrg/orcid-mock/security/advisories/new">https://github.com/nemarOrg/orcid-mock/security/advisories/new</a>.',
     );
     expect(html).toContain("a real person&#39;s name");
+  });
+});
+
+describe("the banner's module", () => {
+  test("only the hosted entry and its own modules import from src/hosted/", async () => {
+    // The sign-in page takes the banner from src/banner.ts, so paths 1 to 3 never load a hosted
+    // module (the lead's ruling lead-c13-2).
+    const src = join(import.meta.dir, "..", "src");
+    const importers: string[] = [];
+    for await (const file of new Bun.Glob("**/*.ts").scan(src)) {
+      if (file === "hosted.ts" || file.startsWith("hosted/")) continue;
+      const text = await Bun.file(join(src, file)).text();
+      if (/from "(\.\.?\/)+hosted\//.test(text)) importers.push(file);
+    }
+    expect(importers).toEqual([]);
   });
 });

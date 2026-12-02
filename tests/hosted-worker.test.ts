@@ -13,8 +13,9 @@ import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "
 import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { POLICY_BANNER } from "../src/banner";
 import { deriveTenantKeys, mintTenantId, tenantDigest, toHex } from "../src/hosted/ids";
-import { POLICY_BANNER, POLICY_ITEMS } from "../src/hosted/policy";
+import { POLICY_ITEMS } from "../src/hosted/policy";
 import { escapeHtml } from "../src/html";
 import {
   REDIRECT_SITES,

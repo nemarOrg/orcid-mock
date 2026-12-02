@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
-import { BANNER_HTML } from "../src/hosted/policy";
+import { BANNER_HTML } from "../src/banner";
 import { startTestServer, type TestServer } from "./harness";
 import {
   authorizeAs,

@@ -3,7 +3,7 @@
 // no script and no external asset, so it renders offline and under a strict
 // Content-Security-Policy, and every interpolated value is escaped. It opens with the hosted policy
 // page's banner, in every mode, so that the page cannot be taken for ORCID's (risk R13).
-import { BANNER_HTML, BANNER_STYLE } from "../hosted/policy";
+import { BANNER_HTML, BANNER_STYLE } from "../banner";
 import { escapeHtml } from "../html";
 import type { ScopeName, StoredClient, StoredUser } from "../store/types";
 
