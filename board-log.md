@@ -426,3 +426,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-02T11:18-08:00 | C15 verified by manager; #168 squash-merged into Epic C. C6 resumes at step 3 |
 | 2026-12-02T11:19-08:00 | C6 step 3: custom project roles need Infisical Enterprise (manager tried, cancelled, nothing created); C15's one-folder role cannot be built in the nemar project; lead asked to re-rule |
 | 2026-12-02T11:45-08:00 | C6 step 3 progress: two Infisical deploy projects with their deploy folders created; staging identity created (No Access, OIDC form half done, paused by another extension's popup in Chrome). C16 PR #170 opened; one reviewer |
+| 2026-12-02T11:54-08:00 | C16 verified by manager; #170 squash-merged into Epic C |
