@@ -1,7 +1,9 @@
 // The sign-in and consent page GET /oauth/authorize renders when no `login_as` skips it.
 // Real ORCID serves a single-page app here; this is orcid-mock's own minimal replacement:
 // no script and no external asset, so it renders offline and under a strict
-// Content-Security-Policy, and every interpolated value is escaped.
+// Content-Security-Policy, and every interpolated value is escaped. It opens with the hosted policy
+// page's banner, in every mode, so that the page cannot be taken for ORCID's (risk R13).
+import { BANNER_HTML, BANNER_STYLE } from "../banner";
 import { escapeHtml } from "../html";
 import type { ScopeName, StoredClient, StoredUser } from "../store/types";
 
@@ -84,10 +86,12 @@ main { max-width: 40rem; margin: 0 auto; }
 ul { padding-left: 1.25rem; }
 li { margin: 0.5rem 0; }
 button { font: inherit; padding: 0.4rem 0.8rem; margin-right: 0.5rem; }
+${BANNER_STYLE}
 </style>
 </head>
 <body>
 <main>
+  ${BANNER_HTML}
   <h1>orcid-mock sign in</h1>
   <p>This is a test double for ORCID, not the real service.
   <strong>${escapeHtml(page.client.name)}</strong> asks to access a fictional ORCID record.</p>

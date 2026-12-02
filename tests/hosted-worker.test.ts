@@ -13,8 +13,9 @@ import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "
 import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { POLICY_BANNER } from "../src/banner";
 import { deriveTenantKeys, mintTenantId, tenantDigest, toHex } from "../src/hosted/ids";
-import { POLICY_BANNER, POLICY_ITEMS } from "../src/hosted/policy";
+import { POLICY_ITEMS } from "../src/hosted/policy";
 import { escapeHtml } from "../src/html";
 import {
   REDIRECT_SITES,
@@ -451,6 +452,21 @@ describe("the policy page", () => {
     expect(strict(await worker.fetch(new URL(tenant.policy_url).pathname))).toEqual(strict(signIn));
   });
 
+  test("the sign-in page opens with the policy page's banner", async () => {
+    const tenant = await createTenant();
+    const signIn = await worker.fetch(
+      `${tenant.path}/oauth/authorize?client_id=APP-ORCIDMOCK000001&response_type=code` +
+        `&scope=%2Fauthenticate&redirect_uri=${encodeURIComponent(REDIRECT_URI)}`,
+    );
+    expect(signIn.status).toBe(200);
+    const html = await signIn.text();
+    const banner = `<p class="banner" role="note">${escapeHtml(POLICY_BANNER)}</p>`;
+    expect(html).toContain(banner);
+    expect(html.indexOf(banner)).toBeLessThan(html.indexOf("<h1>"));
+    // The same markup as the policy page's.
+    expect(await (await worker.fetch("/policy")).text()).toContain(banner);
+  });
+
   test("HEAD /policy answers the headers alone, and other methods and paths answer 404", async () => {
     const head = await worker.fetch("/policy", { method: "HEAD" });
     expect(head.status).toBe(200);
@@ -826,6 +842,48 @@ describe("the redirect interstitial", () => {
       }
     });
   }
+
+  test("every kind of answer carries nosniff, and the sign-in page and this page no referrer", async () => {
+    const site = REDIRECT_SITES.find((candidate) => candidate.name === "a code for login_as");
+    if (!site) throw new Error("no login_as site");
+    const signInPath =
+      `/oauth/authorize?client_id=${CLIENT.client_id}&response_type=code` +
+      `&scope=%2Fauthenticate&redirect_uri=${encodeURIComponent(OUTSIDE)}`;
+    const at = (path: string, init: WorkerRequestInit = {}) =>
+      worker.fetch(`${tenant.path}${path}`, init);
+    const answers: Array<[string, Pick<WorkerResponse, "headers" | "status" | "text">]> = [
+      ["creation", await createWith(await issuer.token({ repositoryId: newRepository() }))],
+      ["creation refused", await createWith(null)],
+      ["tenant admin", await at("/__admin/users", { headers: bearer(tenant.admin_token) })],
+      ["tenant admin refused", await at("/__admin/users")],
+      ["record API", await at(`/v3.0/${context.orcid}/record`)],
+      ["token endpoint error", await at("/oauth/token", { method: "POST" })],
+      ["sign-in page", await at(signInPath)],
+      ["interstitial", await site.drive(send, OUTSIDE, context)],
+      ["policy page", await worker.fetch("/policy")],
+      ["policy page HEAD", await worker.fetch("/policy", { method: "HEAD" })],
+      ["operator", await operator("/tenants/metrics")],
+      ["operator refused", await worker.fetch("/tenants/metrics")],
+      ["unknown path", await worker.fetch("/nowhere")],
+      ["unknown tenant", await worker.fetch(`/t/${"0".repeat(64)}/`)],
+    ];
+    for (const [kind, response] of answers) {
+      expect({ kind, nosniff: response.headers.get("x-content-type-options") }).toEqual({
+        kind,
+        nosniff: "nosniff",
+      });
+      const referrer = kind === "sign-in page" || kind === "interstitial" ? "no-referrer" : null;
+      if (referrer !== null) {
+        expect({ kind, referrer: response.headers.get("referrer-policy") }).toEqual({
+          kind,
+          referrer,
+        });
+      }
+      await response.text();
+    }
+    const [, signIn] = answers.find(([kind]) => kind === "sign-in page") ?? [];
+    expect(signIn?.status).toBe(200);
+  });
 
   test("the code in the page's link is exchanged at the tenant's token endpoint", async () => {
     const site = REDIRECT_SITES.find((candidate) => candidate.name === "a code for login_as");

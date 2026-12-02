@@ -23,8 +23,10 @@ name: Deploy hosted
 # Each environment requires a reviewer and holds its own Cloudflare token, which can deploy only its
 # own Worker, because the account is shared with other projects. A deploy places no route: the
 # owner attaches each Worker's hostname once as a Custom Domain, which a deploy leaves in place. The
-# kill switches CREATION_ENABLED and SERVING_ENABLED are inputs, true unless set false; a pushed
-# tag sets both true. --durable-objects-code-update-mode immediate restarts every Durable Object on
+# kill switches CREATION_ENABLED and SERVING_ENABLED are each hosted environment's variables of
+# those names, which only the owner writes, true when unset: every deploy, a pushed tag's included,
+# passes the environment's values, so no deploy can undo a switch an operator set false (the lead's
+# ruling lead-c4-2). --durable-objects-code-update-mode immediate restarts every Durable Object on
 # the new version, so a switch takes effect at once (the lead's ruling lead-b4-3). A deploy never
 # sets a TEST_ONLY_ setting, with which the Worker answers 500.
 #
@@ -33,6 +35,9 @@ name: Deploy hosted
 # repository's id as PROBE_REPOSITORY_ID, whose probe workflow on main alone creates in the reserved
 # pool (ADR 0024). Both are public ids, which the step's environment shows in the run's log;
 # Wrangler lists them as hidden, and the Worker logs only pseudonyms.
+# The gate refuses to run while a repository or organization variable named CREATION_ENABLED,
+# SERVING_ENABLED, or HOSTED_ALLOWED_OWNER_IDS exists, because a deploy job would read it where its
+# environment has none.
 #
 # The deploy's Wrangler is the exact version in deploy/package.json and deploy/bun.lock, apart from
 # the repository's own test pin (ADR 0011); the install steps hold no token.
@@ -49,14 +54,6 @@ on:
           - staging
           - production
         default: staging
-      creation:
-        description: CREATION_ENABLED, the kill switch for creating tenants
-        type: boolean
-        default: true
-      serving:
-        description: SERVING_ENABLED, the kill switch for every tenant request
-        type: boolean
-        default: true
       dry-run:
         description: Build with the same arguments and upload nothing; uses no environment and no secret
         type: boolean
@@ -79,8 +76,6 @@ jobs:
       target: ${{ steps.gate.outputs.target }}
       worker: ${{ steps.gate.outputs.worker }}
       wrangler-env: ${{ steps.gate.outputs.wrangler-env }}
-      creation: ${{ steps.gate.outputs.creation }}
-      serving: ${{ steps.gate.outputs.serving }}
     steps:
       # Every branch and tag, for the first-parent and highest-tag checks; nothing is installed.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -92,8 +87,12 @@ jobs:
         env:
           INPUT_ENVIRONMENT: ${{ inputs.environment }}
           INPUT_DRY_RUN: ${{ inputs.dry-run }}
-          INPUT_CREATION: ${{ inputs.creation }}
-          INPUT_SERVING: ${{ inputs.serving }}
+          # This job has no environment, so these read only repository and organization variables,
+          # which a deploy job would fall back to where its environment has none: each must be
+          # empty (the lead's ruling lead-c13-2). Only their names are ever printed.
+          INHERITED_CREATION_ENABLED: ${{ vars.CREATION_ENABLED }}
+          INHERITED_SERVING_ENABLED: ${{ vars.SERVING_ENABLED }}
+          INHERITED_HOSTED_ALLOWED_OWNER_IDS: ${{ vars.HOSTED_ALLOWED_OWNER_IDS }}
           # Reads the hosted environment's protection; this job's token may only read.
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -102,21 +101,91 @@ jobs:
 
           # A push is a tag that the trigger admitted, so production; a dispatch says what it is.
           if [ "${GITHUB_EVENT_NAME}" = push ]; then
-            target=production dry_run=false creation=true serving=true
+            target=production dry_run=false
           elif [ "${GITHUB_EVENT_NAME}" = workflow_dispatch ]; then
             target="${INPUT_ENVIRONMENT}" dry_run="${INPUT_DRY_RUN}"
-            creation="${INPUT_CREATION}" serving="${INPUT_SERVING}"
           else
             fail "Unexpected event ${GITHUB_EVENT_NAME}."
           fi
-          for value in "${dry_run}" "${creation}" "${serving}"; do
-            [ "${value}" = true ] || [ "${value}" = false ] || fail "A switch or dry-run must be true or false."
-          done
+          [ "${dry_run}" = true ] || [ "${dry_run}" = false ] || fail "dry-run must be true or false."
+          # Each environment's deployment branch and tag policies, exactly: staging admits main and
+          # the Epic C branch, or main alone once Epic C has merged; production the release tags
+          # alone (the lead's ruling lead-c4-2). Each set is a JSON array of sorted "type:name".
+          staging_sets='[["branch:feature/issue-137-epic-hosted","branch:main"],["branch:main"]]'
+          production_sets='[["tag:v*.*.*"]]'
           case "${target}" in
-            staging) worker=orcid-mock-hosted-staging wrangler_env=staging environment=hosted-staging ;;
-            production) worker=orcid-mock-hosted wrangler_env="" environment=hosted-production ;;
+            staging)
+              worker=orcid-mock-hosted-staging wrangler_env=staging environment=hosted-staging
+              policy_sets="${staging_sets}" ;;
+            production)
+              worker=orcid-mock-hosted wrangler_env="" environment=hosted-production
+              policy_sets="${production_sets}" ;;
             *) fail "Unknown environment '${target}'." ;;
           esac
+
+          # Whether a deployment-branch-policies answer names exactly one of the sets: its policies
+          # are a list, the whole list (one page holds them all), and their names are a set's. A
+          # policy with no type predates tag policies, so it is a branch.
+          policies_match() {
+            jq -e --argjson sets "$2" '
+              (.branch_policies | type == "array")
+              and .total_count == (.branch_policies | length)
+              and (([.branch_policies[] | "\(.type // "branch"):\(.name)"] | sort) as $found
+                | any($sets[]; sort == $found))' "$1" > /dev/null
+          }
+          # The comparison checked on fixed answers first, so a broken one refuses every deploy
+          # rather than admitting one: each set itself, and near misses of it.
+          fixture() { printf '%s' "$1" > "${RUNNER_TEMP}/fixture.json"; policies_match "${RUNNER_TEMP}/fixture.json" "$2"; }
+          # An answer as GitHub gives it: the count, then the policies.
+          answer() { local IFS=,; printf '{"total_count":%d,"branch_policies":[%s]}' "$#" "$*"; }
+          b() { printf '{"name":"%s","type":"branch"}' "$1"; }
+          t() { printf '{"name":"%s","type":"tag"}' "$1"; }
+          self_check() {
+            fixture "$(answer "$(b main)" "$(b feature/issue-137-epic-hosted)")" "${staging_sets}" &&
+              fixture "$(answer "$(b main)")" "${staging_sets}" &&
+              fixture "$(answer '{"name":"main"}')" "${staging_sets}" &&
+              fixture "$(answer "$(t 'v*.*.*')")" "${production_sets}" &&
+              ! fixture "$(answer "$(b main)" "$(b '*')")" "${staging_sets}" &&
+              ! fixture "$(answer "$(b main)" "$(b main)")" "${staging_sets}" &&
+              ! fixture "$(answer "$(t main)")" "${staging_sets}" &&
+              ! fixture "$(answer "$(b feature/issue-137-epic-hosted)")" "${staging_sets}" &&
+              ! fixture "$(answer)" "${staging_sets}" &&
+              ! fixture '{}' "${staging_sets}" &&
+              ! fixture "$(answer "$(t 'v*')")" "${production_sets}" &&
+              ! fixture "$(answer "$(b 'v*.*.*')")" "${production_sets}" &&
+              ! fixture "$(answer "$(t 'v*.*.*')" "$(b main)")" "${production_sets}" &&
+              ! fixture "{\"total_count\":1,\"branch_policies\":{\"a\":$(b main)}}" "${staging_sets}" &&
+              ! fixture "{\"total_count\":2,\"branch_policies\":{\"a\":$(b main),\"b\":$(b feature/issue-137-epic-hosted)}}" "${staging_sets}" &&
+              ! fixture "{\"total_count\":2,\"branch_policies\":[$(b main)]}" "${staging_sets}" &&
+              ! fixture "{\"branch_policies\":[$(t 'v*.*.*')]}" "${production_sets}"
+          }
+          self_check ||
+            fail "The gate's policy comparison misjudged a fixed answer."
+          echo "The policy comparison passed its fixed answers."
+
+          # A deploy job's vars.X falls back to a repository or organization variable of the same
+          # name when its environment has none, which would let one admit owners or set a switch
+          # where the owner set nothing; so none may exist. The names of NAME=VALUE pairs whose
+          # value is not empty, never the values; checked on fixed pairs first.
+          nonempty_names() {
+            local pair names=()
+            for pair in "$@"; do
+              [ -z "${pair#*=}" ] || names+=("${pair%%=*}")
+            done
+            echo "${names[*]:-}"
+          }
+          [ -z "$(nonempty_names A= B=)" ] &&
+            [ "$(nonempty_names A=false B=)" = A ] &&
+            [ "$(nonempty_names A= B=1,2 C==x)" = "B C" ] &&
+            [ "$(nonempty_names A=true B=0 C=' ')" = "A B C" ] ||
+            fail "The gate's check of inherited variables misjudged a fixed answer."
+          inherited="$(nonempty_names \
+            "CREATION_ENABLED=${INHERITED_CREATION_ENABLED}" \
+            "SERVING_ENABLED=${INHERITED_SERVING_ENABLED}" \
+            "HOSTED_ALLOWED_OWNER_IDS=${INHERITED_HOSTED_ALLOWED_OWNER_IDS}")"
+          [ -z "${inherited}" ] ||
+            fail "A repository or organization variable is set for ${inherited}; delete it, because a deploy job would read it where its environment has none. Set it on each hosted environment instead."
+          echo "No repository or organization variable is set for CREATION_ENABLED, SERVING_ENABLED, or HOSTED_ALLOWED_OWNER_IDS."
 
           # wrangler.hosted.toml names this environment's Worker and has no binding kind but Durable
           # Objects of the Worker's own classes, migrations that only create those classes, vars,
@@ -185,30 +254,55 @@ jobs:
           [ -z "${problems}" ] || fail "wrangler.hosted.toml: ${problems}"
 
           # The environment's protection, read through the API and never written: a required
-          # reviewer, a deployment branch or tag policy, and admin bypass off. Only rule types and
-          # counts are logged.
-          protection() {
-            local reply="${RUNNER_TEMP}/environment.json" status
-            status="$(curl -sS --max-time 30 -o "${reply}" -w '%{http_code}' \
+          # reviewer, custom deployment branch and tag policies whose names are exactly the
+          # environment's set, and admin bypass off. Only rule types, counts, and the policies'
+          # names, which are public refs, are logged.
+          get() {
+            curl -sS --max-time 30 -o "$2" -w '%{http_code}' \
               -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" \
-              "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/environments/${environment}")"
+              "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/environments/${environment}$1"
+          }
+          # protection's lines as one, for an annotation, with its status.
+          protection_line() {
+            local out status=0
+            out="$(protection)" || status=$?
+            printf '%s' "${out//$'\n'/; }"
+            return "${status}"
+          }
+          protection() {
+            local reply="${RUNNER_TEMP}/environment.json" policies="${RUNNER_TEMP}/policies.json" status
+            status="$(get "" "${reply}")"
             if [ "${status}" != 200 ]; then
               echo "${environment}: GET answered ${status}"
               return 1
             fi
-            jq -r --arg name "${environment}" '
+            status="$(get "/deployment-branch-policies?per_page=100" "${policies}")"
+            if [ "${status}" != 200 ]; then
+              echo "${environment}: GET of its deployment branch policies answered ${status}"
+              return 1
+            fi
+            jq -r --arg name "${environment}" --slurpfile policies "${policies}" '
               "\($name): rules \([.protection_rules[]?.type] | sort | join(","))"
               + "; reviewers \([.protection_rules[]? | select(.type == "required_reviewers") | .reviewers | length] | add // 0)"
-              + "; admin bypass \(if .can_admins_bypass == false then "off" else "on" end)"' "${reply}"
+              + "; admin bypass \(if .can_admins_bypass == false then "off" else "on" end)"
+              + "; policies \([$policies[0].branch_policies[]? | "\(.type // "branch"):\(.name)"] | sort | join(",") | if . == "" then "none" else . end)"' "${reply}"
             jq -e '
               any(.protection_rules[]?; .type == "required_reviewers" and (.reviewers | length) > 0)
               and any(.protection_rules[]?; .type == "branch_policy")
-              and .can_admins_bypass == false' "${reply}" > /dev/null
+              and .deployment_branch_policy.custom_branch_policies == true
+              and .can_admins_bypass == false' "${reply}" > /dev/null || return 1
+            policies_match "${policies}" "${policy_sets}" || {
+              echo "${environment}: its policies are not exactly $(jq -r 'map(join(",")) | join(" or ")' <<< "${policy_sets}")"
+              return 1
+            }
           }
+
+          # The kill switches are each environment's variables, which only its deploy job can read:
+          # the run's token cannot (GitHub's API answers 403), so the gate never decides them.
 
           if [ "${dry_run}" = true ]; then
             # A dry run uses no environment, so it only reports what a real deploy would find.
-            if summary="$(protection)"; then
+            if summary="$(protection_line)"; then
               echo "::notice title=Dry run::${summary}: a real deploy would pass this check."
             else
               echo "::notice title=Dry run::${summary}: a real deploy would be refused here."
@@ -235,18 +329,20 @@ jobs:
               [ "${tag}" = "${highest}" ] ||
                 fail "${tag} is not the highest stable tag, ${highest}; production deploys only the highest, and a rollback is a new patch release."
             fi
-            summary="$(protection)" ||
-              fail "${summary}. ${environment} must exist, require a reviewer, have a deployment branch or tag policy, and keep admin bypass off."
+            summary="$(protection_line)" ||
+              fail "${summary}. ${environment} must exist, require a reviewer, have exactly its deployment branch or tag policies, and keep admin bypass off."
             echo "${summary}"
           fi
 
-          echo "Target: ${target} (${worker}); CREATION_ENABLED=${creation} SERVING_ENABLED=${serving}"
+          if [ "${target}" = dry-run ]; then
+            echo "Target: dry-run (${worker}); CREATION_ENABLED=true SERVING_ENABLED=true, because a dry run cannot read ${environment}'s variables"
+          else
+            echo "Target: ${target} (${worker}); its deploy job reads CREATION_ENABLED and SERVING_ENABLED from ${environment}'s variables"
+          fi
           {
             echo "target=${target}"
             echo "worker=${worker}"
             echo "wrangler-env=${wrangler_env}"
-            echo "creation=${creation}"
-            echo "serving=${serving}"
           } >> "${GITHUB_OUTPUT}"
 
   dry-run:
@@ -286,8 +382,10 @@ jobs:
         env:
           WORKER: ${{ needs.gate.outputs.worker }}
           WRANGLER_ENV: ${{ needs.gate.outputs.wrangler-env }}
-          CREATION: ${{ needs.gate.outputs.creation }}
-          SERVING: ${{ needs.gate.outputs.serving }}
+          # A dry run uses no environment, so it cannot read the environment's kill switches: it
+          # bundles with both true. Only a deploy job reads them (its "Read the kill switches" step).
+          CREATION: "true"
+          SERVING: "true"
           # A placeholder under .invalid, a top-level domain that can never resolve (RFC 6761).
           HOSTED_HOSTNAME: hosted.orcid-mock.invalid
           # A dry run reads no environment, so no owner list: an empty one, which allows no one.
@@ -341,6 +439,27 @@ jobs:
           [ -n "${HOSTED_HOSTNAME}" ] || fail "The hosted-staging environment has no variable HOSTED_HOSTNAME."
           [[ "${HOSTED_HOSTNAME}" =~ ^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$ ]] ||
             fail "HOSTED_HOSTNAME must be a lowercase hostname, with no scheme, port, or path."
+      # The kill switches, this environment's variables, which only the owner writes: each is true
+      # or false, and true when unset, so a deploy never undoes a switch set false (the lead's
+      # ruling lead-c4-2).
+      - name: Read the kill switches
+        id: switches
+        env:
+          CREATION_ENABLED: ${{ vars.CREATION_ENABLED }}
+          SERVING_ENABLED: ${{ vars.SERVING_ENABLED }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error title=Deploy refused::$1"; exit 1; }
+          creation="${CREATION_ENABLED:-true}" serving="${SERVING_ENABLED:-true}"
+          for value in "${creation}" "${serving}"; do
+            [ "${value}" = true ] || [ "${value}" = false ] ||
+              fail "The hosted-staging environment's variables CREATION_ENABLED and SERVING_ENABLED must be true or false, or unset."
+          done
+          echo "CREATION_ENABLED=${creation} SERVING_ENABLED=${serving}, from hosted-staging's variables (true when unset)"
+          {
+            echo "creation=${creation}"
+            echo "serving=${serving}"
+          } >> "${GITHUB_OUTPUT}"
       # The owners allowed to create (ADR 0024): checked here so that a typo fails the deploy rather
       # than the Worker, which refuses a malformed list on every request. The step reports their count.
       - name: Check the allowed owners
@@ -369,8 +488,8 @@ jobs:
           ALLOWED_OWNER_IDS: ${{ vars.HOSTED_ALLOWED_OWNER_IDS }}
           PROBE_REPOSITORY_ID: ${{ github.repository_id }}
           WORKER: ${{ needs.gate.outputs.worker }}
-          CREATION: ${{ needs.gate.outputs.creation }}
-          SERVING: ${{ needs.gate.outputs.serving }}
+          CREATION: ${{ steps.switches.outputs.creation }}
+          SERVING: ${{ steps.switches.outputs.serving }}
         run: |
           set -euo pipefail
           if [ -z "${CLOUDFLARE_API_TOKEN}" ] || [ -z "${CLOUDFLARE_ACCOUNT_ID}" ]; then
@@ -419,6 +538,27 @@ jobs:
           [ -n "${HOSTED_HOSTNAME}" ] || fail "The hosted-production environment has no variable HOSTED_HOSTNAME."
           [[ "${HOSTED_HOSTNAME}" =~ ^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$ ]] ||
             fail "HOSTED_HOSTNAME must be a lowercase hostname, with no scheme, port, or path."
+      # The kill switches, this environment's variables, which only the owner writes: each is true
+      # or false, and true when unset, so a deploy never undoes a switch set false (the lead's
+      # ruling lead-c4-2).
+      - name: Read the kill switches
+        id: switches
+        env:
+          CREATION_ENABLED: ${{ vars.CREATION_ENABLED }}
+          SERVING_ENABLED: ${{ vars.SERVING_ENABLED }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error title=Deploy refused::$1"; exit 1; }
+          creation="${CREATION_ENABLED:-true}" serving="${SERVING_ENABLED:-true}"
+          for value in "${creation}" "${serving}"; do
+            [ "${value}" = true ] || [ "${value}" = false ] ||
+              fail "The hosted-production environment's variables CREATION_ENABLED and SERVING_ENABLED must be true or false, or unset."
+          done
+          echo "CREATION_ENABLED=${creation} SERVING_ENABLED=${serving}, from hosted-production's variables (true when unset)"
+          {
+            echo "creation=${creation}"
+            echo "serving=${serving}"
+          } >> "${GITHUB_OUTPUT}"
       # The owners allowed to create (ADR 0024): checked here so that a typo fails the deploy rather
       # than the Worker, which refuses a malformed list on every request. The step reports their count.
       - name: Check the allowed owners
@@ -447,8 +587,8 @@ jobs:
           ALLOWED_OWNER_IDS: ${{ vars.HOSTED_ALLOWED_OWNER_IDS }}
           PROBE_REPOSITORY_ID: ${{ github.repository_id }}
           WORKER: ${{ needs.gate.outputs.worker }}
-          CREATION: ${{ needs.gate.outputs.creation }}
-          SERVING: ${{ needs.gate.outputs.serving }}
+          CREATION: ${{ steps.switches.outputs.creation }}
+          SERVING: ${{ steps.switches.outputs.serving }}
         run: |
           set -euo pipefail
           if [ -z "${CLOUDFLARE_API_TOKEN}" ] || [ -z "${CLOUDFLARE_ACCOUNT_ID}" ]; then

@@ -301,6 +301,10 @@ export async function authorizeGet(c: Ctx): Promise<Response> {
     // No script and no external asset; a form's own redirect target is left unrestricted, since
     // some browsers apply `form-action` to the redirect that follows a submission.
     "Content-Security-Policy": STRICT_PAGE_CSP,
+    // The page's address holds a hosted tenant's id, a bearer secret (ADR 0015), so no request
+    // from the page names it; the same in every mode, as the interstitial and the policy page do.
+    "Referrer-Policy": "no-referrer",
+    "X-Content-Type-Options": "nosniff",
   });
 }
 

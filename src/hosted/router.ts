@@ -820,8 +820,35 @@ async function forward(
   return new Response(response.body, { status: response.status, headers });
 }
 
-/** The hosted Worker's `fetch`. */
+/**
+ * The answer with `X-Content-Type-Options: nosniff`, which every answer of the hosted Worker
+ * carries, whatever produced it: a browser then never reads a body as anything but its declared
+ * type. A tenant's answer comes from its object's `fetch`, whose headers workerd makes immutable,
+ * so the answer is copied when it lacks the header.
+ */
+function withNosniff(response: Response): Response {
+  if (response.headers.get("x-content-type-options") === "nosniff") return response;
+  const headers = new Headers(response.headers);
+  headers.set("X-Content-Type-Options", "nosniff");
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
+/** The hosted Worker's `fetch`: every answer carries `nosniff` (`withNosniff`). */
 export async function handleHostedRequest(
+  request: Request,
+  env: HostedEnv,
+  deps: RouterDeps,
+  ctx?: ExecutionContextLike,
+): Promise<Response> {
+  return withNosniff(await answerHostedRequest(request, env, deps, ctx));
+}
+
+/** What the hosted Worker answers, before `handleHostedRequest` adds `nosniff`. */
+async function answerHostedRequest(
   request: Request,
   env: HostedEnv,
   deps: RouterDeps,
