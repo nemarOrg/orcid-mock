@@ -404,3 +404,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-01T19:09-08:00 | C14 merged; C7 waits only on C6 (owner); A5.10 from 2026-12-05 |
 | 2026-12-01T20:16-08:00 | C6: owner has no domain yet; manager recommended registering via Cloudflare Registrar in the shared account; waiting on the owner's purchase |
 | 2026-12-01T20:16-08:00 | C6 waits on the owner's domain purchase; nothing else ready (A5.10 from 2026-12-05) |
+| 2026-12-01T21:16-08:00 | quiet: C6 waits on the owner's domain |
