@@ -139,6 +139,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | QH1 | C4 | Who may create hosted tenants? | Listed owners only, added on request, nemarOrg at launch (Recommended) / Any repository with per-owner caps, a deny list and reserved capacity / As built, lockout documented | none | 2026-12-08T00:00 | answered | Listed owners only: an allowlist of GitHub owners, nemarOrg at launch, others added on request by GitHub issue; per-owner caps and a reserved probe pool (owner, 2026-12-01) (owner, 2026-12-01T11:40-08:00) |
 | QH2 | C4 | How does hosted sign-in redirect to a non-loopback host? | A script-free interstitial showing the target (Recommended) / Only loopback and .test redirect URIs on the hosted service / Unchanged, documented | none | 2026-12-08T00:00 | answered | A script-free interstitial for non-loopback redirect targets; loopback, .localhost and .test redirect directly (owner, 2026-12-01) (owner, 2026-12-01T11:40-08:00) |
 | Q10b | C4 | Do you approve the hosted policy text in C4's PR #154 (SECURITY.md Policy, served at /policy)? | Approve as written / Approve with changes (say which) | none | 2026-12-08T00:00 | answered | Approved as written (owner, 2026-12-01) (owner, 2026-12-01T11:52-08:00) |
+| QP1 | C10 | Approve the added /policy words: a few places are kept for the service's own uptime probe? | Approve (Recommended) / Drop the words / Reword | Approve (Recommended) | 2026-12-02T18:00 | open |  |
 
 ## Proposals
 
