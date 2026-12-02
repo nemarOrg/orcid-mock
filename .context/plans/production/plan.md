@@ -555,13 +555,17 @@ Gate: `SERVER_GATES`; the card's workerd cases; the probe's dry run.
 Goal: C4's lows A1 to A6: the kill switches come from the hosted environments' variables, so a release tag cannot undo one; the gate compares the environments' policy names; `nosniff` on every hosted answer and `Referrer-Policy: no-referrer` on the sign-in page and the interstitial; the sign-in page's banner; client secrets compared in constant time; `.dev.vars` ignored (ruling lead-c4-2).
 Gate: `SERVER_GATES`; `WORKFLOW_GATES`; the card's cases.
 
-**C7 Epic C final PR: seam review, then a regular merge** · host `claude` · tier reviewer · depends C4, C6, C10, C11, C12, C13 · [card](cards/C7.md)
+**C14 Self-delete ordering and the delisting note** · host `claude` · tier worker-light · depends C12 · [card](cards/C14.md)
+Goal: the tenant self-delete writes its tombstone before it removes the registry row, so a storage failure cannot bring a deleted tenant back, and `SECURITY.md` says what delisting an owner stops (CP5's delta review, L-1 and I-1; ruling lead-cp5-1).
+Gate: `SERVER_GATES`; the card's workerd cases.
+
+**C7 Epic C final PR: seam review, then a regular merge** · host `claude` · tier reviewer · depends C4, C6, C10, C11, C12, C13, C14 · [card](cards/C7.md)
 Goal: the epic branch merges into `main` after a seam review finds every Epic C goal met.
 
 **C8 Release cut `1.2.0`** · host `claude` · tier worker-light · depends C7, A5.7, A5.9, A5.10 · [card](cards/C8.md)
 Goal and gate as A3.1, for `1.2.0`.
 
-**C9 Owner: tag `v1.2.0`, approve the production deploy, go live** · host `owner` · depends C8, CP5's go · [card](cards/C9.md)
+**C9 Owner: tag `v1.2.0`, approve the production deploy, go live** · host `owner` · depends C8, CP5's go, the manager's machine account · [card](cards/C9.md)
 Goal: path 4's definition of done (section 1) holds in production: `1.2.0` public, the production deploy approved, its secrets set, the release notes applied, and the production probe green.
 Gate: the registry checks for `1.2.0`, the tag's Release and deploy runs, the production probe, `/policy`, and a made-up tenant's `404`.
 
