@@ -19,8 +19,8 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | Manager id | mba-claude-opus |
 | State | running |
 | Cadence | 30m with workers running, 60m waiting on people |
-| Last tick | 2026-12-01T13:51-08:00 |
-| Next tick | 2026-12-01T14:51-08:00 |
+| Last tick | 2026-12-01T16:47-08:00 |
+| Next tick | 2026-12-01T17:47-08:00 |
 | Stop when | every step done, or all remaining work waits on the owner |
 | Created | 2026-11-28T14:33-08:00 |
 
@@ -47,7 +47,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 
 | Item | Limit | Used | Resets | Notes |
 |---|---|---|---|---|
-| Agents today | 100 | 67 | daily | owner raised to 100 for 2026-12-01 (in session, 13:5x); standing daily limit 60 |
+| Agents today | 100 | 69 | daily | owner raised to 100 for 2026-12-01 (in session, 13:5x); standing daily limit 60 |
 | Agents this wave | 15 | 0 | wave | template default; no named waves in this plan (D13); applies only if a checkpoint names one |
 | Advisor consults | 10 | 3 | never | whole plan; lead tier, or Fable on the plan's frontier triggers (section 0.6); each also spends Agents today |
 
@@ -108,8 +108,8 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | A5.8 | [Docs follow-ups after 1.1.0](../orcid-mock-plan/.context/plans/production/cards/A5.8.md) | - | worker-light | network | claude-worker | done | - | 149 | r1 merge, nits plus lead-c1-2 widening; manager verified | 2026-12-01T01:06 | 2h | merged 990e14c (#149) |
 | C10 | [Creation authorization by owner allowlist](../orcid-mock-plan/.context/plans/production/cards/C10.md) | - | worker-hard | network | claude-worker | done | C3, C5 | 162 | - | 2026-12-01T11:44 | 1d | merged #162 into Epic C (2de9f97, 1244 pass, 16/16); manager verified round 1 (header strip, fail-closed renewal); policy caps wording to QP2 |
 | C11 | [Redirect interstitial](../orcid-mock-plan/.context/plans/production/cards/C11.md) | - | worker-hard | network | claude-worker | done | C2 | 160 | r1 panel 2: no security or correctness defect; rebase plus 5 small fixes | 2026-12-01T11:44 | 1d | merged #160 into Epic C (head 50fa742, 1221 pass, checks green); manager verified round 1 |
-| C12 | [A tenant deletes itself](../orcid-mock-plan/.context/plans/production/cards/C12.md) | - | worker-light | network | - | todo | C10 | - | - | - | 4h | issue #157 |
-| C13 | [Hosted hardening](../orcid-mock-plan/.context/plans/production/cards/C13.md) | - | worker | network | - | todo | C10, C11 | - | - | - | 4h | issue #158 |
+| C12 | [A tenant deletes itself](../orcid-mock-plan/.context/plans/production/cards/C12.md) | - | worker-light | network | - | active | C10 | - | - | 2026-12-01T16:47-08:00 | 4h | worker dispatched (Opus medium) in c12-tenant-self-delete; includes README allowlist wording and QP2 /policy caps |
+| C13 | [Hosted hardening](../orcid-mock-plan/.context/plans/production/cards/C13.md) | - | worker | network | - | active | C10, C11 | - | - | 2026-12-01T16:47-08:00 | 4h | worker dispatched (Opus medium) in c13-hosted-hardening; includes deploy/ ws 8.23.0 override |
 | A5.9 | [Dependency round](../orcid-mock-plan/.context/plans/production/cards/A5.9.md) | - | worker-light | network | claude-worker | done | - | 161 | r1 merge, 4 follow-ups | 2026-12-01T11:55 | 2h | merged a8e523e (#161) |
 
 ## Questions
@@ -140,7 +140,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | QH2 | C4 | How does hosted sign-in redirect to a non-loopback host? | A script-free interstitial showing the target (Recommended) / Only loopback and .test redirect URIs on the hosted service / Unchanged, documented | none | 2026-12-08T00:00 | answered | A script-free interstitial for non-loopback redirect targets; loopback, .localhost and .test redirect directly (owner, 2026-12-01) (owner, 2026-12-01T11:40-08:00) |
 | Q10b | C4 | Do you approve the hosted policy text in C4's PR #154 (SECURITY.md Policy, served at /policy)? | Approve as written / Approve with changes (say which) | none | 2026-12-08T00:00 | answered | Approved as written (owner, 2026-12-01) (owner, 2026-12-01T11:52-08:00) |
 | QP1 | C10 | Approve the added /policy words: a few places are kept for the service's own uptime probe? | Approve (Recommended) / Drop the words / Reword | Approve (Recommended) | 2026-12-02T18:00 | answered | Approve: keep the added /policy words on the probe's reserved places (owner, 2026-12-01T16:19-08:00) |
-| QP2 | C12 | Name the per-owner caps on /policy: Creation has caps for each owner (20 live tenants and 60 creations a UTC day) and for the service as a whole? | Approve (Recommended) / Leave as is / Reword | Approve (Recommended) | 2026-12-02T18:00 | open |  |
+| QP2 | C12 | Name the per-owner caps on /policy: Creation has caps for each owner (20 live tenants and 60 creations a UTC day) and for the service as a whole? | Approve (Recommended) / Leave as is / Reword | Approve (Recommended) | 2026-12-02T18:00 | answered | Approve: /policy names per-owner caps (20 live, 60 creations a UTC day); lands in C12 (owner, 2026-12-01T16:46-08:00) |
 
 ## Proposals
 

@@ -114,6 +114,7 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-01T12:04-08:00 | A5.9: add the ws 8.23.0 override and continue; keep undici 7.30.2 and jose 6.2.18; align clients/node to Biome 2.6.9 in this card; Acceptance strips color codes and checks ws | lead | lead-a59-1 |
 | 2026-12-01T16:09-08:00 | Agents today limit 100 for 2026-12-01 only; the standing daily limit stays 60 | owner | owner in session 2026-12-01: 'Raise to 100 today' |
 | 2026-12-01T16:19-08:00 | C10 policy text approved as amended | owner | QP1: the added /policy words about the probe's reserved places are approved |
+| 2026-12-01T16:46-08:00 | C12 adds the per-owner caps to /policy and SECURITY.md | owner | QP2: name the per-owner caps on /policy |
 
 ## Log
 
@@ -366,3 +367,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-01T16:21-08:00 | lead-c10-2 merged 40476d8: pool tenants live 1 h, pool skips creator limiter, renewal owner check behind admin gate; C10 fix round 1 sent |
 | 2026-12-01T16:23-08:00 | C11 round 1 verified by manager (scheme denylist via URL parser, nosniff, README, no export); #160 squash-merged into Epic C |
 | 2026-12-01T16:41-08:00 | C10 round 1 verified by manager; #162 squash-merged (2de9f97). Card asks the policy to name the per-owner caps; not done; QP2 to owner |
+| 2026-12-01T16:47-08:00 | C10, C11 merged; QP1, QP2 approved; C12, C13 dispatched |
