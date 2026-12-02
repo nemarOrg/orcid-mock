@@ -370,3 +370,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-01T16:47-08:00 | C10, C11 merged; QP1, QP2 approved; C12, C13 dispatched |
 | 2026-12-01T17:02-08:00 | C13 PR #163 opened (6d431c0); A1 first item dropped (run token 403 on env variables); worker ran one read-only npm view (rule slip); r1 panel of 2 dispatched |
 | 2026-12-01T17:03-08:00 | C12 PR #164 opened (38f6726); probe dry run local only (act, workerd e2e); r1 panel of 2 dispatched |
+| 2026-12-01T17:04-08:00 | lead-c13-1 merged: switch fallback checked in C6/C9 by gh variable list; A1 log item dropped as recorded deviation; only the owner flips a kill switch (section 9); npm view barred in preamble |
