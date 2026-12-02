@@ -15,7 +15,7 @@ No GitHub secret had been set yet (step C6 was on hold before its secrets), so n
 The owner's answers of the same day settle the setting:
 a self-hosted Infisical instance that answers from the internet (QI1, QI1c);
 the existing Neuroelectromagnetic Data Archive and Tools Resource (NEMAR) project, with its default environments `dev` and `prod`, for the Worker secrets, and a project of their own for the deploy values (QI2, QI2b, QI11), which QI11 first made one project per hosted environment and the owner's decision of 2026-12-02 after it made one project, `orcid-mock-hosted`, for both;
-two new machine identities, one per hosted environment, and not the OpenID Connect (OIDC) identity another application already has (QI3, QI3b);
+a new machine identity, not the OpenID Connect (OIDC) identity another application already has (QI3, QI3b), which QI3 first made one per hosted environment and the owner's later decision of 2026-12-02 made one, `orcid-mock`, for both;
 the owner and NEMAR's project administrators as the readers of the Worker secrets (QI4);
 and, as the emergency stop, a zone firewall rule (QI8).
 The deploy values have a project of their own because the instance runs Infisical's Free plan, which offers only the built-in project roles Admin, Member, Viewer, and No Access, and refused a custom role that would read one folder alone (the owner's finding of 2026-12-02; custom roles need Infisical Enterprise), so the boundary between what a deploy reads and everything else is project membership.
@@ -36,7 +36,7 @@ At run time `TENANT_ID_KEY` and `ADMIN_TOKEN` are still each Worker's secrets, s
 Each environment job has `permissions: id-token: write` besides `contents: read`; the gate and the dry run keep `contents: read` alone.
 The job's last step does everything in its own shell:
 it requests the job's GitHub Actions OIDC token for the audience `orcid-mock-hosted-deploy`, written in the workflow, which is neither the repository's default audience nor a Worker's name;
-logs in at the instance's `POST /api/v1/auth/oidc-auth/login` with the environment's identity id;
+logs in at the instance's `POST /api/v1/auth/oidc-auth/login` with the identity id that the environment names;
 checks that the access token lives at most 10 minutes;
 reads exactly `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` from `/orcid-mock-hosted/deploy` of its environment (`dev` or `prod`) in the deploy project through `GET /api/v3/secrets/raw/{secretName}`, with imports and references off;
 masks each value with `::add-mask::` before anything else is printed;
@@ -50,25 +50,30 @@ A token minted by any such step of a production job reaches nothing that Wrangle
 **The instance's address is a constant** of the deploy step, `https://infisical.nemar.org`, as is the audience; no variable names either, so no setting can send the job's OIDC token elsewhere.
 The environment variables `INFISICAL_IDENTITY_ID` and `INFISICAL_PROJECT_SLUG` name the identity and the deploy project, and the deploy step refuses a value of the wrong shape.
 
-**Two dedicated machine identities**, one per hosted environment, each with only the OIDC authentication method:
+**One dedicated machine identity**, `orcid-mock`, serves both hosted environments, with only the OIDC authentication method, and `INFISICAL_IDENTITY_ID` holds its id in both GitHub environments:
 the issuer and discovery address `https://token.actions.githubusercontent.com`;
 the audience `orcid-mock-hosted-deploy`;
-the subject that GitHub's immutable-subject format gives this repository's job in that environment, the prefix that `gh api repos/nemarOrg/orcid-mock/actions/oidc/customization/sub` reports followed by `:environment:hosted-staging` or `:environment:hosted-production`, copied, never typed, and with no glob;
-the bound claims `repository_id`, `environment`, `job_workflow_ref` (`nemarOrg/orcid-mock/.github/workflows/deploy-hosted.yml@` and any ref), `event_name` (staging: `workflow_dispatch`; production: `push` or `workflow_dispatch`), `ref` (staging: `refs/heads/main` or the Epic C branch; production: `refs/tags/v*`), and `runner_environment` (`github-hosted`);
+the subject that GitHub's immutable-subject format gives this repository's job in a hosted environment, the prefix that `gh api repos/nemarOrg/orcid-mock/actions/oidc/customization/sub` reports, copied, never typed, followed by `:environment:hosted-*`, a glob over the environment name only, never over the ids;
+the bound claims `repository_id`, `environment` exactly `hosted-staging` or `hosted-production`, with no glob, so this claim, not the subject, refuses any other `hosted-` environment, `job_workflow_ref` (`nemarOrg/orcid-mock/.github/workflows/deploy-hosted.yml@` and any ref), `event_name` (`workflow_dispatch` or `push`), `ref` (`refs/heads/main`, the Epic C branch `refs/heads/feature/issue-137-epic-hosted`, or `refs/tags/v*`), and `runner_environment` (`github-hosted`);
 an access token lifetime and maximum lifetime of 600 seconds, which the deploy step checks;
 a limit of 2 uses, the two reads, because the instance's revoke route is unauthenticated (its interface document gives it no security) and so uses none, and a third use would be a spare read for a stolen access token;
 and membership, with the built-in Viewer role, of the Infisical project `orcid-mock-hosted` only, and of no other project, the NEMAR project included, with the organization role No Access, as the instance's existing application identity has (QI7).
-Viewer reads every environment and folder of its project, which is why the deploy project holds nothing but the two environments' deploy values, and why each identity can read the other environment's deploy token.
-GitHub names an environment in a token's subject only for a job that declares that environment, and runs such a job only after the environment's reviewer approves, so the identities reproduce the reviewer gate: no job before approval, and no other job, workflow, or repository, can log in.
-The two identities stay separate, each bound to its own environment's subject, refs, and events with no glob, so no other workflow, environment, or ref can log in as either; what they no longer separate is which deploy token each can read.
-One identity for both environments would need the union of both bindings, and so would admit staging's refs and events wherever production's are admitted; reusing the other application's identity would either break its binding or let either application's jobs read the other's secrets.
+Viewer reads every environment and folder of its project, which is why the deploy project holds nothing but the two environments' deploy values, and why the identity reads both environments' deploy tokens wherever it logs in.
+GitHub names an environment in a token's subject only for a job that declares that environment, and runs such a job only after the environment's reviewer approves, so the identity reproduces the reviewer gate: no job before approval, and no other job, workflow, or repository, can log in.
+Reusing the other application's identity would either break its binding or let either application's jobs read the other's secrets.
+
+**The widening, accepted.**
+The identity's claims are the union of both environments', so they admit pairs that two identities refused, such as `hosted-production` on a branch or `hosted-staging` on a tag.
+Which ref reaches which environment is now decided by GitHub's deployment policies and required reviewers alone, which the workflow's gate checks as defense in depth.
+Loosening either environment's deployment policies would let its jobs log in with no change in Infisical.
+The owner accepted this on 2026-12-02, in place of an identity per environment (Alternatives considered).
 
 **The cross-read, accepted.**
-The staging identity can read production's deploy token.
-An approved staging deploy job, running from `main` or the Epic C branch rather than a release tag, or any step of it, its pinned actions and the Worker's dependencies included, could therefore read that token and deploy production.
+The one identity reads both environments' deploy values, so an approved staging deploy job can read production's deploy token.
+Such a job, running from `main` or the Epic C branch rather than a release tag, or any step of it, its pinned actions and the Worker's dependencies included, could therefore read that token and deploy production.
 Production's token is then guarded by either environment's reviewer approval, not by the release-tags ruleset alone.
 The owner accepted this residual on 2026-12-02 (risk R27), in place of a deploy project per environment (Alternatives considered).
-Both tokens are rotated whenever either identity's binding changes.
+Both tokens are rotated whenever the identity's binding changes, and removing the Epic C branch from its `ref` claim once Epic C merges is such a change.
 
 **What stays in GitHub.**
 Both environments, their required reviewers, their branch and tag policies, administrators' bypass off, and their variables: `HOSTED_HOSTNAME`, `HOSTED_ALLOWED_OWNER_IDS`, `CREATION_ENABLED`, `SERVING_ENABLED`, `INFISICAL_IDENTITY_ID`, and `INFISICAL_PROJECT_SLUG`.
@@ -78,7 +83,7 @@ The gate checks what it checked before, and also refuses every run while a repos
 **Tokens last one year.**
 Each Worker's deploy token expires one year after its creation, in place of ADR 0015's 90 days.
 A dated GitHub issue, opened by C6 for staging's token and by C9 for production's, reminds the owner 30 days before each expiry (risk R26).
-A token is rotated at once on any exposure; both tokens are rotated whenever either identity's binding changes, and whenever the administrators of the instance, of its organization, or of the deploy project change, as `RELEASING.md` describes.
+A token is rotated at once on any exposure; both tokens are rotated whenever the identity's binding changes, and whenever the administrators of the instance, of its organization, or of the deploy project change, as `RELEASING.md` describes.
 At each rotation the owner reads the Cloudflare account's audit log since the last rotation for deployments of `orcid-mock-hosted` and `orcid-mock-hosted-staging` and for changes to their tokens that no approved deploy explains; that is the review that remains, because Infisical's cannot be read (below).
 
 **The trust base widens.**
@@ -100,25 +105,26 @@ then check that a tenant request answers Cloudflare's `403` under the rule, or `
 ## Consequences
 
 - GitHub holds no hosted secret: a leak of the repository's or the organization's secrets reveals no deploy token, and, within GitHub, no deploy token reaches a job that no hosted environment's reviewer has approved.
-  The stronger promise, that a token reaches only jobs at least as guarded as its own environment's, now holds of staging's token only: production's deploy token also reaches an approved staging job, which needs no release tag.
-- The staging identity can read production's deploy token, so an approved staging deploy job, or any step of it, its pinned actions and the Worker's dependencies included, could read that token and deploy production; production's token is guarded by either environment's reviewer approval, not by the release-tags ruleset alone.
-  The owner accepted this residual on 2026-12-02 (risk R27); both tokens are rotated whenever either identity's binding changes.
+  Any approved hosted deploy job can read both tokens, so the stronger promise, that a token reaches only jobs at least as guarded as its own environment's, now holds of staging's token only: production's deploy token also reaches an approved staging job, which needs no release tag.
+- The one identity reads both environments' deploy values, so an approved staging deploy job, or any step of it, its pinned actions and the Worker's dependencies included, could read production's deploy token and deploy production; production's token is guarded by either environment's reviewer approval, not by the release-tags ruleset alone.
+  The owner accepted this residual on 2026-12-02 (risk R27); both tokens are rotated whenever the identity's binding changes.
+- The identity's claims are the union of both environments', so GitHub's deployment policies and required reviewers alone pair a ref with an environment; loosening either environment's policies would let its jobs log in with no change in Infisical, which the owner accepted on 2026-12-02.
 - A deploy depends on the Infisical instance: when it is down, nothing deploys, a kill-switch flip included, which is why the emergency stop above needs no deploy.
 - The administrators of the instance and of its organization, and the organization-Admin machine identity of QI9, can read both deploy tokens and both Worker secrets, and the NEMAR project's members (the owner among them, QI4) can read the Worker secrets; with no audit log review on the Free plan, such a read leaves no record the owner can see; rotation when those administrators or the deploy project's administrators change, or when that identity's credential may have leaked or changes hands, is the remedy, and the Cloudflare account's audit log at each rotation is the review that remains.
 - `id-token: write` holds for the whole job, so any step of an approved deploy job, the actions pinned by commit hash and their post steps included, could request an OIDC token and log in; the install steps unset the request variables only as defense in depth, and the limit is the identity's bound claims, its membership, as a Viewer, of the deploy project alone, and the reviewer's approval, so such a token reaches nothing that Wrangler's dependencies do not already hold in a production job, and production's deploy token as well in a staging job.
-- A deploy token that lasts one year is exposed longer than one of 90 days; the dated reminder, rotation on exposure, on a change of those administrators, or on a change of either identity's binding, and the token's reach of one Worker bound that.
+- A deploy token that lasts one year is exposed longer than one of 90 days; the dated reminder, rotation on exposure, on a change of those administrators, or on a change of the identity's binding, and the token's reach of one Worker bound that.
 - The deploy step refuses an identity whose access token lives longer than 10 minutes, so a loosened identity fails the deploy rather than going unnoticed.
-- The separation from the Worker secrets holds only while the deploy project holds nothing but the two environments' deploy values and neither identity joins another project: a secret added to the deploy project becomes readable by both environments' approved deploy jobs, so a change to either is a change to this ADR.
-- C6 creates one deploy project, the Infisical project `orcid-mock-hosted` with `/orcid-mock-hosted/deploy` in its environments `dev` and `prod`, the Worker folder, the identities and their memberships, and the environment variables, and opens the staging token's reminder; its staging deploy is the first real fetch.
+- The separation from the Worker secrets holds only while the deploy project holds nothing but the two environments' deploy values and the identity joins no other project: a secret added to the deploy project becomes readable by both environments' approved deploy jobs, so a change to either is a change to this ADR.
+- C6 creates one deploy project, the Infisical project `orcid-mock-hosted` with `/orcid-mock-hosted/deploy` in its environments `dev` and `prod`, the Worker folder, one identity, `orcid-mock`, and its membership, and the environment variables, and opens the staging token's reminder; its staging deploy is the first real fetch.
 
 ## Alternatives considered
 
 - **GitHub environment secrets** (ADR 0015 as it stood): the owner judges Infisical more secure, and keeping the Worker secrets in the same Infisical instance as the deploy tokens gives them one source of record.
 - **Infisical's own GitHub Action** (`Infisical/secrets-action`): a third-party action would handle the access token and write the values where later steps, post actions included, could read them; one `run` step keeps them in one shell (the advisor's item 3).
 - **The instance's address in a variable** (`INFISICAL_DOMAIN`): a variable could send the job's OIDC token to another server, which could log in to the real instance with it.
-- **One identity for both environments:** it would need the union of both environments' bindings, so it would admit staging's refs and events wherever production's are admitted, while two identities keep each binding exact.
+- **Two identities, one per hosted environment** (C15's design): each binding exact, pairing each environment with its own refs and events in Infisical as well as in GitHub; the owner chose one identity on 2026-12-02 and accepted the union of claims.
 - **The other application's identity:** reusing it would either break its binding or let the two applications' jobs read each other's secrets.
-- **Two deploy projects, one per hosted environment** (C16's layout): each identity would read only its own token; the owner chose one project on 2026-12-02 and accepted the cross-read.
+- **Two deploy projects, one per hosted environment** (C16's layout): with an identity per environment, each would read only its own token; the owner chose one project on 2026-12-02 and accepted the cross-read.
 - **One project, or one folder, for all four values:** CI could then read `TENANT_ID_KEY` and `ADMIN_TOKEN`, which no deploy needs.
 - **A custom role in the NEMAR project that reads only the deploy folder:** custom roles need Infisical Enterprise, and the instance's Free plan refused one on 2026-12-02.
 - **Viewer of the NEMAR project:** the identity would read the Worker secrets, the other environment's deploy token, and NEMAR's own secrets.
@@ -131,4 +137,4 @@ then check that a tenant request answers Cloudflare's `403` under the rule, or `
   The three routes the deploy uses each answered a made-up identity or token with `404` or `403` on 2026-12-02, so they are live.
 - The instance's `/api/status`, read 2026-12-02: `auditLogStorageDisabled` is `false`.
 - GitHub's OpenID Connect reference: a job requests a token with `ACTIONS_ID_TOKEN_REQUEST_URL` and `ACTIONS_ID_TOKEN_REQUEST_TOKEN` and an `audience` parameter, both offered only with `id-token: write`, and a job that references an environment gets a subject naming it: https://docs.github.com/en/actions/reference/security/oidc
-- The owner's decision of 2026-12-02 and the answers QI1 to QI11, the lead's rulings lead-inf-2 to lead-inf-8, and advisor consult 4 are in `.context/plans/production/plan.md` and the production board's log.
+- The owner's decision of 2026-12-02 and the answers QI1 to QI11, the lead's rulings lead-inf-2 to lead-inf-9, and advisor consult 4 are in `.context/plans/production/plan.md` and the production board's log.
