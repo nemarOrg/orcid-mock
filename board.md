@@ -47,7 +47,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 
 | Item | Limit | Used | Resets | Notes |
 |---|---|---|---|---|
-| Agents today | 100 | 4 | daily | owner raised to 100 for 2026-12-01 (in session, 13:5x); standing daily limit 60 |
+| Agents today | 100 | 5 | daily | owner raised to 100 for 2026-12-01 (in session, 13:5x); standing daily limit 60 |
 | Agents this wave | 15 | 0 | wave | template default; no named waves in this plan (D13); applies only if a checkpoint names one |
 | Advisor consults | 10 | 4 | never | whole plan; lead tier, or Fable on the plan's frontier triggers (section 0.6); each also spends Agents today |
 
@@ -91,7 +91,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | C3 | [Creation page and quota](../orcid-mock-plan/.context/plans/production/cards/C3.md) | - | worker | network | claude-worker | done | C2 | 152 | r1 panel 2; r2 fix first (1 medium); last fixes verified by manager | 2026-12-01T09:08 | - | merged into epic ce7ce46 (#152) |
 | C5 | [Deploy workflows, staging, probe](../orcid-mock-plan/.context/plans/production/cards/C5.md) | - | worker-hard | network | claude-worker | done | C2 | 153 | r1 panel 2 + advisor 2; r2 fix first; last fixes verified by manager with two passing dry runs | 2026-12-01T09:08 | - | merged into epic 8c3145b (#153) |
 | C4 | [Security review, threat model, policy](../orcid-mock-plan/.context/plans/production/cards/C4.md) | - | lead | network | claude-opus | done | C3, C5 | 154 | r1 fix first; fix round verified by manager; policy approved by owner (Q10) | 2026-12-01T11:24 | - | merged into epic c7916a9 (#154); open findings tracked in C10-C13, A5.9; CP5 waits for them and a delta security review |
-| C6 | [Owner: Cloudflare, two environments, keys, DNS](../orcid-mock-plan/.context/plans/production/cards/C6.md) | - | - | owner | - | blocked | C5 | - | - | 2026-12-01T11:24 | - | step 3 blocked: Infisical Free plan has no custom project roles (Enterprise), so no role can read only /orcid-mock-hosted/deploy; lead asked |
+| C6 | [Owner: Cloudflare, two environments, keys, DNS](../orcid-mock-plan/.context/plans/production/cards/C6.md) | - | - | owner | - | owner | C5 | - | - | 2026-12-01T11:24 | - | step 3 unblocked (QI11): manager creating two deploy projects and identities in Chrome |
 | C7 | [Epic C final PR: seam review](../orcid-mock-plan/.context/plans/production/cards/C7.md) | - | reviewer | network | - | todo | C4, C6, C10, C11, C12, C13, C14, C15, C16 | - | - | - | 3h | issue #144 |
 | C8 | [Release cut 1.2.0](../orcid-mock-plan/.context/plans/production/cards/C8.md) | - | worker-light | network | - | todo | C7, A5.7, A5.9, A5.10 | - | - | - | 2h | issue #145 |
 | C9 | [Owner: tag v1.2.0, production deploy](../orcid-mock-plan/.context/plans/production/cards/C9.md) | - | - | owner | - | todo | C8 | - | - | - | - | issue #146 |
@@ -114,7 +114,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | A5.10 | [Dependency follow-ups after A5.9](../orcid-mock-plan/.context/plans/production/cards/A5.10.md) | - | worker-light | network | - | todo | - | - | - | - | 4h | not before 2026-12-05 (cross-spawn 7.1.0 cooldown); then create its issue and dispatch; C8 depends on it |
 | C14 | [Self-delete ordering and the delisting note](../orcid-mock-plan/.context/plans/production/cards/C14.md) | - | worker-light | network | claude-worker | done | C12 | 166 | - | 2026-12-01T18:41-08:00 | 4h | merged #166 into Epic C (e10db99, 1261 pass); lead-c14-1 residual recorded |
 | C15 | [Hosted secrets in Infisical](../orcid-mock-plan/.context/plans/production/cards/C15.md) | - | worker | network | claude-worker | done | C14 | 168 | - | 2026-12-02T09:47-08:00 | 8h | merged #168 into Epic C; manager verified round 1 (use limit 2, revoke message, QI9, Cloudflare audit review) |
-| C16 | [Two deploy projects in the docs](../orcid-mock-plan/.context/plans/production/cards/C16.md) | - | worker-light | network | - | todo | C15 | - | - | - | 4h | waits on QI11 |
+| C16 | [Two deploy projects in the docs](../orcid-mock-plan/.context/plans/production/cards/C16.md) | - | worker-light | network | claude-worker | active | C15 | - | - | 2026-12-02T11:31-08:00 | 4h | worker dispatched (issue #169) per lead-inf-7 |
 
 ## Questions
 
