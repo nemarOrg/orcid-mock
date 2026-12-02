@@ -571,8 +571,8 @@ Gate: `SERVER_GATES`; `WORKFLOW_GATES`; no `secrets.` left in the deploy workflo
 Goal: ADR 0026, `RELEASING.md`, `SECURITY.md`, and the deploy workflow's comments say that each hosted environment's deploy values live in an Infisical project of their own, which its identity joins as a Viewer, and that the Worker secrets stay in the NEMAR project, with no behavior change (ruling lead-inf-7, after the Free plan refused a custom role).
 Gate: `SERVER_GATES`; `WORKFLOW_GATES`; the workflow's diff touches comments only.
 
-**C17 One Infisical deploy project in ADR 0026** · host `claude` · tier worker-light · depends C16, the owner's decision of 2026-12-02 · [card](cards/C17.md)
-Goal: ADR 0026, `RELEASING.md`, `SECURITY.md`, and the deploy workflow's comments say that both hosted environments' deploy values live in the Infisical project `orcid-mock-hosted`, which both identities join as Viewers, that the staging identity can read production's token (an accepted residual, risk R27), and that both tokens rotate whenever either identity's binding changes, with no behavior change (ruling lead-inf-8).
+**C17 One Infisical deploy project and identity in ADR 0026** · host `claude` · tier worker-light · depends C16, the owner's decisions of 2026-12-02 · [card](cards/C17.md)
+Goal: ADR 0026, `RELEASING.md`, `SECURITY.md`, and the deploy workflow's comments say that both hosted environments' deploy values live in the Infisical project `orcid-mock-hosted`, which one identity, `orcid-mock`, joins as a Viewer with the union of both environments' claims, that an approved staging run can read production's token and that GitHub's policies alone pair refs with environments (accepted residuals, risk R27), and that both tokens rotate whenever the identity's binding changes, with no behavior change (rulings lead-inf-8 and lead-inf-9).
 Gate: `SERVER_GATES`; `WORKFLOW_GATES`; the workflow's diff touches comments only.
 
 **C7 Epic C final PR: seam review, then a regular merge** · host `claude` · tier reviewer · depends C4, C6, C10, C11, C12, C13, C14, C15, C16, C17 · [card](cards/C7.md)
