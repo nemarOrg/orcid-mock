@@ -134,7 +134,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | QP1 | C10 | Approve the added /policy words: a few places are kept for the service's own uptime probe? | Approve (Recommended) / Drop the words / Reword | Approve (Recommended) | 2026-12-02T18:00 | answered | Approve: keep the added /policy words on the probe's reserved places (owner, 2026-12-01T16:19-08:00) |
 | QP2 | C12 | Name the per-owner caps on /policy: Creation has caps for each owner (20 live tenants and 60 creations a UTC day) and for the service as a whole? | Approve (Recommended) / Leave as is / Reword | Approve (Recommended) | 2026-12-02T18:00 | answered | Approve: /policy names per-owner caps (20 live, 60 creations a UTC day); lands in C12 (owner, 2026-12-01T16:46-08:00) |
 | QP3 | C12 | Spell out UTC on /policy: 60 creations a Coordinated Universal Time (UTC) day? | Spell it out (Recommended) / Keep UTC | Spell it out (Recommended) | 2026-12-02T18:00 | answered | Spell it out: 60 creations a Coordinated Universal Time (UTC) day, on /policy and SECURITY.md (owner, 2026-12-01T18:19-08:00) |
-| QCP5 | C9 | Confirm CP5's security go: no open Critical, High or Medium finding; C14 fixes one Low; C9 waits for the write-role machine account? | Confirm the go (Recommended) / Hold | Confirm the go (Recommended) | 2026-12-03T18:00 | open |  |
+| QCP5 | C9 | Confirm CP5's security go: no open Critical, High or Medium finding; C14 fixes one Low; C9 waits for the write-role machine account? | Confirm the go (Recommended) / Hold | Confirm the go (Recommended) | 2026-12-03T18:00 | answered | Confirm the go: no open Critical/High/Medium; C14 fixes one Low; C9 waits for the machine account (owner, 2026-12-01T18:46-08:00) |
 
 ## Proposals
 
