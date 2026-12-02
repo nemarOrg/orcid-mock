@@ -39,6 +39,8 @@ let bundle: string;
 let wrangler: WranglerConfig;
 let issuer: TestIssuer;
 const workers: RunningWorker[] = [];
+/** The lines of the Workers stopped before the end, for the same scan. */
+const retired: string[] = [];
 /** Every tenant id and admin token this file was handed, which no log line may hold. */
 const issued: string[] = [];
 
@@ -51,7 +53,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   try {
-    const logs = workers.flatMap((worker) => worker.logs).join("\n");
+    const logs = [...retired, ...workers.flatMap((worker) => worker.logs)].join("\n");
     for (const secret of [...issued, OPERATOR_TOKEN, TENANT_ID_KEY, OWNER_A, OWNER_B]) {
       expect(logs.includes(secret)).toBe(false);
     }
@@ -63,8 +65,14 @@ afterAll(async () => {
   }
 });
 
-/** A Worker with the production bindings, owners A and B allowed, and `vars` added. */
-async function start(vars: Record<string, Json> = {}): Promise<RunningWorker> {
+/**
+ * A Worker with the production bindings, owners A and B allowed, and `vars` added; `limits`
+ * replaces burst guard limits by binding name, and `persistDir` keeps the objects' storage.
+ */
+async function start(
+  vars: Record<string, Json> = {},
+  opts: { limits?: Record<string, number>; persistDir?: string } = {},
+): Promise<RunningWorker> {
   const worker = await startWorker({
     bundle,
     compatibilityDate: wrangler.compatibility_date as string,
@@ -74,7 +82,8 @@ async function start(vars: Record<string, Json> = {}): Promise<RunningWorker> {
       DIRECTORY: "OrcidMockDirectory",
       LIMITER: "OrcidMockLimiter",
     },
-    ratelimits: rateLimitsOf(wrangler),
+    ratelimits: rateLimitsOf(wrangler, opts.limits),
+    ...(opts.persistDir === undefined ? {} : { persistDir: opts.persistDir }),
     bindings: {
       ...(wrangler.vars as Record<string, Json>),
       PUBLIC_BASE_URL,
@@ -135,6 +144,12 @@ async function created(worker: RunningWorker, opts: Creation = {}): Promise<Tena
 /** The tenant's deletion of itself, with `token` (its own admin token unless said otherwise). */
 const selfDelete = (worker: RunningWorker, tenant: Tenant, token = tenant.adminToken) =>
   worker.fetch(`${tenant.path}/__admin/tenant`, { method: "DELETE", headers: bearer(token) });
+
+const renew = (worker: RunningWorker, tenant: Tenant) =>
+  worker.fetch(`${tenant.path}/__admin/renew`, {
+    method: "POST",
+    headers: bearer(tenant.adminToken),
+  });
 
 const users = (worker: RunningWorker, tenant: Tenant) =>
   worker.fetch(`${tenant.path}/__admin/users`, { headers: bearer(tenant.adminToken) });
@@ -283,5 +298,68 @@ describe("a tenant that deletes itself", () => {
     expect((await selfDelete(worker, tenant, OPERATOR_TOKEN)).status).toBe(429);
     expect((await selfDelete(worker, tenant)).status).toBe(204);
     expect((await metrics(worker)).live_tenants).toBe(0);
+  });
+
+  test("a foreign Host answers the admin gate's 403, and the tenant lives on", async () => {
+    const worker = await start();
+    const tenant = await created(worker);
+    // Under `.test`, because a Worker with a test-only issuer answers 500 to any other host.
+    const refused = await worker.fetch(`${tenant.path}/__admin/tenant`, {
+      method: "DELETE",
+      headers: { ...bearer(tenant.adminToken), host: "evil.example.test" },
+    });
+    expect(refused.status).toBe(403);
+    expect(await refused.json()).toEqual({ error: "forbidden_host" });
+    expect((await users(worker, tenant)).status).toBe(200);
+  });
+
+  test("unauthorized deletions spend the budget like any request", async () => {
+    const worker = await start({ TEST_ONLY_TENANT_DAILY_REQUESTS: "3" });
+    const tenant = await created(worker);
+    for (let i = 0; i < 3; i++) {
+      expect((await selfDelete(worker, tenant, OPERATOR_TOKEN)).status).toBe(401);
+    }
+    expect((await users(worker, tenant)).status).toBe(429);
+  });
+
+  test("the tenant's burst guard still refuses a deletion", async () => {
+    const worker = await start({}, { limits: { TENANT_BURST: 3 } });
+    const tenant = await created(worker);
+    for (let i = 0; i < 3; i++) expect((await users(worker, tenant)).status).toBe(200);
+    const refused = await selfDelete(worker, tenant);
+    expect(refused.status).toBe(429);
+    expect(await refused.json()).toEqual({ error: "rate_limited" });
+    expect((await metrics(worker)).live_tenants).toBe(1);
+  });
+
+  test("a renewal queued behind a deletion answers 404 and registers nothing", async () => {
+    const worker = await start();
+    const tenant = await created(worker);
+    // A first renewal makes this isolate remember the tenant's owner, so the next one goes to the
+    // object without asking the directory, right behind the deletion, which is sent first.
+    expect((await renew(worker, tenant)).status).toBe(200);
+    const [deleted, renewed] = await Promise.all([
+      selfDelete(worker, tenant),
+      renew(worker, tenant),
+    ]);
+    expect(deleted.status).toBe(204);
+    expect(renewed.status).toBe(404);
+    expect(await listedDigests(worker)).not.toContain(await tenantDigest(tenant.id));
+    expect((await metrics(worker)).live_tenants).toBe(0);
+  });
+
+  test("a tenant whose owner was taken off the list can still delete itself", async () => {
+    const persistDir = await mkdtemp(join(workDir, "persist-"));
+    const before = await start({}, { persistDir });
+    const tenant = await created(before);
+    await before.stop();
+    workers.splice(workers.indexOf(before), 1);
+    retired.push(...before.logs);
+    const after = await start({ ALLOWED_OWNER_IDS: OWNER_B }, { persistDir });
+    // Its renewal is refused for its owner, and its deletion is not.
+    expect((await renew(after, tenant)).status).toBe(403);
+    expect((await selfDelete(after, tenant)).status).toBe(204);
+    expect((await users(after, tenant)).status).toBe(404);
+    expect((await metrics(after)).live_tenants).toBe(0);
   });
 });
