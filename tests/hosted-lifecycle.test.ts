@@ -626,7 +626,7 @@ describe("kill switches and secrets, over one tenant's storage", () => {
     }
   });
 
-  test("SERVING_ENABLED=false answers every tenant request 503, and creation goes on", async () => {
+  test("SERVING_ENABLED=false answers every tenant request 503, and creation and the policy go on", async () => {
     for (const off of ["false", false]) {
       const worker = await start(persistDir(), { SERVING_ENABLED: off });
       try {
@@ -643,13 +643,15 @@ describe("kill switches and secrets, over one tenant's storage", () => {
         expect((await worker.fetch("/tenants", { headers: bearer(OPERATOR_TOKEN) })).status).toBe(
           200,
         );
+        // The policy page is not a tenant's, so the kill switch leaves it up.
+        expect((await worker.fetch("/policy")).status).toBe(200);
       } finally {
         await worker.stop();
       }
     }
   });
 
-  test("CREATION_ENABLED=false answers every creation 503, writes nothing, and serving goes on", async () => {
+  test("CREATION_ENABLED=false answers every creation 503, writes nothing, and serving and the policy go on", async () => {
     const worker = await start(persistDir(), { CREATION_ENABLED: false });
     try {
       // The kill switch stops every directory write: refused creations are only logged.
@@ -676,6 +678,8 @@ describe("kill switches and secrets, over one tenant's storage", () => {
       expect(metrics.refusals_today.creation_disabled).toBeUndefined();
       expect(metrics.live_tenants).toBe(1);
       expect((await worker.fetch(`${tenant.path}/__admin/health`)).status).toBe(200);
+      // The policy page is not a creation, so this kill switch leaves it up too.
+      expect((await worker.fetch("/policy")).status).toBe(200);
       const lines = await loggedLines(
         worker,
         (line) => line.includes('"event":"tenant_creation_refused"'),

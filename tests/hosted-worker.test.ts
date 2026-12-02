@@ -14,6 +14,8 @@ import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { deriveTenantKeys, mintTenantId, tenantDigest, toHex } from "../src/hosted/ids";
+import { POLICY_BANNER, POLICY_ITEMS } from "../src/hosted/policy";
+import { escapeHtml } from "../src/html";
 import {
   REDIRECT_SITES,
   readInterstitial,
@@ -106,6 +108,7 @@ interface Created {
   base_url: string;
   admin_token: string;
   expires_at: string;
+  policy_url: string;
 }
 
 interface Tenant extends Created {
@@ -295,13 +298,19 @@ describe("wrangler.hosted.toml", () => {
 });
 
 describe("creation", () => {
-  test("POST /tenants answers 201 with a base URL, an admin token, and an expiry, once", async () => {
+  test("POST /tenants answers 201 with a base URL, an admin token, an expiry, and the policy", async () => {
     const before = Date.now();
     const response = await createWith(await issuer.token({ repositoryId: newRepository() }));
     expect(response.status).toBe(201);
     expect(response.headers.get("cache-control")).toBe("no-store");
     const body = (await response.json()) as Created;
-    expect(Object.keys(body).sort()).toEqual(["admin_token", "base_url", "expires_at"]);
+    expect(Object.keys(body).sort()).toEqual([
+      "admin_token",
+      "base_url",
+      "expires_at",
+      "policy_url",
+    ]);
+    expect(body.policy_url).toBe(`${PUBLIC_BASE_URL}/policy`);
     expect(body.base_url).toMatch(new RegExp(`^${PUBLIC_BASE_URL}/t/[0-9a-f]{64}$`));
     // 32 random bytes in base64url, without padding.
     expect(body.admin_token).toMatch(/^[A-Za-z0-9_-]{43}$/);
@@ -379,6 +388,75 @@ describe("creation", () => {
       expect(
         (await createWith(await issuer.token({ issuedAt, repositoryId: newRepository() }))).status,
       ).toBe(201);
+    }
+  });
+});
+
+describe("the policy page", () => {
+  /** The headers that make a page strict, which the sign-in page and the policy page share. */
+  const strict = (response: WorkerResponse) => ({
+    "content-type": response.headers.get("content-type"),
+    "content-security-policy": response.headers.get("content-security-policy"),
+    "x-frame-options": response.headers.get("x-frame-options"),
+  });
+
+  test("GET /policy answers 200 with the policy, in HTML with the sign-in page's strict headers", async () => {
+    const response = await worker.fetch("/policy");
+    expect(response.status).toBe(200);
+    expect(strict(response)).toEqual({
+      "content-type": "text/html; charset=utf-8",
+      "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'",
+      "x-frame-options": "DENY",
+    });
+    expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(response.headers.get("referrer-policy")).toBe("no-referrer");
+    const html = await response.text();
+    // The banner comes first, before the heading, and every item of the policy follows it.
+    expect(html.indexOf(escapeHtml(POLICY_BANNER))).toBeGreaterThan(-1);
+    expect(html.indexOf(escapeHtml(POLICY_BANNER))).toBeLessThan(html.indexOf("<h1>"));
+    for (const item of POLICY_ITEMS) {
+      const text = escapeHtml(item).replace(/<a href="[^"]*">([^<]*)<\/a>/g, "$1");
+      expect(html.replace(/<a href="[^"]*">([^<]*)<\/a>/g, "$1")).toContain(text);
+    }
+    // The contact routes are links, and nothing on the page runs, loads, or asks for anything.
+    expect(html).toContain(
+      '<a href="https://github.com/nemarOrg/orcid-mock/issues">https://github.com/nemarOrg/orcid-mock/issues</a>.',
+    );
+    expect(html).toContain(
+      '<a href="https://github.com/nemarOrg/orcid-mock/security/advisories/new">',
+    );
+    for (const absent of ["<script", "<img", "<form", "<input", "<link", "<iframe", "src="]) {
+      expect({ absent, found: html.toLowerCase().includes(absent) }).toEqual({
+        absent,
+        found: false,
+      });
+    }
+  });
+
+  test("its strict headers are the sign-in page's", async () => {
+    const tenant = await createTenant();
+    const signIn = await worker.fetch(
+      `${tenant.path}/oauth/authorize?client_id=APP-ORCIDMOCK000001&response_type=code` +
+        `&scope=%2Fauthenticate&redirect_uri=${encodeURIComponent(REDIRECT_URI)}`,
+    );
+    expect(signIn.status).toBe(200);
+    expect(strict(await worker.fetch(new URL(tenant.policy_url).pathname))).toEqual(strict(signIn));
+  });
+
+  test("HEAD /policy answers the headers alone, and other methods and paths answer 404", async () => {
+    const head = await worker.fetch("/policy", { method: "HEAD" });
+    expect(head.status).toBe(200);
+    expect(head.headers.get("content-type")).toBe("text/html; charset=utf-8");
+    expect(await head.text()).toBe("");
+    for (const [method, path] of [
+      ["POST", "/policy"],
+      ["DELETE", "/policy"],
+      ["GET", "/policy/"],
+      ["GET", "/policy.html"],
+      ["GET", "/t/policy"],
+    ] as const) {
+      const response = await worker.fetch(path, { method });
+      expect({ method, path, status: response.status }).toEqual({ method, path, status: 404 });
     }
   });
 });

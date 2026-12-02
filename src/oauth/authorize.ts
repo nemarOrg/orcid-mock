@@ -10,6 +10,7 @@
 import type { Context } from "hono";
 import type { AppEnv } from "../app";
 import { JSON_LATIN1, oauthError } from "../errors";
+import { STRICT_PAGE_CSP } from "../html";
 import { requestTarget } from "../request-target";
 import type { ScopeName, StoredClient, StoredUser } from "../store/types";
 import { accountState } from "./account-state";
@@ -17,7 +18,7 @@ import { type Checked, fail } from "./checked";
 import { issueCode } from "./codes";
 import { renderConsentPage } from "./consent-page";
 import { readForm } from "./form";
-import { PAGE_CONTENT_SECURITY_POLICY, redirectToClient } from "./interstitial";
+import { redirectToClient } from "./interstitial";
 import { redirectUriMatches, withFragment, withQuery } from "./redirect-uri";
 import { parseScopes } from "./scopes";
 import { currentSession, startSession } from "./session";
@@ -297,7 +298,9 @@ export async function authorizeGet(c: Ctx): Promise<Response> {
     "Content-Type": "text/html; charset=utf-8",
     "Cache-Control": "no-store",
     "X-Frame-Options": "DENY",
-    "Content-Security-Policy": PAGE_CONTENT_SECURITY_POLICY,
+    // No script and no external asset; a form's own redirect target is left unrestricted, since
+    // some browsers apply `form-action` to the redirect that follows a submission.
+    "Content-Security-Policy": STRICT_PAGE_CSP,
   });
 }
 

@@ -6,6 +6,7 @@
 // - `/t/{id}`, followed by `/` or by nothing, is a tenant: the id's tag is verified in constant
 //   time before any object is addressed, and the rest of the request goes to the object
 //   `idFromName(id)`;
+// - `GET` and `HEAD /policy` are the service's policy page, static, whatever the kill switches say;
 // - anything else is 404.
 // Every absolute URL derives from `PUBLIC_BASE_URL`, never from the `Host` header.
 import type { JWTVerifyGetKey } from "jose";
@@ -23,6 +24,7 @@ import {
   verifyTenantId,
 } from "./ids";
 import { bearerToken, verifyCreationToken } from "./oidc";
+import { POLICY_PATH, policyResponse } from "./policy";
 import {
   BURST_PERIOD_SECONDS,
   type BudgetRefusals,
@@ -380,9 +382,16 @@ async function registerAndProvision(
   }
   deps.log.info("tenant_created", { tenant: digest, creator, expires_at: isoTime(expiresMs) });
   // The admin token appears here and nowhere else; the tenant keeps only its digest.
-  return json({ base_url: baseUrl, admin_token: adminToken, expires_at: isoTime(expiresMs) }, 201, {
-    "Cache-Control": "no-store",
-  });
+  return json(
+    {
+      base_url: baseUrl,
+      admin_token: adminToken,
+      expires_at: isoTime(expiresMs),
+      policy_url: `${settings.baseUrl}${POLICY_PATH}`,
+    },
+    201,
+    { "Cache-Control": "no-store" },
+  );
 }
 
 /** Which operator endpoint a request is for, or null for none. */
@@ -591,6 +600,11 @@ export async function handleHostedRequest(
   const target = withinBasePath(request.url, settings.baseUrl);
   if (target === null) return tenantNotFound();
   const { path, query } = target;
+  // The policy page is static: it answers before any kill switch, token, or object; a misconfigured
+  // Worker still refuses it, as it refuses every request until its settings are valid (ADR 0015).
+  if (path === POLICY_PATH && (request.method === "GET" || request.method === "HEAD")) {
+    return policyResponse(request.method);
+  }
   const isCreation = path === "/tenants" && request.method === "POST";
   const isOperation = !isCreation && (path === "/tenants" || path.startsWith("/tenants/"));
   if (!isCreation && !isOperation && !path.startsWith("/t/")) return tenantNotFound();
