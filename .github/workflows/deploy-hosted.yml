@@ -257,32 +257,10 @@ jobs:
             }
           }
 
-          # The kill switches as the environment's variables hold them, for the log and the dry
-          # run, which uses no environment: the deploy job itself reads them from its environment.
-          # A variable that is unset is true.
-          switch_of() {
-            local reply="${RUNNER_TEMP}/variable.json" status
-            status="$(get "/variables/$1" "${reply}")"
-            case "${status}" in
-              200) jq -r .value "${reply}" ;;
-              404) echo "unset" ;;
-              *) echo "unreadable (GET answered ${status})" ;;
-            esac
-          }
-          creation_read="$(switch_of CREATION_ENABLED)"
-          serving_read="$(switch_of SERVING_ENABLED)"
-          echo "${environment}'s variables: CREATION_ENABLED ${creation_read}; SERVING_ENABLED ${serving_read}"
-          # The dry run bundles with what was read, unset or unreadable being true; a value that is
-          # neither true nor false fails here as the deploy job would fail on it.
+          # The kill switches are each environment's variables, which only its deploy job can read:
+          # the run's token cannot (GitHub's API answers 403), so the gate never decides them. A dry
+          # run uses no environment, so it bundles with both true.
           creation=true serving=true
-          for read in "${creation_read}" "${serving_read}"; do
-            case "${read}" in
-              true | false | unset | unreadable*) ;;
-              *) fail "${environment}'s variables CREATION_ENABLED and SERVING_ENABLED must be true or false, or unset." ;;
-            esac
-          done
-          if [ "${creation_read}" = false ]; then creation=false; fi
-          if [ "${serving_read}" = false ]; then serving=false; fi
 
           if [ "${dry_run}" = true ]; then
             # A dry run uses no environment, so it only reports what a real deploy would find.
@@ -319,9 +297,9 @@ jobs:
           fi
 
           if [ "${target}" = dry-run ]; then
-            echo "Target: dry-run (${worker}); CREATION_ENABLED=${creation} SERVING_ENABLED=${serving}, from ${environment}'s variables"
+            echo "Target: dry-run (${worker}); CREATION_ENABLED=${creation} SERVING_ENABLED=${serving}, because a dry run cannot read ${environment}'s variables"
           else
-            echo "Target: ${target} (${worker}); the deploy job reads CREATION_ENABLED and SERVING_ENABLED from ${environment}'s variables"
+            echo "Target: ${target} (${worker}); its deploy job reads CREATION_ENABLED and SERVING_ENABLED from ${environment}'s variables"
           fi
           {
             echo "target=${target}"

@@ -130,7 +130,6 @@ Unlike the `release` environment ([ADR 0022](.context/decisions/0022-release-wit
   for `hosted-staging`, the branches `main` and `feature/issue-137-epic-hosted`, or `main` alone once Epic C has merged;
   for `hosted-production`, the tag pattern `v*.*.*` alone.
   It logs the rule types, the counts, and the policies' names, and before any of this checks its own comparison on fixed answers, so a broken comparison refuses every deploy.
-  It also logs the kill switches as the environment's variables hold them, when GitHub lets the run's token read them.
   A dry run only reports what that check would find.
 - **Staging** is a hand dispatch from the Epic C branch until it merges, and from `main` after:
   `gh workflow run deploy-hosted.yml --repo nemarOrg/orcid-mock --ref feature/issue-137-epic-hosted -f environment=staging`, or `--ref main`.
@@ -146,7 +145,7 @@ Unlike the `release` environment ([ADR 0022](.context/decisions/0022-release-wit
   No deploy sets a `TEST_ONLY_` setting, with which the Worker answers `500`.
   Real deploys to one environment queue behind each other, and none is cancelled or replaced while it waits, a kill-switch flip included.
 - **A dry run**, `-f dry-run=true`, runs from any branch: it bundles the Worker with the same arguments and a placeholder hostname under `.invalid`, with `--dry-run`, so nothing is uploaded, and it uses no environment and no secret.
-  Its kill switches are the ones the gate read from the environment's variables, or `true` when the gate could not read them.
+  It bundles with both kill switches `true`, because only a job inside the environment can read its variables (GitHub's interface answers the run's own token `403`).
 
 ### How to flip a kill switch
 
