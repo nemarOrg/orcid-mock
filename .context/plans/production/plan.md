@@ -560,7 +560,7 @@ Gate: `SERVER_GATES`; `WORKFLOW_GATES`; the card's cases.
 Goal: the tenant self-delete writes its tombstone before it removes the registry row, so a storage failure cannot bring a deleted tenant back, and `SECURITY.md` says what delisting an owner stops (CP5's delta review, L-1 and I-1; ruling lead-cp5-1).
 Gate: `SERVER_GATES`; the card's workerd cases.
 
-**C15 Hosted deploy secrets from Infisical, ADR 0026** · host `claude` · tier worker · depends C14, QI1b, QI1c, QI2b, QI3b, QI6 to QI8 · [card](cards/C15.md)
+**C15 Hosted deploy secrets from Infisical, ADR 0026** · host `claude` · tier worker · depends C14, QI1b, QI1c, QI2b, QI3b, QI8 · [card](cards/C15.md)
 Goal: the hosted deploys read their Cloudflare credentials from the owner's self-hosted Infisical, in one `run` step with no third-party action, through two new OIDC machine identities bound to each GitHub environment's immutable subject and to the deploy workflow, with separate deploy and worker folders, no GitHub secret, and no long-lived Infisical credential (ruling lead-inf-2, after advisor consult 4); Infisical is the source of record for the two Worker secrets; deploy tokens last one year (the owner's decision of 2026-12-02; ruling lead-inf-1).
 Gate: `SERVER_GATES`; `WORKFLOW_GATES`; no `secrets.` left in the deploy workflow; C6's first staging deploy fetches from Infisical.
 
