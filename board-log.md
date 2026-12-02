@@ -122,6 +122,7 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-02T09:24-08:00 | Amend ADR 0015: hosted deploy tokens expire at 1 year (not 90 days); the hosted secrets are held in Infisical's NEMAR project, not as GitHub environment secrets | owner | owner, 2026-12-02: renewal cost; Infisical judged more secure, a NEMAR-dedicated project exists |
 | 2026-12-02T11:04-08:00 | Keep the org-Admin Infisical machine identity unchanged; record the residual that its credential file on the owner's host can read the deploy tokens | owner | QI9 revised: IP allowlisting needs Infisical Pro; the identity serves the owner's operator scripts |
 | 2026-12-02T14:58-08:00 | Supersede QI11's two projects: one Infisical project orcid-mock-hosted with dev (staging) and prod (production), both identities Viewers of it; delete the two empty deploy projects | owner | owner, 2026-12-02: simpler; accepts that the staging identity can read production's deploy token |
+| 2026-12-02T15:09-08:00 | One Infisical machine identity named orcid-mock for both hosted environments, Viewer of the orcid-mock-hosted project; INFISICAL_IDENTITY_ID is the same in both GitHub environments | owner | owner, 2026-12-02: simpler; follows the one-project decision (staging already reads production's token) |
 
 ## Log
 
