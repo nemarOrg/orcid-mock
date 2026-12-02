@@ -205,7 +205,7 @@ Exactly the skill's tick ("The tick", steps 1 to 9), with these project rules:
   | A2.4 | Q13 is answered (the line its command prints becomes the live fact `ORCID_VALUE`), or 2026-12-01 has passed with no answer (then `ORCID_VALUE` is `unknown`, and A2.4 starts with its observe round) |
   | C1 | Q15 is closed "Workers Paid" (asked at CP4 on 2026-12-01; any other answer goes to the lead, who re-plans path 4, ADR 0015 and risk R17) |
   | C15 | QI1b, QI1c, QI2b, QI3b, and QI8 are closed (all answered on 2026-12-02; QI1b's literal address accepted in lead-inf-3); QI6's retention and QI7's counts gate C6, step 3, not C15 |
-  | C6, step 3 | QI9 and QI10 are answered and done (ruling lead-inf-4): the organization-Admin machine identity is deleted or narrowed as QI9 says, and the token lifetime is QI10's |
+  | C6, step 3 | QI9 and QI10 are answered and done (ruling lead-inf-4): met on 2026-12-02, the Admin identity kept as a residual and the tokens at one year (the lead's ruling lead-inf-5 of 2026-12-02) |
   | A5.1 | Q5 is closed with the recommended option (met: "minor for fixes") |
   | B1 | Q4 is closed "Cloudflare, start now" (met; its CPU-time revisit trigger is read at CP2) |
 
