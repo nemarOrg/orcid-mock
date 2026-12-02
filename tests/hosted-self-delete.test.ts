@@ -11,6 +11,7 @@ import { join } from "node:path";
 import type { Json } from "miniflare";
 import { deriveTenantKeys, ownerPseudonym, tenantDigest } from "../src/hosted/ids";
 import { PROBE_WORKFLOW_REF } from "../src/hosted/quotas";
+import { failsTombstone, readHostedSettings } from "../src/hosted/settings";
 import { startTestIssuer, type TestIssuer } from "./helpers/oidc-issuer";
 import {
   bundleWorker,
@@ -361,5 +362,55 @@ describe("a tenant that deletes itself", () => {
     expect((await selfDelete(after, tenant)).status).toBe(204);
     expect((await users(after, tenant)).status).toBe(404);
     expect((await metrics(after)).live_tenants).toBe(0);
+  });
+
+  test("a tombstone that cannot be written answers 500 and changes nothing; a retry deletes", async () => {
+    // The tombstone comes first (step C14): with its write made to fail, the registry row and the
+    // tenant are left as they were, so no instance can serve a tenant the registry no longer counts.
+    const persistDir = await mkdtemp(join(workDir, "persist-"));
+    const failing = await start({ TEST_ONLY_FAIL_TOMBSTONE: "true" }, { persistDir });
+    const tenant = await created(failing);
+    const digest = await tenantDigest(tenant.id);
+    const refused = await selfDelete(failing, tenant);
+    expect(refused.status).toBe(500);
+    expect(await refused.json()).toEqual({ error: "internal_error" });
+    expect(await listedDigests(failing)).toContain(digest);
+    expect((await metrics(failing)).live_tenants).toBe(1);
+    expect((await users(failing, tenant)).status).toBe(200);
+    expect(
+      failing.logs.some(
+        (line) =>
+          line.includes('"event":"tenant_delete_failed"') && line.includes('"step":"tombstone"'),
+      ),
+    ).toBe(true);
+    await failing.stop();
+    workers.splice(workers.indexOf(failing), 1);
+    retired.push(...failing.logs);
+
+    // With the fault cleared, the same request deletes the tenant whole.
+    const cleared = await start({}, { persistDir });
+    expect((await users(cleared, tenant)).status).toBe(200);
+    expect((await selfDelete(cleared, tenant)).status).toBe(204);
+    expect((await users(cleared, tenant)).status).toBe(404);
+    expect(await listedDigests(cleared)).not.toContain(digest);
+    expect((await metrics(cleared)).live_tenants).toBe(0);
+  });
+
+  test("the tombstone fault is a test-only setting, refused outside a test host", () => {
+    const base = {
+      PUBLIC_BASE_URL: "https://hosted.example.org",
+      ADMIN_TOKEN: OPERATOR_TOKEN,
+      TENANT_ID_KEY,
+      OIDC_AUDIENCE: AUDIENCE,
+      TEST_ONLY_FAIL_TOMBSTONE: "true",
+    };
+    const checked = readHostedSettings(base);
+    expect(checked.ok ? "" : checked.message).toContain(
+      "TEST_ONLY_FAIL_TOMBSTONE is set, but PUBLIC_BASE_URL is not a loopback or .test address",
+    );
+    expect(failsTombstone(base)).toBe(false);
+    expect(failsTombstone({ ...base, PUBLIC_BASE_URL })).toBe(true);
+    const other = readHostedSettings({ ...base, PUBLIC_BASE_URL, TEST_ONLY_FAIL_TOMBSTONE: "yes" });
+    expect(other.ok ? "" : other.message).toContain("TEST_ONLY_FAIL_TOMBSTONE variable must be");
   });
 });

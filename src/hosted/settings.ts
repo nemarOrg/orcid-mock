@@ -76,6 +76,11 @@ export interface HostedEnv {
   TEST_ONLY_TENANT_DAILY_REQUESTS?: unknown;
   TEST_ONLY_BUDGET_WINDOW_SECONDS?: unknown;
   TEST_ONLY_CREATOR_WINDOW_SECONDS?: unknown;
+  /**
+   * Test-only fault: `true` makes a tenant's self-deletion fail to write its tombstone, so a test
+   * can show that nothing else changes then (step C14).
+   */
+  TEST_ONLY_FAIL_TOMBSTONE?: unknown;
   /** The namespace of `OrcidMockHostedTenant`, one object per tenant. */
   HOSTED_TENANT?: DurableObjectNamespaceLike<HostedTenantStub>;
   /** The namespace of `OrcidMockDirectory`, whose one object is named `directory`. */
@@ -106,6 +111,7 @@ const TEST_ONLY_SETTINGS = [
   "TEST_ONLY_TENANT_DAILY_REQUESTS",
   "TEST_ONLY_BUDGET_WINDOW_SECONDS",
   "TEST_ONLY_CREATOR_WINDOW_SECONDS",
+  "TEST_ONLY_FAIL_TOMBSTONE",
 ] as const;
 
 export interface HostedSettings {
@@ -291,6 +297,19 @@ export function isTestHost(url: string): boolean {
   );
 }
 
+/**
+ * Whether a tenant's object should fail its tombstone write, a test-only fault (step C14): only
+ * when `TEST_ONLY_FAIL_TOMBSTONE` is `true` and `PUBLIC_BASE_URL` names a test host, which the
+ * object checks itself, since it does not read the rest of the settings.
+ */
+export function failsTombstone(env: HostedEnv): boolean {
+  return (
+    env.TEST_ONLY_FAIL_TOMBSTONE === "true" &&
+    typeof env.PUBLIC_BASE_URL === "string" &&
+    isTestHost(env.PUBLIC_BASE_URL)
+  );
+}
+
 function isNamespace(value: unknown): boolean {
   return (
     typeof value === "object" &&
@@ -462,6 +481,12 @@ export function readHostedSettings(env: HostedEnv): SettingsResult {
   );
   if (typeof creatorWindowSeconds === "string") {
     return { ok: false, message: creatorWindowSeconds };
+  }
+  if (!isUnset(env.TEST_ONLY_FAIL_TOMBSTONE) && env.TEST_ONLY_FAIL_TOMBSTONE !== "true") {
+    return {
+      ok: false,
+      message: "The TEST_ONLY_FAIL_TOMBSTONE variable must be the text true when it is set.",
+    };
   }
 
   const tenants = env.HOSTED_TENANT;

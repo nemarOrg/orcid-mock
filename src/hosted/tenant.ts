@@ -10,8 +10,9 @@
 // `deleteAll` and then tells the directory, so a failure leaves the registry row in sight, which the
 // directory's sweep removes once it is an hour past its expiry;
 // `POST {base URL}/__admin/renew`, with the tenant's admin token, moves the expiry and the alarm;
-// `DELETE {base URL}/__admin/tenant`, with the same token, removes the registry row and deletes the
-// storage at once, so a job that is done with its tenant frees its live place (step C12).
+// `DELETE {base URL}/__admin/tenant`, with the same token, writes a tombstone, then removes the
+// registry row and deletes the storage at once, so a job that is done with its tenant frees its live
+// place and the tenant never serves again (steps C12 and C14).
 // While the storage is being deleted, every request answers 404 and no renewal is taken.
 // Each live request but an authorized renewal or deletion counts against the tenant's budget,
 // 10,000 in each 24-hour window from its creation, past which it answers 429 until the window ends
@@ -223,12 +224,15 @@ export interface HostedTenantOptions {
   /** The directory, which the tenant tells of a renewal or its expiry. */
   directory: () => DirectoryStub;
   log?: Logger;
+  /** A test-only fault: the self-deletion's tombstone write fails (step C14). */
+  failTombstone?: boolean;
 }
 
 export class HostedTenant {
   readonly #storage: HostedStorage;
   readonly #directory: () => DirectoryStub;
   readonly #log: Logger;
+  readonly #failTombstone: boolean;
   /** The stored record: undefined until read, null when the object holds no tenant. */
   #record: TenantRecord | null | undefined;
   /** The app, built on the first live request; a build that fails is not kept. */
@@ -236,8 +240,8 @@ export class HostedTenant {
   /** Set while the storage is being deleted, at expiry or by the operator. */
   #ending = false;
   /**
-   * Set for good once a self-deletion has removed the registry row, whatever the storage deletion
-   * then does, so this instance never serves the tenant again (step C12).
+   * Set for good once a self-deletion has written its tombstone, whatever the registry and the
+   * storage deletion then do, so this instance never serves the tenant again (steps C12 and C14).
    */
   #deleted = false;
   /**
@@ -258,6 +262,7 @@ export class HostedTenant {
     this.#storage = storage;
     this.#directory = opts.directory;
     this.#log = opts.log ?? createLogger("info");
+    this.#failTombstone = opts.failTombstone ?? false;
   }
 
   /**
@@ -395,6 +400,9 @@ export class HostedTenant {
    * sweep then removes the row once it is an hour past its expiry, within two hours of it.
    */
   async alarm(): Promise<void> {
+    // A self-deletion sets the alarm to now with its tombstone; the alarm waits for it to finish,
+    // so that the two never race to the directory, and then retries whatever it left undone.
+    await this.#renewals;
     if (this.#unreported !== null) {
       await this.#reportExpiry(this.#unreported);
       return;
@@ -486,20 +494,21 @@ export class HostedTenant {
     return deletion;
   }
 
-  /** Whether the tenant is being deleted, or a self-deletion has removed its registry row. */
+  /** Whether the tenant is being deleted, or a self-deletion has written its tombstone. */
   #gone(): boolean {
     return this.#ending || this.#deleted;
   }
 
   /**
-   * Removes the registry row first, which frees the tenant's live place under its owner's or the
-   * pool's caps and everyone's, and leaves every daily creation count as it was; then deletes the
-   * storage, the alarm included, and answers 204 (step C12). If the directory cannot be told,
-   * nothing changes and the deletion can be sent again. Once the row is gone the tenant is dead
-   * whatever follows: this instance answers 404 for good (`#deleted`), and a best-effort tombstone
-   * (the stored record expired, and the alarm set to now) makes an instance that replaces it answer
-   * 404 too while the alarm retries the deletion. So a storage deletion that fails answers 500, and
-   * a retry answers 204 or 404, never the tenant.
+   * Writes the tombstone first (the stored record expired, and the alarm set to now), so that from
+   * then on any instance of the object answers 404 and the alarm finishes the deletion if this one
+   * cannot; then removes the registry row, which frees the tenant's live place under its owner's or
+   * the pool's caps and everyone's, and leaves every daily creation count as it was; then deletes
+   * the storage, the alarm included, and answers 204 (steps C12 and C14, the lead's ruling
+   * lead-cp5-1). If the tombstone cannot be written, nothing else changes, the tenant serves on, and
+   * the deletion answers 500 and can be sent again whole. A failure after it answers 500 too, but
+   * the tenant is dead from the tombstone on: this instance answers 404 for good (`#deleted`), and
+   * the alarm removes the row and the storage that are left.
    */
   async #deleteSelfOnce(): Promise<Response> {
     const record = this.#stored();
@@ -508,20 +517,19 @@ export class HostedTenant {
     }
     // Every request answers 404 from here on, and no renewal is taken.
     this.#ending = true;
-    let removed: { creator: string; owner: string | null } | null;
     try {
-      removed = await this.#directory().remove(record.digest);
+      await this.#tombstone(record);
     } catch (error) {
       this.#ending = false;
       throw error;
     }
     this.#deleted = true;
+    const removed = await this.#directory().remove(record.digest);
     if (removed === null) {
-      // The registry no longer held the tenant: an earlier deletion removed its row and then could
-      // not delete its storage, and no tombstone was written; or the operator deleted it meanwhile.
+      // The registry no longer held the tenant: the operator deleted it meanwhile, or its row was
+      // swept.
       this.#log.warn("tenant_delete_retry", { tenant: record.digest, step: "self_delete_retry" });
     }
-    await this.#tombstone(record);
     await this.#deleteStorage(record.digest, "tenant_delete_failed");
     this.#log.info("tenant_deleted", {
       tenant: record.digest,
@@ -533,25 +541,28 @@ export class HostedTenant {
   }
 
   /**
-   * Marks a tenant whose registry row is gone as expired, in storage, and sets its alarm to now, so
-   * that any later instance answers 404 and the alarm deletes the storage if this deletion cannot.
-   * Best effort: a failure is logged, and `#deleted` still keeps this instance from serving.
+   * Marks the tenant as expired, in storage, and sets its alarm to now, so that any later instance
+   * answers 404 and the alarm finishes the deletion if the self-deletion cannot. The alarm is set
+   * first: if that fails, nothing has changed, and an alarm set without the expired record finds
+   * the tenant alive and sets itself back to the expiry. A failure is logged and thrown.
    */
   async #tombstone(record: TenantRecord): Promise<void> {
     const now = Date.now();
     try {
+      if (this.#failTombstone) throw new Error("TEST_ONLY_FAIL_TOMBSTONE is set.");
+      await this.#storage.setAlarm(now);
       this.#sql(
         `UPDATE ${TENANT_TABLE} SET value = ? WHERE key = ?`,
         JSON.stringify({ ...record, expires_ms: now }),
         TENANT_KEY,
       );
-      await this.#storage.setAlarm(now);
     } catch (error) {
       this.#log.error("tenant_delete_failed", {
         tenant: record.digest,
         step: "tombstone",
         ...describe(error),
       });
+      throw error;
     }
   }
 
