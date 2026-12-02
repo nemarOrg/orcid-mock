@@ -23,7 +23,7 @@ import { Directory } from "./hosted/directory";
 import { createIsolate, directoryOf, tenantDestroyerOf } from "./hosted/entry";
 import { type Acquired, CreatorLimiter } from "./hosted/limiter";
 import { type ExecutionContextLike, handleHostedRequest } from "./hosted/router";
-import { failsTombstone, type HostedEnv } from "./hosted/settings";
+import { type HostedEnv, selfDeleteFault } from "./hosted/settings";
 import { HostedTenant } from "./hosted/tenant";
 import type {
   BudgetUsage,
@@ -59,7 +59,7 @@ export class OrcidMockHostedTenant extends DurableObject<HostedEnv> {
     this.#tenant = new HostedTenant(ctx.storage, {
       directory: () => directoryOf(env),
       log,
-      failTombstone: failsTombstone(env),
+      fault: selfDeleteFault(env),
     });
   }
 

@@ -36,6 +36,7 @@ import {
   retryAfterSeconds,
   TENANT_DAILY_REQUESTS,
 } from "./quotas";
+import type { SelfDeleteFault } from "./settings";
 import type { BudgetUsage, DirectoryStub, HostedStorage, ProvisionRequest } from "./types";
 
 /** A hosted tenant's request-body cap, 256 KiB, under path 3's 2 MiB (ADR 0015). */
@@ -112,6 +113,12 @@ interface TenantRecord {
   /** The requests the tenant may serve in each budget window (ADR 0015). */
   request_budget: number;
   budget_window_ms: number;
+  /**
+   * Set by a self-deletion's tombstone (step C14), so that the alarm of any later instance tells
+   * the directory before it deletes the storage; a reader that predates it ignores the field and
+   * still sees the expiry passed.
+   */
+  deleted?: true;
 }
 
 /** What the tenant has served in a budget window, as kept in memory and written now and then. */
@@ -159,6 +166,7 @@ function checkRecord(value: unknown): TenantRecord | null {
       // A record from before step C3 has neither, and reads as ADR 0015's values (lead-c3-1).
       request_budget: r.request_budget ?? TENANT_DAILY_REQUESTS,
       budget_window_ms: r.budget_window_ms ?? BUDGET_WINDOW_MS,
+      ...(r.deleted === true ? { deleted: true as const } : {}),
     };
   }
   return null;
@@ -224,15 +232,19 @@ export interface HostedTenantOptions {
   /** The directory, which the tenant tells of a renewal or its expiry. */
   directory: () => DirectoryStub;
   log?: Logger;
-  /** A test-only fault: the self-deletion's tombstone write fails (step C14). */
-  failTombstone?: boolean;
+  /**
+   * A test-only fault (step C14): `tombstone` fails the self-deletion's tombstone write, and
+   * `registry` fails the tenant's calls that remove its registry row, the self-deletion's and the
+   * alarm's.
+   */
+  fault?: SelfDeleteFault | null;
 }
 
 export class HostedTenant {
   readonly #storage: HostedStorage;
   readonly #directory: () => DirectoryStub;
   readonly #log: Logger;
-  readonly #failTombstone: boolean;
+  readonly #fault: SelfDeleteFault | null;
   /** The stored record: undefined until read, null when the object holds no tenant. */
   #record: TenantRecord | null | undefined;
   /** The app, built on the first live request; a build that fails is not kept. */
@@ -262,7 +274,7 @@ export class HostedTenant {
     this.#storage = storage;
     this.#directory = opts.directory;
     this.#log = opts.log ?? createLogger("info");
-    this.#failTombstone = opts.failTombstone ?? false;
+    this.#fault = opts.fault ?? null;
   }
 
   /**
@@ -398,10 +410,14 @@ export class HostedTenant {
    * `deleteAll` has removed the alarm by then, and the digest it would report is kept in memory
    * only, so a retry may never come or may find an object that forgot it; the directory's hourly
    * sweep then removes the row once it is an hour past its expiry, within two hours of it.
+   *
+   * It also runs at once after a self-deletion's tombstone, which sets it to now, and finishes a
+   * deletion that was interrupted after the tombstone (step C14): it tells the directory first and
+   * deletes the storage after, so a directory that cannot be told throws while the storage and the
+   * alarm still exist, and the retries survive an eviction. It first waits on the queue of
+   * renewals and self-deletions, so it never races a self-deletion to the directory.
    */
   async alarm(): Promise<void> {
-    // A self-deletion sets the alarm to now with its tombstone; the alarm waits for it to finish,
-    // so that the two never race to the directory, and then retries whatever it left undone.
     await this.#renewals;
     if (this.#unreported !== null) {
       await this.#reportExpiry(this.#unreported);
@@ -409,10 +425,16 @@ export class HostedTenant {
     }
     const record = this.#stored();
     if (record === null) return;
-    if (!this.#deleted && Date.now() < record.expires_ms) {
+    const tombstoned = this.#deleted || record.deleted === true;
+    if (!tombstoned && Date.now() < record.expires_ms) {
       // The tenant lives on (a renewal moved its expiry), so its count is written now too.
       this.#writeUsage();
       await this.#storage.setAlarm(record.expires_ms);
+      return;
+    }
+    if (tombstoned) {
+      await this.#reportExpiry(record.digest);
+      await this.#deleteStorage(record.digest, "tenant_expiry_failed");
       return;
     }
     await this.#deleteStorage(record.digest, "tenant_expiry_failed");
@@ -449,6 +471,7 @@ export class HostedTenant {
 
   async #reportExpiry(digest: string): Promise<void> {
     try {
+      this.#injectRegistryFault();
       await this.#directory().expired(digest);
     } catch (error) {
       this.#log.error("tenant_expiry_failed", {
@@ -524,11 +547,15 @@ export class HostedTenant {
       throw error;
     }
     this.#deleted = true;
+    this.#injectRegistryFault();
     const removed = await this.#directory().remove(record.digest);
     if (removed === null) {
-      // The registry no longer held the tenant: the operator deleted it meanwhile, or its row was
-      // swept.
-      this.#log.warn("tenant_delete_retry", { tenant: record.digest, step: "self_delete_retry" });
+      // The registry no longer held the tenant's row: the operator deleted the tenant meanwhile,
+      // or the directory's sweep removed the row.
+      this.#log.warn("tenant_delete_unregistered", {
+        tenant: record.digest,
+        step: "registry_row_missing",
+      });
     }
     await this.#deleteStorage(record.digest, "tenant_delete_failed");
     this.#log.info("tenant_deleted", {
@@ -541,7 +568,7 @@ export class HostedTenant {
   }
 
   /**
-   * Marks the tenant as expired, in storage, and sets its alarm to now, so that any later instance
+   * Marks the tenant as expired and deleted, in storage, and sets its alarm to now, so that any later instance
    * answers 404 and the alarm finishes the deletion if the self-deletion cannot. The alarm is set
    * first: if that fails, nothing has changed, and an alarm set without the expired record finds
    * the tenant alive and sets itself back to the expiry. A failure is logged and thrown.
@@ -549,11 +576,11 @@ export class HostedTenant {
   async #tombstone(record: TenantRecord): Promise<void> {
     const now = Date.now();
     try {
-      if (this.#failTombstone) throw new Error("TEST_ONLY_FAIL_TOMBSTONE is set.");
+      if (this.#fault === "tombstone") throw new Error("TEST_ONLY_FAIL_SELF_DELETE is tombstone.");
       await this.#storage.setAlarm(now);
       this.#sql(
         `UPDATE ${TENANT_TABLE} SET value = ? WHERE key = ?`,
-        JSON.stringify({ ...record, expires_ms: now }),
+        JSON.stringify({ ...record, expires_ms: now, deleted: true }),
         TENANT_KEY,
       );
     } catch (error) {
@@ -564,6 +591,11 @@ export class HostedTenant {
       });
       throw error;
     }
+  }
+
+  /** Throws when the test-only `registry` fault is set (step C14), before a registry call. */
+  #injectRegistryFault(): void {
+    if (this.#fault === "registry") throw new Error("TEST_ONLY_FAIL_SELF_DELETE is registry.");
   }
 
   /**
