@@ -17,7 +17,7 @@ The code is in `src/oauth/`, which every way of running the mock shares.
 `createMockApp` takes `redirectInterstitial`, false by default, and only the hosted tenant turns it on.
 With it on, every redirect of `/oauth/authorize` (a code, an error fragment, a denial, and the `login_required` of `prompt=none`) goes through one function, `redirectToClient` in `src/oauth/interstitial.ts`.
 It answers ORCID's `302` when the target is an http or https address whose host, as the URL Standard parses it, is `localhost`, a name under `.localhost`, an address in 127.0.0.0/8, `[::1]`, or a name under `.test`; for any other target it answers `200` with a page instead.
-The page has no script and no form, and carries the sign-in page's Content Security Policy, `X-Frame-Options: DENY`, `Cache-Control: no-store`, and `Referrer-Policy: no-referrer`.
+The page has no script and no form, and carries the sign-in page's Content Security Policy, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Cache-Control: no-store`, and `Referrer-Policy: no-referrer`.
 It says that it is a test double for ORCID and not ORCID, shows the target's scheme and host alone and the whole address in small type, and has one link, "Continue to HOST", whose address is exactly what the `302` would carry, code, state, and fragment included.
 Nothing on it comes from the request but the target, which is escaped as HyperText Markup Language (HTML).
 With the option off, every redirect is the `302` that ADR 0004 describes.

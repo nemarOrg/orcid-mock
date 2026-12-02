@@ -167,7 +167,8 @@ export const PAGE_CSP = "default-src 'none'; style-src 'unsafe-inline'";
 
 /**
  * What every interstitial answers: a 200 page with no `Location`, the sign-in page's Content
- * Security Policy, no caching and no referrer, no script, no form, and one link. Returns the page
+ * Security Policy, no caching, no referrer, no framing, no sniffing, no script, no form, and one
+ * link. Returns the page
  * and its link, for the caller's own checks.
  */
 export async function readInterstitial(
@@ -185,6 +186,7 @@ export async function readInterstitial(
   expectHeader("cache-control", "no-store");
   expectHeader("referrer-policy", "no-referrer");
   expectHeader("x-frame-options", "DENY");
+  expectHeader("x-content-type-options", "nosniff");
   const html = await response.text();
   if (/<script|<form|<link|<img|<iframe|<meta http-equiv|\bsrc=|@import|url\(/i.test(html)) {
     problems.push("a script, a form, or an external asset");

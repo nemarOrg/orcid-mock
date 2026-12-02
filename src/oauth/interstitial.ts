@@ -56,6 +56,8 @@ export function redirectToClient(c: Context<AppEnv>, target: string): Response {
     "Referrer-Policy": "no-referrer",
     "X-Frame-Options": "DENY",
     "Content-Security-Policy": STRICT_PAGE_CSP,
+    // As the policy page sends it: the body is HTML and nothing else.
+    "X-Content-Type-Options": "nosniff",
   });
 }
 
