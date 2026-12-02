@@ -62,22 +62,36 @@ export function redirectToClient(c: Context<AppEnv>, target: string): Response {
 }
 
 /**
+ * Schemes whose address runs script or opens a local file rather than a site. A browser follows
+ * none of them from a 302, and the page shows such an address as text with no link, so that a click
+ * cannot run it either; the Content Security Policy would also stop a script, but no link is safer.
+ */
+const UNLINKED_SCHEMES = new Set(["javascript:", "data:", "vbscript:", "file:"]);
+
+/**
  * The page: the banner, the target's scheme and host alone, the whole address in small type, and
- * one link to it. Nothing but the target comes from the request, and it is escaped everywhere.
- * The host shown is the one a browser will go to, so a userinfo or a backslash cannot disguise it.
+ * one link to it, or none for a scheme of `UNLINKED_SCHEMES` or a target the URL Standard cannot
+ * parse (no browser could follow its 302 either). Nothing but the target comes from the request,
+ * and it is escaped everywhere. The host shown is the one a browser will go to, so a userinfo or a
+ * backslash cannot disguise it.
  */
 export function renderInterstitial(target: string): string {
   let destination = target;
   let host = target;
+  let linked = false;
   try {
     const url = new URL(target);
+    linked = !UNLINKED_SCHEMES.has(url.protocol);
     if (url.host !== "") {
       destination = `${url.protocol}//${url.host}`;
       host = url.host;
     }
   } catch {
-    // A target the URL Standard cannot parse is shown whole; no browser could follow its 302 either.
+    // Shown whole, with no link.
   }
+  const action = linked
+    ? `<p><a href="${escapeHtml(target)}">Continue to ${escapeHtml(host)}</a></p>`
+    : "<p>orcid-mock does not link to this address, because opening it would run script or a local file instead of a site.</p>";
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -101,7 +115,7 @@ main { max-width: 40rem; margin: 0 auto; }
   <p class="address">Full address: ${escapeHtml(target)}</p>
   <p>This hosted mock asks before it sends a browser to a site that is not on your own machine.
   Continue only if you expected to go there.</p>
-  <p><a href="${escapeHtml(target)}">Continue to ${escapeHtml(host)}</a></p>
+  ${action}
 </main>
 </body>
 </html>

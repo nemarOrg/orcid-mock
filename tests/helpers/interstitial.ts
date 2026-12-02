@@ -174,6 +174,18 @@ export const PAGE_CSP = "default-src 'none'; style-src 'unsafe-inline'";
 export async function readInterstitial(
   response: SentResponse,
 ): Promise<{ html: string; link: { href: string; text: string } }> {
+  const { html, links } = await readInterstitialPage(response);
+  if (links.length !== 1) throw new Error(`not the interstitial: ${links.length} links`);
+  return { html, link: links[0] as { href: string; text: string } };
+}
+
+/**
+ * The checks of `readInterstitial` but the link, for a target the page shows without one (a
+ * `javascript:`, `data:`, `vbscript:`, or `file:` address); returns the page and all its links.
+ */
+export async function readInterstitialPage(
+  response: SentResponse,
+): Promise<{ html: string; links: Array<{ href: string; text: string }> }> {
   const problems: string[] = [];
   const expectHeader = (name: string, value: string | null) => {
     const actual = response.headers.get(name);
@@ -191,8 +203,6 @@ export async function readInterstitial(
   if (/<script|<form|<link|<img|<iframe|<meta http-equiv|\bsrc=|@import|url\(/i.test(html)) {
     problems.push("a script, a form, or an external asset");
   }
-  const links = linksOf(html);
-  if (links.length !== 1) problems.push(`${links.length} links`);
   if (problems.length > 0) throw new Error(`not the interstitial: ${problems.join("; ")}`);
-  return { html, link: links[0] as { href: string; text: string } };
+  return { html, links: linksOf(html) };
 }

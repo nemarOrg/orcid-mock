@@ -9,12 +9,14 @@ import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:tes
 import { createMockApp } from "../src/bootstrap";
 import type { CoreConfig } from "../src/config";
 import { STARTER_USERS_FILE } from "../src/fixtures/starter";
+import { escapeHtml } from "../src/html";
 import { silentLogger } from "../src/log";
 import { redirectsDirectly } from "../src/oauth/interstitial";
 import {
   PAGE_CSP,
   REDIRECT_SITES,
   readInterstitial,
+  readInterstitialPage,
   type Send,
   type SiteContext,
   sessionCookieOf,
@@ -37,12 +39,22 @@ const DIRECT = [
  * after the `@` says localhost: the host is the one a browser reads, never a pattern's.
  */
 const DISGUISED = "http://evil.example\\@localhost/cb";
+/** Schemes that run script or open a local file rather than a site: shown, never linked. */
+const UNLINKED = [
+  "javascript://x/%0aalert(document.domain)",
+  "JavaScript://x/cb",
+  "data://x/cb",
+  "vbscript://x/cb",
+  "file://x/cb",
+];
+/** A native application's callback, which keeps its link. */
+const NATIVE = "myapp://localhost/cb";
 
 const CLIENT = {
   client_id: "APP-INTERSTITIAL0001",
   client_secret: "interstitial-secret",
   name: "Interstitial test client",
-  redirect_uris: [OUTSIDE, ...DIRECT, DISGUISED],
+  redirect_uris: [OUTSIDE, ...DIRECT, DISGUISED, ...UNLINKED, NATIVE],
 };
 
 interface Served {
@@ -189,6 +201,30 @@ describe("with the option on, a host that is not the caller's own machine", () =
     expect(page.link.href).toBe(`${DISGUISED}#error=unsupported_response_type`);
     expect(page.link.text).toBe("Continue to evil.example");
     expect(page.html).toContain('<p class="destination">http://evil.example</p>');
+  });
+
+  test("a javascript:, data:, vbscript:, or file: target is shown as text, with no link", async () => {
+    for (const site of REDIRECT_SITES) {
+      for (const uri of UNLINKED) {
+        const response = await site.drive(on.send, uri, on.context);
+        const { html, links } = await readInterstitialPage(response);
+        expect([uri, links]).toEqual([uri, []]);
+        expect(html).not.toMatch(/<a\b|\bhref=/i);
+        // The address the 302 would carry is on the page, escaped, as text.
+        const redirect = await site.drive(off.send, uri, off.context);
+        const location = redirect.headers.get("location") ?? "";
+        expect(withoutCode(location)).toBe(site.expected(uri));
+        if (!location.includes("code=")) expect(html).toContain(escapeHtml(location));
+      }
+    }
+  });
+
+  test("another scheme, such as a native application's callback, keeps its link", async () => {
+    const site = REDIRECT_SITES[0];
+    if (!site) throw new Error("no site");
+    const page = await readInterstitial(await site.drive(on.send, NATIVE, on.context));
+    expect(page.link.href).toBe(`${NATIVE}#error=unsupported_response_type`);
+    expect(page.link.text).toBe("Continue to localhost");
   });
 });
 

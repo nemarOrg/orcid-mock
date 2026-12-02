@@ -19,6 +19,7 @@ With it on, every redirect of `/oauth/authorize` (a code, an error fragment, a d
 It answers ORCID's `302` when the target is an http or https address whose host, as the URL Standard parses it, is `localhost`, a name under `.localhost`, an address in 127.0.0.0/8, `[::1]`, or a name under `.test`; for any other target it answers `200` with a page instead.
 The page has no script and no form, and carries the sign-in page's Content Security Policy, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Cache-Control: no-store`, and `Referrer-Policy: no-referrer`.
 It says that it is a test double for ORCID and not ORCID, shows the target's scheme and host alone and the whole address in small type, and has one link, "Continue to HOST", whose address is exactly what the `302` would carry, code, state, and fragment included.
+A `javascript:`, `data:`, `vbscript:`, or `file:` address, which runs script or opens a local file rather than a site, is shown as text with no link; any other scheme, such as a native application's callback, keeps the link.
 Nothing on it comes from the request but the target, which is escaped as HyperText Markup Language (HTML).
 With the option off, every redirect is the `302` that ADR 0004 describes.
 
@@ -30,7 +31,7 @@ With the option off, every redirect is the `302` that ADR 0004 describes.
 - The hosted mode deviates from ORCID here, and the README's list of orcid-mock's own choices says so; every other way of running the mock, and the conformance suite against ORCID's sandbox, is unchanged.
 - The host is the one the URL Standard gives, which is what a browser goes to, not the one the redirect-matching pattern reads: `http://evil.example\@localhost/` is `evil.example`.
   A scheme other than http and https is never direct.
-- A `javascript:` address on the page is a link the page's Content Security Policy keeps from running.
+- A tenant that registers a `javascript:` address gets no link to click: the page shows it as text, and the Content Security Policy would stop it running even as a link.
 
 ## Alternatives considered
 

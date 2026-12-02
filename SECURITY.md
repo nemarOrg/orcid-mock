@@ -94,6 +94,7 @@ A tenant registers any `redirect_uri` for its clients, and the sign-in route sen
 The hosted service closes that open redirect, risk R18 of the production plan, with an interstitial ([ADR 0025](.context/decisions/0025-hosted-redirect-interstitial.md)):
 every redirect of the sign-in route to a host that is neither the caller's own machine (`localhost`, a name under `.localhost`, an address in 127.0.0.0/8, or `[::1]`) nor a name under `.test` is a page instead, with no script and no form, which says that it is a test mock, shows the target's scheme and host, and links to the exact redirect; nothing reaches the other site without that click.
 The host is the one a browser goes to, as the URL Standard parses it, so a userinfo or a backslash cannot disguise another host as loopback, and the page sends no referrer, so the tenant's URL does not reach the target.
+A `javascript:`, `data:`, `vbscript:`, or `file:` target gets the page with its address as plain text and no link.
 The direct redirects that remain go only to the visitor's own machine or to a `.test` name that no public resolver answers.
 A Safe Browsing flag would still land on the dedicated domain, which is outside `nemar.org` for this reason.
 The binary, the container, and the self-hosted Worker keep ORCID's direct redirect: their deployer registers the redirect addresses.
