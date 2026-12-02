@@ -33,9 +33,9 @@ export const POLICY_ITEMS: readonly string[] = [
     "creating or serving tenants at any time, without notice.",
   "Each tenant holds at most 200 users and 5 clients, takes request bodies of at most 256 " +
     "kibibytes, and answers at most 10,000 requests in each 24 hours from its creation. Creation " +
-    "has caps for each owner (20 live tenants and 60 creations a UTC day) and for the service as " +
-    "a whole, and a few places are kept for the service's own uptime probe. A fixture that " +
-    "orcid-mock loads elsewhere can be refused here.",
+    "has caps for each owner (20 live tenants and 60 creations a Coordinated Universal Time (UTC) " +
+    "day) and for the service as a whole, and a few places are kept for the service's own uptime " +
+    "probe. A fixture that orcid-mock loads elsewhere can be refused here.",
   "Do not use a tenant to send people to other sites, to pass as ORCID or anyone else, or to " +
     "collect information about anyone.",
   "The service's own logs hold no request body, token, or network address. Cloudflare, which " +
