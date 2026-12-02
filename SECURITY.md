@@ -85,21 +85,6 @@ The hosted Workers run on a Cloudflare account that other projects share, among 
   The deploy workflow's gate refuses a `wrangler.hosted.toml` with any binding kind but Durable Objects of the Worker's own classes, migrations, variables, observability, and rate limits, and a Durable Object binding with any key but its name and class, `script_name` included, so a deploy through the workflow cannot add one without a reviewed change to the workflow;
   the deploy's command line adds no binding, only the Worker's name, its configuration, and three variables.
   A stolen token used elsewhere is not stopped by the gate.
-
-### Where the hosted secrets live
-
-The deploy tokens, the account id, and the hosted Workers' `TENANT_ID_KEY` and `ADMIN_TOKEN` live in NEMAR's project in a self-hosted Infisical instance, not in GitHub, which holds no hosted secret ([ADR 0026](.context/decisions/0026-hosted-secrets-infisical.md)).
-
-- Each hosted environment has a machine identity of its own that logs in only with a GitHub Actions OpenID Connect token for the audience `orcid-mock-hosted-deploy` whose subject names this repository's job in that environment, from this deploy workflow, on that environment's refs and events, on a GitHub-hosted runner.
-  GitHub names an environment in a token's subject only for a job that declares it, and runs that job only after the environment's reviewer approves, so no job before approval, and no other job, workflow, or repository, can log in.
-  The identity's access token lives at most 10 minutes and 3 uses, and the deploy revokes it when its step ends; its role reads only the environment's deploy folder, with the token and the account id, and never the folder that holds the Worker secrets.
-- The deploy step's own shell holds the two values, masked in the log, and passes them to Wrangler in its environment; they never reach `GITHUB_ENV`, `GITHUB_OUTPUT`, a file, or a later step.
-  The instance's address is written in the workflow, so no setting can send the job's token to another server.
-  Any step of an approved deploy job could request a token while the job runs, which is why its install steps run without the means to, and why every other step is the workflow's own code or an action pinned by commit hash.
-- The trust base is wider than GitHub's: every administrator of the Infisical instance and of NEMAR's project (the owner and NEMAR's project administrators) can read both deploy tokens and both Worker secrets.
-  The instance runs Infisical's Free plan, on which its Audit Logs page is not available, so identity logins, secret reads, and changes to an identity cannot be reviewed today; reviewing them needs a paid plan.
-  A token is rotated at once on any suspected exposure and whenever those administrators change.
-- While Infisical is down, nothing deploys; serving is then stopped without a deploy, by a firewall rule on the dedicated zone that blocks the hosted hostname, after the environment's `SERVING_ENABLED` is set to `false` (`RELEASING.md`, "How to stop serving without a deploy").
 - The hosted Workers' own log lines hold digests, pseudonyms, and reasons, never a token, a request body, fixture data, or an address.
   But a tenant id is a bearer secret, and members of the shared account can still learn tenant ids: `invocation_logs = false` does not stop `wrangler tail`, which anyone with `Metadata Read-Only` on a hosted Worker can run and which shows each request's URL, and the zone's rate-limiting Security Events record request paths and client addresses ([Security Events](https://developers.cloudflare.com/waf/analytics/security-events/), read 2026-12-01).
 - The bill is shared too.
@@ -109,6 +94,24 @@ The deploy tokens, the account id, and the hosted Workers' `TENANT_ID_KEY` and `
   Refused requests are kept cheap: once a tenant's object has refused a request for its budget, each Worker isolate that saw it refuses that tenant itself until the window ends, a made-up id costs one Worker request and no object, and a rate-limiting rule on the dedicated zone blocks any client address above 200 requests in 10 seconds, for 10 seconds, before the Worker runs.
   One source that stays below that rule, with made-up ids, costs Worker requests only: at most about 1.7 million a day and about 15 US dollars a month.
   The notification and the kill switches cover that source and a flood spread over many addresses; the rule's threshold is not lower, because parallel CI suites from one runner must pass it.
+
+### Where the hosted secrets live
+
+The deploy tokens, the account id, and the hosted Workers' `TENANT_ID_KEY` and `ADMIN_TOKEN` live in NEMAR's project in a self-hosted Infisical instance, not in GitHub, which holds no hosted secret ([ADR 0026](.context/decisions/0026-hosted-secrets-infisical.md)).
+
+- Each hosted environment has a machine identity of its own that logs in only with a GitHub Actions OpenID Connect token for the audience `orcid-mock-hosted-deploy` whose subject names this repository's job in that environment, from this deploy workflow, on that environment's refs and events, on a GitHub-hosted runner.
+  GitHub names an environment in a token's subject only for a job that declares it, and runs that job only after the environment's reviewer approves, so no job before approval, and no other job, workflow, or repository, can log in.
+  The identity's access token lives at most 10 minutes and 2 uses, the two reads (the instance's revoke route needs no authorization, so it uses none), and the deploy revokes it when its step ends; its role reads only the environment's deploy folder, with the token and the account id, and never the folder that holds the Worker secrets.
+- The deploy step's own shell holds the two values, masked in the log, and passes them to Wrangler in its environment; they never reach `GITHUB_ENV`, `GITHUB_OUTPUT`, a file, or a later step.
+  The instance's address is written in the workflow, so no setting can send the job's token to another server.
+  Any step of an approved deploy job, its pinned actions and their post steps included, could request a token while the job runs; the install steps run without the request variables only as defense in depth, because earlier steps receive them, a process an install leaves running can outlive its step, and Wrangler and its children can read the deploy step's starting environment.
+  The real limit is the identity's bound claims, its role, which reads only the deploy folder, and the environment's reviewer approval, so such a token reaches nothing that Wrangler's dependencies do not already hold during the deploy.
+- The trust base is wider than GitHub's: every administrator of the Infisical instance and of NEMAR's project (the owner and NEMAR's project administrators) can read both deploy tokens and both Worker secrets.
+  So can an organization-Admin machine identity, which the owner keeps by decision as the operator credential of NEMAR's Infisical scripts, in a file of mode 0600 on an operations host, used by no running service: it can read both `/orcid-mock-hosted` folders, the Free plan cannot pin it to an address, and its use leaves no record; the owner kept the one-year token lifetime with it unnarrowed.
+  The instance runs Infisical's Free plan, on which its Audit Logs page is not available, so identity logins, secret reads, and changes to an identity cannot be reviewed today; reviewing them needs a paid plan.
+  The review that remains is the Cloudflare account's audit log, read at each rotation for deployments of the two hosted Workers and changes to their tokens that no approved deploy explains.
+  A token is rotated at once on any suspected exposure, whenever those administrators change, and whenever the Admin identity's credential may have leaked or changes hands.
+- While Infisical is down, nothing deploys; serving is then stopped without a deploy, by a firewall rule on the dedicated zone that blocks the hosted hostname, after the environment's `SERVING_ENABLED` is set to `false` (`RELEASING.md`, "How to stop serving without a deploy").
 
 ### Open redirects
 
