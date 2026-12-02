@@ -115,6 +115,7 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-01T16:09-08:00 | Agents today limit 100 for 2026-12-01 only; the standing daily limit stays 60 | owner | owner in session 2026-12-01: 'Raise to 100 today' |
 | 2026-12-01T16:19-08:00 | C10 policy text approved as amended | owner | QP1: the added /policy words about the probe's reserved places are approved |
 | 2026-12-01T16:46-08:00 | C12 adds the per-owner caps to /policy and SECURITY.md | owner | QP2: name the per-owner caps on /policy |
+| 2026-12-01T18:19-08:00 | C12 policy text reads a Coordinated Universal Time (UTC) day | owner | QP3: spell out UTC on /policy |
 
 ## Log
 
