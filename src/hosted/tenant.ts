@@ -56,6 +56,30 @@ const USAGE_KEY = "usage";
 export const BUDGET_UNTIL_HEADER = "x-orcid-mock-budget-until";
 /** The prefix of the entry's internal headers, which it deletes from every incoming request. */
 export const INTERNAL_HEADER_PREFIX = "x-orcid-mock-";
+/**
+ * The header with which the entry tells the object, on a renewal only, whether the tenant's owner
+ * is still listed: `true`, or anything else for no (ADR 0024). The entry sets it after deleting
+ * every incoming internal header, so no client can set it.
+ */
+export const OWNER_ALLOWED_HEADER = "x-orcid-mock-owner-allowed";
+/**
+ * The header with which the object tells the entry that it refused an authenticated renewal for
+ * its owner, so the entry logs and counts it; the entry removes it from the answer.
+ */
+export const OWNER_REFUSED_HEADER = "x-orcid-mock-owner-refused";
+
+/** How an owner not on the list asks to be added: an issue in the repository (ADR 0024). */
+export const HOW_TO_ASK =
+  "Only listed GitHub owners may create tenants. To ask for yours to be listed, open an issue " +
+  "at https://github.com/nemarOrg/orcid-mock/issues naming the organization or user.";
+
+/** The 403 of a creation or renewal whose owner is not on the list (ADR 0024). */
+export function ownerNotAllowed(headers: Record<string, string> = {}): Response {
+  return Response.json(
+    { error: "owner_not_allowed", how_to_ask: HOW_TO_ASK },
+    { status: 403, headers },
+  );
+}
 
 /** What a tenant's creation stored, beside its store. */
 interface TenantRecord {
@@ -221,9 +245,11 @@ export class HostedTenant {
       const record = this.#stored();
       const now = Date.now();
       // The entry deletes every `x-orcid-mock-` header it did not set (lead-c3-1); one that
-      // arrives here says that guard failed, so it is logged, by its name only.
+      // arrives here, other than the renewal's owner decision, says that guard failed, so it is
+      // logged, by its name only.
       for (const name of request.headers.keys()) {
-        if (name.toLowerCase().startsWith(INTERNAL_HEADER_PREFIX)) {
+        const lower = name.toLowerCase();
+        if (lower.startsWith(INTERNAL_HEADER_PREFIX) && lower !== OWNER_ALLOWED_HEADER) {
           this.#log.warn("internal_header_received", { tenant: record?.digest ?? null, name });
         }
       }
@@ -234,9 +260,17 @@ export class HostedTenant {
       const renewal = request.method === "POST" && requestTarget(request.url).path === RENEW_PATH;
       // Only an authorized renewal is exempt from the budget (lead-c3-1); every other request,
       // an unauthorized renewal included, spends it, or is refused before the app is built.
-      if (!renewal || !(await this.#renewalAuthorized(request, record))) {
+      const authorized = renewal && (await this.#renewalAuthorized(request, record));
+      if (!authorized) {
         const refused = this.#spend(record, now);
         if (refused !== null) return refused;
+      }
+      // An authorized renewal whose owner is no longer listed, as the entry decided, is refused
+      // (finding L2, ADR 0024); only after the admin token, so a renewal without it learns
+      // nothing of the owner and meets the admin gate's 401 (the lead's ruling lead-c10-2). A
+      // renewal that arrives without the decision is refused too.
+      if (authorized && request.headers.get(OWNER_ALLOWED_HEADER) !== "true") {
+        return ownerNotAllowed({ [OWNER_REFUSED_HEADER]: "1" });
       }
       this.#served ??= this.#build(record);
       const building = this.#served;

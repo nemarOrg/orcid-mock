@@ -721,10 +721,32 @@ describe("renewal (finding L2)", () => {
     for (let i = 0; i < 2; i++) {
       const refused = await renew(after, leaving);
       expectOwnerNotAllowed(refused, (await refused.json()) as Record<string, unknown>);
+      // The object's word to the entry stays inside.
+      expect(refused.headers.get("x-orcid-mock-owner-refused")).toBeNull();
     }
-    // Without the tenant's admin token, a renewal is refused the same way, before the object.
-    const anonymous = await after.fetch(`${leaving.path}/__admin/renew`, { method: "POST" });
-    expect(anonymous.status).toBe(403);
+    // A client cannot speak for the entry: the decision it sends is dropped, and the entry's own
+    // goes in its place, either way.
+    const forged = await after.fetch(`${leaving.path}/__admin/renew`, {
+      method: "POST",
+      headers: { ...bearer(leaving.adminToken), "x-orcid-mock-owner-allowed": "true" },
+    });
+    expectOwnerNotAllowed(forged, (await forged.json()) as Record<string, unknown>);
+    const forgedNo = await after.fetch(`${staying.path}/__admin/renew`, {
+      method: "POST",
+      headers: { ...bearer(staying.adminToken), "X-Orcid-Mock-Owner-Allowed": "false" },
+    });
+    expect(forgedNo.status).toBe(200);
+    // Without the tenant's own admin token, a renewal meets the admin gate first, answers 401,
+    // learns nothing of the owner, and is not counted as the owner's (the lead's ruling
+    // lead-c10-2).
+    for (const headers of [{}, bearer(staying.adminToken), bearer("not-the-admin-token")]) {
+      const unauthorized = await after.fetch(`${leaving.path}/__admin/renew`, {
+        method: "POST",
+        headers,
+      });
+      expect(unauthorized.status).toBe(401);
+      expect(await unauthorized.json()).toEqual({ error: "unauthorized" });
+    }
     // The tenant itself is untouched, and expires on its own schedule.
     expect((await health(after, leaving)).status).toBe(200);
     const users = await after.fetch(`${leaving.path}/__admin/users`, {
@@ -733,6 +755,9 @@ describe("renewal (finding L2)", () => {
     expect(users.status).toBe(200);
     expect((await renew(after, staying)).status).toBe(200);
     expect((await metrics(after)).refusals_today["owner_not_allowed:renewal"]).toBe(3);
+    expect(after.logs.some((line) => line.includes('"event":"internal_header_received"'))).toBe(
+      false,
+    );
     const digest = await tenantDigest(leaving.id);
     const owner = await ownerPseudonym(keys, OWNER_A);
     expect(
@@ -743,6 +768,31 @@ describe("renewal (finding L2)", () => {
           line.includes(`"owner":"${owner}"`),
       ),
     ).toHaveLength(3);
+  });
+
+  test("an authenticated renewal of a row with no owner, written before migration 2, answers 403", async () => {
+    const persistDir = join(workDir, "renewal-ownerless");
+    const first = await start({ persistDir });
+    const tenant = await created(first);
+    const directoryFile = join(
+      persistDir,
+      `${wrangler.name}-OrcidMockDirectory`,
+      `${await first.objectId("DIRECTORY", "directory")}.sqlite`,
+    );
+    await first.stop();
+    workers.splice(workers.indexOf(first), 1);
+    retiredLogs.push(...first.logs);
+    const db = new Database(directoryFile, { create: false, readwrite: true });
+    try {
+      db.query("UPDATE tenants SET owner = NULL").run();
+    } finally {
+      db.close();
+    }
+    const second = await start({ persistDir });
+    const refused = await renew(second, tenant);
+    expectOwnerNotAllowed(refused, (await refused.json()) as Record<string, unknown>);
+    const anonymous = await second.fetch(`${tenant.path}/__admin/renew`, { method: "POST" });
+    expect(anonymous.status).toBe(401);
   });
 });
 
@@ -881,11 +931,12 @@ describe("a directory written by the C3 code", () => {
     expect(counts.live_tenants).toBe(3);
     expect(counts.creations_today).toBe(expected.metrics.creations_today + 1);
 
-    // A row with no owner cannot show an allowed one, so its renewal is refused.
+    // C3's tenants have no object here, so a renewal finds nothing (the test above renews a row
+    // with no owner whose tenant exists).
     const renewal = await worker.fetch(`/t/${expected.tenant_ids[0]}/__admin/renew`, {
       method: "POST",
     });
-    expect(renewal.status).toBe(403);
+    expect(renewal.status).toBe(404);
     // The operator still finds C3's rows by their creator.
     const deleted = await worker.fetch(`/tenants?creator=${expected.registry[0]?.creator}`, {
       method: "DELETE",

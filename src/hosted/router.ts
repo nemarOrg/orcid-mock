@@ -40,7 +40,15 @@ import {
 } from "./quotas";
 import type { RefusalTally } from "./refusals";
 import { type HostedEnv, type HostedSettings, isTestHost, readHostedSettings } from "./settings";
-import { BUDGET_UNTIL_HEADER, INTERNAL_HEADER_PREFIX, RENEW_PATH, tenantNotFound } from "./tenant";
+import {
+  BUDGET_UNTIL_HEADER,
+  INTERNAL_HEADER_PREFIX,
+  OWNER_ALLOWED_HEADER,
+  OWNER_REFUSED_HEADER,
+  ownerNotAllowed,
+  RENEW_PATH,
+  tenantNotFound,
+} from "./tenant";
 import type { DirectoryStub, FoundTenant } from "./types";
 
 /** The challenge of a refused creation token (RFC 6750, section 3). */
@@ -49,13 +57,36 @@ const CREATION_REALM = 'Bearer realm="orcid-mock-hosted"';
 /** The size of a tenant's admin token before encoding: 32 random bytes (ADR 0014). */
 const ADMIN_TOKEN_BYTES = 32;
 
-/** How an owner not on the list asks to be added: an issue in the repository (ADR 0024). */
-export const HOW_TO_ASK =
-  "Only listed GitHub owners may create tenants. To ask for yours to be listed, open an issue " +
-  "at https://github.com/nemarOrg/orcid-mock/issues naming the organization or user.";
-
 /** How many tenants' owners an isolate remembers: far above the 100 that can be live at once. */
 const KNOWN_OWNERS = 1_000;
+
+/**
+ * The pseudonyms of the listed owners, kept per isolate for the keys derived from `TENANT_ID_KEY`
+ * and the list as the settings read it, so that a renewal costs no keyed hash per listed owner;
+ * another key or another list makes them again (ADR 0024).
+ */
+export class AllowedOwners {
+  #cached: {
+    keys: TenantKeys;
+    list: string;
+    pseudonyms: Promise<ReadonlySet<string>>;
+  } | null = null;
+
+  pseudonyms(keys: TenantKeys, ids: ReadonlySet<string>): Promise<ReadonlySet<string>> {
+    const list = [...ids].sort().join(",");
+    if (this.#cached === null || this.#cached.keys !== keys || this.#cached.list !== list) {
+      const pseudonyms = Promise.all([...ids].map((id) => ownerPseudonym(keys, id))).then(
+        (all) => new Set(all),
+      );
+      this.#cached = { keys, list, pseudonyms };
+      // A computation that fails is not kept, so the next renewal computes again.
+      pseudonyms.catch(() => {
+        if (this.#cached?.pseudonyms === pseudonyms) this.#cached = null;
+      });
+    }
+    return this.#cached.pseudonyms;
+  }
+}
 
 /** What the registry says of a tenant's owner: null when it holds no such tenant. */
 type KnownOwner = { owner: string | null } | null;
@@ -64,8 +95,8 @@ type KnownOwner = { owner: string | null } | null;
  * The owner pseudonym of each tenant whose renewal this isolate checked, by the id's digest, so
  * that renewals of one tenant ask the one directory object once per isolate, not once each
  * (ADR 0024). Neither answer goes stale: a tenant's owner never changes, and a registry row that is
- * gone never comes back, because tenant ids are random. Whether the owner is allowed is checked
- * again on every renewal, against the Worker's current list.
+ * gone never comes back, because tenant ids are random. Whether the owner is allowed is decided
+ * again on every renewal, against the Worker's current list (`AllowedOwners`).
  */
 export class TenantOwners {
   readonly #known = new Map<string, KnownOwner>();
@@ -94,6 +125,8 @@ export interface RouterDeps {
   budgetRefusals: BudgetRefusals;
   /** The owners of the tenants whose renewals this isolate checked. */
   tenantOwners: TenantOwners;
+  /** The listed owners' pseudonyms, for the renewal's owner check. */
+  allowedOwners: AllowedOwners;
   /** The 500 for a setting that is missing or refused; the entry logs each message once. */
   misconfigured(message: string): Response;
   /** Called on every request that runs with a test-only setting; the entry warns once. */
@@ -240,11 +273,6 @@ const COMPACT_JWS = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
 /** A 429 with its body and `Retry-After` in whole seconds. */
 function tooMany(body: Record<string, string>, retryAfter: number): Response {
   return json(body, 429, { "Retry-After": String(retryAfter) });
-}
-
-/** The 403 of a creation or renewal whose owner is not on the list (ADR 0024). */
-function ownerNotAllowed(): Response {
-  return json({ error: "owner_not_allowed", how_to_ask: HOW_TO_ASK }, 403);
 }
 
 async function createTenant(
@@ -662,37 +690,28 @@ async function operate(
 }
 
 /**
- * Refuses a renewal whose tenant's owner is no longer on the list (finding L2, ADR 0024), before
- * the tenant's object: the registry's owner pseudonym must be one of the listed owners'. A row with
- * no owner, written before directory migration 2, cannot show a listed one, so its renewal is
- * refused too. Either way the tenant lives on until its expiry. Null when the renewal may go on,
- * which it also may when the registry holds no row for the tenant: the object then finds the
- * tenant gone, or the registry refuses to record the renewal, and answers 404 as before.
+ * Whether a renewal's tenant still has a listed owner (finding L2, ADR 0024), and that owner's
+ * pseudonym, from the registry. The entry only passes the decision on: the tenant's object checks
+ * the renewal's admin token first, and refuses an authenticated renewal whose owner is no longer
+ * listed (the lead's ruling lead-c10-2), so an anonymous or wrong-token renewal learns nothing of
+ * the owner. A row with no owner, written before directory migration 2, cannot show a listed one.
+ * A tenant the registry no longer holds goes on as before: the object finds it gone, or the
+ * registry refuses to record its renewal, and answers 404.
  */
-async function refuseRenewal(
+async function renewalOwner(
   settings: HostedSettings,
   deps: RouterDeps,
-  ctx: ExecutionContextLike | undefined,
   keys: TenantKeys,
   digest: string,
-): Promise<Response | null> {
+): Promise<{ owner: string | null; allowed: boolean }> {
   const known = await deps.tenantOwners.of(digest, async () => {
     const found = await directoryOf(settings).lookup(digest);
     return found === null ? null : { owner: found.owner };
   });
-  if (known === null) return null;
-  if (known.owner !== null) {
-    for (const id of settings.allowedOwnerIds) {
-      if ((await ownerPseudonym(keys, id)) === known.owner) return null;
-    }
-  }
-  deps.log.info("tenant_renewal_refused", {
-    tenant: digest,
-    owner: known.owner,
-    reason: "owner_not_allowed",
-  });
-  countRefusal(settings, deps, ctx, "owner_not_allowed:renewal");
-  return ownerNotAllowed();
+  if (known === null) return { owner: null, allowed: true };
+  if (known.owner === null) return { owner: null, allowed: false };
+  const listed = await deps.allowedOwners.pseudonyms(keys, settings.allowedOwnerIds);
+  return { owner: known.owner, allowed: listed.has(known.owner) };
 }
 
 /** Logs and counts a tenant request that the Worker refused, and answers it. */
@@ -761,31 +780,43 @@ async function forward(
       tooMany({ error: "rate_limited" }, BURST_PERIOD_SECONDS),
     );
   }
-  if (renewal) {
-    const refused = await refuseRenewal(settings, deps, ctx, keys, digest);
-    if (refused !== null) return refused;
-  }
+  const owner = renewal ? await renewalOwner(settings, deps, keys, digest) : null;
   const origin = new URL(settings.baseUrl).origin;
   const forwarded = new Request(`${origin}${rest}${query}`, request);
   // Headers named `x-orcid-mock-` are this entry's own, so none from the client reaches the
-  // object (the lead's ruling lead-c3-1).
+  // object (the lead's ruling lead-c3-1); the renewal's owner decision is set only after.
   for (const name of [...forwarded.headers.keys()]) {
     if (name.toLowerCase().startsWith(INTERNAL_HEADER_PREFIX)) forwarded.headers.delete(name);
   }
+  if (owner !== null) forwarded.headers.set(OWNER_ALLOWED_HEADER, owner.allowed ? "true" : "false");
   const response = await settings.tenants.get(settings.tenants.idFromName(id)).fetch(forwarded);
   const until = response.headers.get(BUDGET_UNTIL_HEADER);
-  if (until === null) return response;
-  // The object refused the tenant for its budget: remember it until the window ends, count it,
-  // and pass the answer on without the header, which is for this entry only.
-  const untilMs = Number(until);
-  if (response.status === 429 && Number.isSafeInteger(untilMs)) {
-    deps.budgetRefusals.remember(digest, untilMs, Date.now(), settings.budgetWindowMs);
-    countRefusal(settings, deps, ctx, "budget_exceeded");
-  } else {
-    deps.log.warn("budget_header_invalid", { tenant: digest, status: response.status });
+  const ownerRefused = response.headers.has(OWNER_REFUSED_HEADER);
+  if (until === null && !ownerRefused) return response;
+  if (ownerRefused) {
+    // An authenticated renewal whose owner is no longer listed (ADR 0024).
+    deps.log.info("tenant_renewal_refused", {
+      tenant: digest,
+      owner: owner?.owner ?? null,
+      reason: "owner_not_allowed",
+    });
+    countRefusal(settings, deps, ctx, "owner_not_allowed:renewal");
   }
+  if (until !== null) {
+    // The object refused the tenant for its budget: remember it until the window ends, and count
+    // it.
+    const untilMs = Number(until);
+    if (response.status === 429 && Number.isSafeInteger(untilMs)) {
+      deps.budgetRefusals.remember(digest, untilMs, Date.now(), settings.budgetWindowMs);
+      countRefusal(settings, deps, ctx, "budget_exceeded");
+    } else {
+      deps.log.warn("budget_header_invalid", { tenant: digest, status: response.status });
+    }
+  }
+  // The answer goes on without the internal headers, which are for this entry only.
   const headers = new Headers(response.headers);
   headers.delete(BUDGET_UNTIL_HEADER);
+  headers.delete(OWNER_REFUSED_HEADER);
   return new Response(response.body, { status: response.status, headers });
 }
 
