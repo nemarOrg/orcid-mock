@@ -92,7 +92,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | C5 | [Deploy workflows, staging, probe](../orcid-mock-plan/.context/plans/production/cards/C5.md) | - | worker-hard | network | claude-worker | done | C2 | 153 | r1 panel 2 + advisor 2; r2 fix first; last fixes verified by manager with two passing dry runs | 2026-12-01T09:08 | - | merged into epic 8c3145b (#153) |
 | C4 | [Security review, threat model, policy](../orcid-mock-plan/.context/plans/production/cards/C4.md) | - | lead | network | claude-opus | done | C3, C5 | 154 | r1 fix first; fix round verified by manager; policy approved by owner (Q10) | 2026-12-01T11:24 | - | merged into epic c7916a9 (#154); open findings tracked in C10-C13, A5.9; CP5 waits for them and a delta security review |
 | C6 | [Owner: Cloudflare, two environments, keys, DNS](../orcid-mock-plan/.context/plans/production/cards/C6.md) | - | - | owner | - | blocked | C5 | - | - | 2026-12-01T11:24 | - | step 3 blocked: Infisical Free plan has no custom project roles (Enterprise), so no role can read only /orcid-mock-hosted/deploy; lead asked |
-| C7 | [Epic C final PR: seam review](../orcid-mock-plan/.context/plans/production/cards/C7.md) | - | reviewer | network | - | todo | C4, C6, C10, C11, C12, C13, C14, C15 | - | - | - | 3h | issue #144 |
+| C7 | [Epic C final PR: seam review](../orcid-mock-plan/.context/plans/production/cards/C7.md) | - | reviewer | network | - | todo | C4, C6, C10, C11, C12, C13, C14, C15, C16 | - | - | - | 3h | issue #144 |
 | C8 | [Release cut 1.2.0](../orcid-mock-plan/.context/plans/production/cards/C8.md) | - | worker-light | network | - | todo | C7, A5.7, A5.9, A5.10 | - | - | - | 2h | issue #145 |
 | C9 | [Owner: tag v1.2.0, production deploy](../orcid-mock-plan/.context/plans/production/cards/C9.md) | - | - | owner | - | todo | C8 | - | - | - | - | issue #146 |
 | A1.4 | [Bounded fixture validation (ADR 0016)](../orcid-mock-plan/.context/plans/production/cards/A1.4.md) | - | worker-hard | network | claude-worker | done | P0 | 100 | r1 code+comments/tests/errors 7 fixed; r2 clean | 2026-11-28T19:11-08:00 | 1d | merged to main; synced into epic c30407c |
@@ -114,6 +114,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | A5.10 | [Dependency follow-ups after A5.9](../orcid-mock-plan/.context/plans/production/cards/A5.10.md) | - | worker-light | network | - | todo | - | - | - | - | 4h | not before 2026-12-05 (cross-spawn 7.1.0 cooldown); then create its issue and dispatch; C8 depends on it |
 | C14 | [Self-delete ordering and the delisting note](../orcid-mock-plan/.context/plans/production/cards/C14.md) | - | worker-light | network | claude-worker | done | C12 | 166 | - | 2026-12-01T18:41-08:00 | 4h | merged #166 into Epic C (e10db99, 1261 pass); lead-c14-1 residual recorded |
 | C15 | [Hosted secrets in Infisical](../orcid-mock-plan/.context/plans/production/cards/C15.md) | - | worker | network | claude-worker | done | C14 | 168 | - | 2026-12-02T09:47-08:00 | 8h | merged #168 into Epic C; manager verified round 1 (use limit 2, revoke message, QI9, Cloudflare audit review) |
+| C16 | [Two deploy projects in the docs](../orcid-mock-plan/.context/plans/production/cards/C16.md) | - | worker-light | network | - | todo | C15 | - | - | - | 4h | waits on QI11 |
 
 ## Questions
 
@@ -148,6 +149,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | QI8 | C15 | Default emergency stop? | As answered / Other | As answered | 2026-12-03T18:00 | answered | Zone firewall block rule, after the environment's SERVING_ENABLED=false (owner) (owner, 2026-12-02T09:46-08:00) |
 | QI9 | C6 | Delete or narrow the org-Admin Infisical machine identity before a deploy token is stored? | Delete it (Recommended) / Narrow it and rotate / Keep it | Delete it (Recommended) | 2026-12-03T18:00 | answered | Delete the org-Admin machine identity before a deploy token is stored (owner, 2026-12-02T09:54-08:00) |
 | QI10 | C6 | With no Infisical audit log, keep the one-year token lifetime? | Keep one year (Recommended) / Back to 90 days / Upgrade Infisical | Keep one year (Recommended) | 2026-12-03T18:00 | answered | Keep the one-year lifetime; Cloudflare audit log reviewed at each rotation (owner, 2026-12-02T09:54-08:00) |
+| QI11 | C6 | Two new Infisical projects, one per hosted environment, holding only its deploy token and account id? | Yes, two deploy projects (Recommended) / Upgrade to Enterprise / Back to GitHub secrets | Yes, two deploy projects (Recommended) | 2026-12-03T18:00 | open |  |
 
 ## Proposals
 
