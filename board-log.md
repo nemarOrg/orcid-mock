@@ -372,3 +372,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-01T17:03-08:00 | C12 PR #164 opened (38f6726); probe dry run local only (act, workerd e2e); r1 panel of 2 dispatched |
 | 2026-12-01T17:04-08:00 | lead-c13-1 merged: switch fallback checked in C6/C9 by gh variable list; A1 log item dropped as recorded deviation; only the owner flips a kill switch (section 9); npm view barred in preamble |
 | 2026-12-01T17:05-08:00 | C13 r1 security: 1 Medium auth (repo/org fallback incl. HOSTED_ALLOWED_OWNER_IDS enforceable via gate job vars context, contradicts lead-c13-1 premise), 3 Low, 1 nit; awaiting code reviewer, then lead |
+| 2026-12-01T17:06-08:00 | C12 r1 security: 1 Low-Medium (storage failure after row removal leaves an uncapped live tenant up to 24 h), 4 missing gate tests, 1 info; no auth weakening. Note: parallel reviewers share FETCH_HEAD; brief future reviewers to use git show SHA |
