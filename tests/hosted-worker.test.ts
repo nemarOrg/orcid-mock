@@ -842,6 +842,48 @@ describe("the redirect interstitial", () => {
     });
   }
 
+  test("every kind of answer carries nosniff, and the sign-in page and this page no referrer", async () => {
+    const site = REDIRECT_SITES.find((candidate) => candidate.name === "a code for login_as");
+    if (!site) throw new Error("no login_as site");
+    const signInPath =
+      `/oauth/authorize?client_id=${CLIENT.client_id}&response_type=code` +
+      `&scope=%2Fauthenticate&redirect_uri=${encodeURIComponent(OUTSIDE)}`;
+    const at = (path: string, init: WorkerRequestInit = {}) =>
+      worker.fetch(`${tenant.path}${path}`, init);
+    const answers: Array<[string, Pick<WorkerResponse, "headers" | "status" | "text">]> = [
+      ["creation", await createWith(await issuer.token({ repositoryId: newRepository() }))],
+      ["creation refused", await createWith(null)],
+      ["tenant admin", await at("/__admin/users", { headers: bearer(tenant.admin_token) })],
+      ["tenant admin refused", await at("/__admin/users")],
+      ["record API", await at(`/v3.0/${context.orcid}/record`)],
+      ["token endpoint error", await at("/oauth/token", { method: "POST" })],
+      ["sign-in page", await at(signInPath)],
+      ["interstitial", await site.drive(send, OUTSIDE, context)],
+      ["policy page", await worker.fetch("/policy")],
+      ["policy page HEAD", await worker.fetch("/policy", { method: "HEAD" })],
+      ["operator", await operator("/tenants/metrics")],
+      ["operator refused", await worker.fetch("/tenants/metrics")],
+      ["unknown path", await worker.fetch("/nowhere")],
+      ["unknown tenant", await worker.fetch(`/t/${"0".repeat(64)}/`)],
+    ];
+    for (const [kind, response] of answers) {
+      expect({ kind, nosniff: response.headers.get("x-content-type-options") }).toEqual({
+        kind,
+        nosniff: "nosniff",
+      });
+      const referrer = kind === "sign-in page" || kind === "interstitial" ? "no-referrer" : null;
+      if (referrer !== null) {
+        expect({ kind, referrer: response.headers.get("referrer-policy") }).toEqual({
+          kind,
+          referrer,
+        });
+      }
+      await response.text();
+    }
+    const [, signIn] = answers.find(([kind]) => kind === "sign-in page") ?? [];
+    expect(signIn?.status).toBe(200);
+  });
+
   test("the code in the page's link is exchanged at the tenant's token endpoint", async () => {
     const site = REDIRECT_SITES.find((candidate) => candidate.name === "a code for login_as");
     if (!site) throw new Error("no login_as site");
