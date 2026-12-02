@@ -368,3 +368,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-01T16:23-08:00 | C11 round 1 verified by manager (scheme denylist via URL parser, nosniff, README, no export); #160 squash-merged into Epic C |
 | 2026-12-01T16:41-08:00 | C10 round 1 verified by manager; #162 squash-merged (2de9f97). Card asks the policy to name the per-owner caps; not done; QP2 to owner |
 | 2026-12-01T16:47-08:00 | C10, C11 merged; QP1, QP2 approved; C12, C13 dispatched |
+| 2026-12-01T17:02-08:00 | C13 PR #163 opened (6d431c0); A1 first item dropped (run token 403 on env variables); worker ran one read-only npm view (rule slip); r1 panel of 2 dispatched |
