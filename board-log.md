@@ -411,3 +411,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-02T07:23-08:00 | budget reset (daily): Agents today was 78 |
 | 2026-12-02T07:23-08:00 | resumed; C6 waits on the domain |
 | 2026-12-02T09:03-08:00 | owner is registering the domain now (C6 step 1) |
+| 2026-12-02T09:12-08:00 | C6 step 1 done: the owner registered the dedicated domain on the shared account |
