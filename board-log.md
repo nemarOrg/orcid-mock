@@ -364,3 +364,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-01T16:11-08:00 | A5.9 merged a8e523e (#161); follow-ups for the lead: RELEASING row for the three overrides (delete when miniflare's pin catches up); clients/node cross-spawn override after 2026-12-05 (Critical via testcontainers, Windows-only) plus glob/minimatch; deploy/ ws 8.23.0 override at the Epic C sync; hono 4.13.22 next round |
 | 2026-12-01T16:19-08:00 | C10 r1: auth reviewer 4 Low + nit; code reviewer 1 High (2-live pool vs 6-hourly 24 h probe), 3 Moderate, 3 Low; QP1 approved; lead-c10-1 merged 7d0d930; three rulings asked |
 | 2026-12-01T16:21-08:00 | lead-c10-2 merged 40476d8: pool tenants live 1 h, pool skips creator limiter, renewal owner check behind admin gate; C10 fix round 1 sent |
+| 2026-12-01T16:23-08:00 | C11 round 1 verified by manager (scheme denylist via URL parser, nosniff, README, no export); #160 squash-merged into Epic C |
