@@ -390,3 +390,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-01T18:20-08:00 | waiting: C12 fix round 1, lead re-ruling on C13; settled questions archived |
 | 2026-12-01T18:20-08:00 | lead-c13-2 merged c82ab61: gate enforces no repo/org fallback (allowlist included); SECURITY.md and banner move into C13 scope; C7 criterion fixed; C13 fix round 1 sent |
 | 2026-12-01T18:29-08:00 | C13 round 1 verified by manager; #163 squash-merged into Epic C. C12 must merge the epic tip (banner moved to src/banner.ts) |
+| 2026-12-01T18:35-08:00 | C12 round 1 verified by manager; #164 squash-merged. Hosted code cards C10-C13 done; next: C6 (owner), CP5, C7 |
