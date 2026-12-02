@@ -20,6 +20,7 @@ import {
   tenantDigest,
 } from "../src/hosted/ids";
 import {
+  CREATOR_HOURLY_CREATIONS,
   OWNER_DAILY_CREATIONS,
   OWNER_LIVE_TENANTS,
   POOL_DAILY_CREATIONS,
@@ -48,6 +49,7 @@ const OPERATOR_TOKEN = "hosted-test-operator-token-0123456789abcdef";
 const TENANT_ID_KEY = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f";
 const AUDIENCE = "orcid-mock-hosted";
 const DAY_SECONDS = 24 * 60 * 60;
+const HOUR_MS = 60 * 60 * 1000;
 /** Made-up GitHub owner ids, long enough that none can turn up in a log line by chance. */
 const OWNER_A = "9051000017";
 const OWNER_B = "9051000029";
@@ -578,6 +580,116 @@ describe("the probe's reserved pool", () => {
     expect(counts.creations_today).toBe(1 + POOL_DAILY_CREATIONS);
     expect(counts.refusals_today["quota_exceeded:pool_live"]).toBe(1);
     expect(counts.refusals_today["quota_exceeded:pool_daily"]).toBe(1);
+  });
+
+  const probe = { repositoryId: PROBE_REPOSITORY, workflowRef: PROBE_WORKFLOW_REF };
+
+  test("a full pool answers 429 pool_live and never falls back to its owner's caps", async () => {
+    const worker = await start({ vars: { PROBE_REPOSITORY_ID: PROBE_REPOSITORY } });
+    await created(worker, probe);
+    await created(worker, probe);
+    const full = await create(worker, probe);
+    expect(full.response.status).toBe(429);
+    expect(full.body).toEqual({ error: "quota_exceeded", scope: "pool_live" });
+    // The owner has room of its own, which the probe's workflow never uses.
+    await created(worker);
+    expect((await metrics(worker)).pool_live_tenants).toBe(2);
+  });
+
+  test("a pool tenant lives 1 hour, and no renewal moves it further", async () => {
+    const worker = await start({ vars: { PROBE_REPOSITORY_ID: PROBE_REPOSITORY } });
+    const before = Date.now();
+    const { body, tenant } = await create(worker, probe);
+    const expires = Date.parse(body.expires_at as string);
+    expect(expires).toBeGreaterThanOrEqual(before + HOUR_MS);
+    expect(expires).toBeLessThanOrEqual(Date.now() + HOUR_MS);
+    const renewed = await renew(worker, tenant as Tenant);
+    expect(renewed.status).toBe(200);
+    expect(await renewed.json()).toEqual({
+      expires_at: new Date(expires).toISOString(),
+      max_lifetime_reached: true,
+    });
+    // Any other tenant still lives 24 hours.
+    const other = await create(worker);
+    expect(Date.parse(other.body.expires_at as string)).toBeGreaterThan(Date.now() + 23 * HOUR_MS);
+  });
+
+  test("with the clock moved, 4 pool tenants 6 hours apart each find a place, and a third within an hour does not", async () => {
+    const worker = await start();
+    const directory = (await worker.objectStub("DIRECTORY", "directory")) as {
+      register(
+        row: Record<string, unknown>,
+        caps: Record<string, number>,
+      ): Promise<{ ok: boolean; scope?: string }>;
+      confirmed(digest: string): Promise<boolean>;
+    };
+    const caps = {
+      daily: SHARED_DAILY_CREATIONS,
+      live: SHARED_LIVE_TENANTS,
+      ownerDaily: OWNER_DAILY_CREATIONS,
+      ownerLive: OWNER_LIVE_TENANTS,
+      poolDaily: POOL_DAILY_CREATIONS,
+      poolLive: POOL_LIVE_TENANTS,
+    };
+    let next = 1;
+    // A pool row as the Worker registers one: 1 hour from its creation to its expiry.
+    const poolRow = (createdMs: number) => {
+      const digest = (next++).toString(16).padStart(64, "0");
+      return {
+        digest,
+        objectId: digest,
+        creator: "c".repeat(64),
+        owner: "d".repeat(64),
+        pool: true,
+        createdMs,
+        expiresMs: createdMs + HOUR_MS,
+      };
+    };
+    const now = Date.now();
+    for (const hoursAgo of [18, 12, 6, 0]) {
+      const row = poolRow(now - hoursAgo * HOUR_MS);
+      expect({ hoursAgo, ...(await directory.register(row, caps)) }).toEqual({
+        hoursAgo,
+        ok: true,
+      });
+      expect(await directory.confirmed(row.digest)).toBe(true);
+    }
+    const second = poolRow(now + 60_000);
+    expect((await directory.register(second, caps)).ok).toBe(true);
+    expect(await directory.confirmed(second.digest)).toBe(true);
+    expect(await directory.register(poolRow(now + 120_000), caps)).toMatchObject({
+      ok: false,
+      scope: "pool_live",
+    });
+  });
+
+  test("the pool's own burst key: the owner's flood does not block the probe", async () => {
+    const worker = await start({
+      vars: { PROBE_REPOSITORY_ID: PROBE_REPOSITORY },
+      limits: { CREATION_BURST: 2 },
+    });
+    await freshMinute();
+    await created(worker);
+    await created(worker);
+    const flooded = await create(worker);
+    expect(flooded.response.status).toBe(429);
+    expect(flooded.body).toEqual({ error: "rate_limited" });
+    // The probe belongs to the same owner, and still creates.
+    await created(worker, probe);
+  });
+
+  test("a pool creation skips the creator's hourly quota, which other workflows used up", async () => {
+    const worker = await start({ vars: { PROBE_REPOSITORY_ID: PROBE_REPOSITORY } });
+    const other = {
+      repositoryId: PROBE_REPOSITORY,
+      workflowRef: "nemarOrg/orcid-mock/.github/workflows/deploy-hosted.yml@refs/heads/main",
+    };
+    for (let i = 0; i < CREATOR_HOURLY_CREATIONS; i++) await created(worker, other);
+    const spent = await create(worker, other);
+    expect(spent.response.status).toBe(429);
+    expect(spent.body).toEqual({ error: "quota_exceeded", scope: "creator" });
+    await created(worker, probe);
+    expect((await metrics(worker)).pool_live_tenants).toBe(1);
   });
 
   test("without PROBE_REPOSITORY_ID nothing uses the pool", async () => {

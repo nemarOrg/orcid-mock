@@ -33,6 +33,8 @@ import {
   type BudgetRefusals,
   CREATOR_HOURLY_CREATIONS,
   type CreationCapScope,
+  POOL_BURST_KEY,
+  POOL_TTL_MS,
   PROBE_WORKFLOW_REF,
   retryAfterSeconds,
 } from "./quotas";
@@ -310,8 +312,10 @@ async function createTenant(
     );
   }
   // The allowlist, in the isolate, once the token is verified and before any burst guard, quota,
-  // count, or object (ADR 0024, after the security review's finding H1): any GitHub Actions job
-  // can mint a valid token, so only a listed owner may go on. An empty list allows no one.
+  // or tenant or limiter object (ADR 0024, after the security review's finding H1): any GitHub
+  // Actions job can mint a valid token, so only a listed owner may go on. An empty list allows no
+  // one. The refusal joins the isolate's refusal tally (src/hosted/refusals.ts), as `invalid_token`
+  // does (the lead's ruling lead-c10-1).
   const owner = await ownerPseudonym(keys, checked.ownerId);
   failure.owner = owner;
   if (!settings.allowedOwnerIds.has(checked.ownerId)) {
@@ -323,11 +327,19 @@ async function createTenant(
       ownerNotAllowed(),
     );
   }
+  // The probe's reserved pool: its repository, and exactly its scheduled workflow on `main`
+  // (ADR 0024). Anything else from that repository, a dispatch from another branch included, meets
+  // its owner's caps like any creation.
+  const pool =
+    settings.probeRepositoryId !== null &&
+    decimalId(checked.repositoryId) === settings.probeRepositoryId &&
+    checked.workflowRef === PROBE_WORKFLOW_REF;
   // The burst guard after the token check and the allowlist (the lead's ruling lead-c3-1), keyed by
   // the owner (finding M1), so one owner's flood cannot lock another out of creating, and a flood
-  // without a valid token or a listed owner spends nothing; approximate and per location, so the
-  // exact quotas below do the real work.
-  if (!(await settings.creationBurst.limit({ key: owner })).success) {
+  // without a valid token or a listed owner spends nothing; the pool spends its own key, so a flood
+  // from the probe's own owner cannot block the probe either (lead-c10-1). Approximate and per
+  // location, so the exact quotas below do the real work.
+  if (!(await settings.creationBurst.limit({ key: pool ? POOL_BURST_KEY : owner })).success) {
     return refuseCreation(
       settings,
       deps,
@@ -339,13 +351,11 @@ async function createTenant(
 
   const creator = await creatorPseudonym(keys, checked.repositoryId);
   failure.creator = creator;
-  // The probe's reserved pool: its repository, and exactly its scheduled workflow on `main`
-  // (ADR 0024). Anything else from that repository, a dispatch from another branch included, meets
-  // its owner's caps like any creation.
-  const pool =
-    settings.probeRepositoryId !== null &&
-    decimalId(checked.repositoryId) === settings.probeRepositoryId &&
-    checked.workflowRef === PROBE_WORKFLOW_REF;
+  // A pool creation skips the creator's hourly quota and meets the pool's own caps only, so the
+  // repository's other workflows cannot spend the probe's places (the lead's ruling lead-c10-2).
+  if (pool) {
+    return registerAndProvision(settings, deps, ctx, failure, keys, { creator, owner, pool });
+  }
   // The creator's hourly quota, in the creator's own limiter object (decision D11); keyed by the
   // verified token's repository, so no header, address, or location changes whose quota it is.
   const limiter = settings.limiter.get(settings.limiter.idFromName(creator));
@@ -381,7 +391,11 @@ async function createTenant(
   }
 }
 
-/** The rest of a creation, once the creator's quota has a place for it. */
+/**
+ * The rest of a creation, once the creator's quota has a place for it, or at once for the pool.
+ * A pool tenant lives at most `POOL_TTL_MS`, 1 hour from its creation, and no renewal moves it
+ * further (the lead's ruling lead-c10-2): the probe needs minutes and runs every 6 hours.
+ */
 async function registerAndProvision(
   settings: HostedSettings,
   deps: RouterDeps,
@@ -397,7 +411,11 @@ async function registerAndProvision(
   const objectId = settings.tenants.idFromName(id);
   const baseUrl = `${settings.baseUrl}/t/${id}`;
   const createdMs = Date.now();
-  const expiresMs = createdMs + settings.ttlMs;
+  const ttlMs = pool ? Math.min(settings.ttlMs, POOL_TTL_MS) : settings.ttlMs;
+  const maxLifetimeMs = pool
+    ? Math.min(settings.maxLifetimeMs, POOL_TTL_MS)
+    : settings.maxLifetimeMs;
+  const expiresMs = createdMs + ttlMs;
   const adminToken = base64url(crypto.getRandomValues(new Uint8Array(ADMIN_TOKEN_BYTES)));
   const directory = directoryOf(settings);
   const tenant = settings.tenants.get(objectId);
@@ -428,8 +446,8 @@ async function registerAndProvision(
       adminTokenDigest: toHex(await digestAdminToken(adminToken)),
       createdMs,
       expiresMs,
-      ttlMs: settings.ttlMs,
-      maxExpiresMs: createdMs + settings.maxLifetimeMs,
+      ttlMs,
+      maxExpiresMs: createdMs + maxLifetimeMs,
       requestBudget: settings.requestBudget,
       budgetWindowMs: settings.budgetWindowMs,
     });

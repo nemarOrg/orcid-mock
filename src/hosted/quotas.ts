@@ -17,10 +17,16 @@ export const DAILY_CREATIONS = 300;
 export const LIVE_TENANTS = 100;
 /**
  * Of those, the probe's reserved pool: 8 creations a UTC day and 2 live tenants, so that no one
- * can lock the uptime probe out (ADR 0024).
+ * can lock the uptime probe out (ADR 0024). A pool tenant lives 1 hour, and no renewal moves it
+ * past 1 hour from its creation: the probe needs minutes and runs every 6 hours, so one scheduled
+ * run holds a place at a time, the other is for a dispatched run, and the 8 a day cover 4 of each
+ * (the lead's ruling lead-c10-2).
  */
 export const POOL_DAILY_CREATIONS = 8;
 export const POOL_LIVE_TENANTS = 2;
+export const POOL_TTL_MS = 60 * 60 * 1000;
+/** The creation burst guard's key for the pool, apart from every owner's (lead-c10-1). */
+export const POOL_BURST_KEY = "pool";
 /** The rest, 292 a day and 98 live, for every other creation. */
 export const SHARED_DAILY_CREATIONS = DAILY_CREATIONS - POOL_DAILY_CREATIONS;
 export const SHARED_LIVE_TENANTS = LIVE_TENANTS - POOL_LIVE_TENANTS;
