@@ -417,3 +417,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-02T09:24-08:00 | owner decision: 1-year deploy tokens and Infisical for hosted secrets; lead asked to plan the ADR amendment and cards; C6 step 3 on hold |
 | 2026-12-02T09:27-08:00 | lead-inf-1 merged; advisor consult 4 on C15 running |
 | 2026-12-02T09:27-08:00 | lead-inf-1 merged 2f5bdaa: ADR 0026 plan, C15 (Infisical via GitHub OIDC), C6/C9 patched, QI1-QI5; QI5 answered by API (org and repo allow all actions); advisor consult 4 dispatched on C15 |
+| 2026-12-02T09:37-08:00 | advisor consult 4 on C15: approve with changes (blocker: repo uses immutable OIDC subject; split deploy and worker folders; no third-party step after fetch; fixed domain and audience; extra claims; kill-switch order; dated rotation issues). Owner answers QI1-QI5 recorded; QI3 conflicts with lead-inf-1 (one shared identity) |

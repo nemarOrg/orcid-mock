@@ -136,6 +136,11 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | QP2 | C12 | Name the per-owner caps on /policy: Creation has caps for each owner (20 live tenants and 60 creations a UTC day) and for the service as a whole? | Approve (Recommended) / Leave as is / Reword | Approve (Recommended) | 2026-12-02T18:00 | answered | Approve: /policy names per-owner caps (20 live, 60 creations a UTC day); lands in C12 (owner, 2026-12-01T16:46-08:00) |
 | QP3 | C12 | Spell out UTC on /policy: 60 creations a Coordinated Universal Time (UTC) day? | Spell it out (Recommended) / Keep UTC | Spell it out (Recommended) | 2026-12-02T18:00 | answered | Spell it out: 60 creations a Coordinated Universal Time (UTC) day, on /policy and SECURITY.md (owner, 2026-12-01T18:19-08:00) |
 | QCP5 | C9 | Confirm CP5's security go: no open Critical, High or Medium finding; C14 fixes one Low; C9 waits for the write-role machine account? | Confirm the go (Recommended) / Hold | Confirm the go (Recommended) | 2026-12-03T18:00 | answered | Confirm the go: no open Critical/High/Medium; C14 fixes one Low; C9 waits for the machine account (owner, 2026-12-01T18:46-08:00) |
+| QI1 | C15 | Owner's Infisical instance? | As answered / Other | As answered | 2026-12-03T18:00 | answered | Self-hosted; address not yet given (owner, 2026-12-02T09:37-08:00) |
+| QI2 | C15 | Project and environment names? | As answered / Other | As answered | 2026-12-03T18:00 | answered | Existing NEMAR project with default dev and prod environments (owner, 2026-12-02T09:37-08:00) |
+| QI3 | C15 | Who creates the two identities? | As answered / Other | As answered | 2026-12-03T18:00 | answered | Owner: one OIDC identity already connected to the app; reuse proposed (owner, 2026-12-02T09:37-08:00) |
+| QI4 | C15 | Who may read the hosted secrets? | As answered / Other | As answered | 2026-12-03T18:00 | answered | Owner plus NEMAR project admins (owner, 2026-12-02T09:37-08:00) |
+| QI5 | C15 | Actions policy allows the Infisical action? | As answered / Other | As answered | 2026-12-03T18:00 | answered | Yes: org and repo allow all actions (API) (owner, 2026-12-02T09:37-08:00) |
 
 ## Proposals
 
