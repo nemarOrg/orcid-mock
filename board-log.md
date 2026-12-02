@@ -118,6 +118,7 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-01T18:19-08:00 | C12 policy text reads a Coordinated Universal Time (UTC) day | owner | QP3: spell out UTC on /policy |
 | 2026-12-01T18:46-08:00 | CP5 security go confirmed | owner | QCP5: delta review 10/10, no open Critical or High finding |
 | 2026-12-01T19:04-08:00 | C14: alarm's await on the renewal queue accepted untested, with a comment and a PR-body residual | lead | lead-c14-1: forcing the race needs another production fault path |
+| 2026-12-01T20:16-08:00 | C6 runs now, together: manager guides and runs Wrangler, checks and dispatches; owner does tokens, GitHub secret/variable writes, approvals | owner | C6 start question |
 
 ## Log
 
