@@ -7,7 +7,8 @@
 //   `ADMIN_TOKEN`;
 // - `/t/{id}`, followed by `/` or by nothing, is a tenant: the id's tag is verified in constant
 //   time before any object is addressed, and the rest of the request goes to the object
-//   `idFromName(id)`; a renewal first rechecks that the tenant's owner is still allowed;
+//   `idFromName(id)`; a renewal first rechecks that the tenant's owner is still allowed, and
+//   `DELETE /t/{id}/__admin/tenant`, with the tenant's own admin token, deletes it (step C12);
 // - `GET` and `HEAD /policy` are the service's policy page, static, whatever the kill switches say;
 // - anything else is 404.
 // Every absolute URL derives from `PUBLIC_BASE_URL`, never from the `Host` header.
@@ -43,10 +44,11 @@ import { type HostedEnv, type HostedSettings, isTestHost, readHostedSettings } f
 import {
   BUDGET_UNTIL_HEADER,
   INTERNAL_HEADER_PREFIX,
+  isRenewal,
+  isSelfDeletion,
   OWNER_ALLOWED_HEADER,
   OWNER_REFUSED_HEADER,
   ownerNotAllowed,
-  RENEW_PATH,
   tenantNotFound,
 } from "./tenant";
 import type { DirectoryStub, FoundTenant } from "./types";
@@ -752,14 +754,15 @@ async function forward(
   const digest = await tenantDigest(id);
   failure.tenant = digest;
   const rest = end === -1 ? "/" : path.slice(end);
-  // A renewal skips this isolate's memory of a budget refusal, because only the object knows the
-  // tenant's admin token: the object exempts an authorized renewal from the budget and refuses
-  // any other past it, so a renewal without the token still meets the budget, there, and every
-  // renewal meets the burst guard below (lead-c3-1).
-  const renewal = request.method === "POST" && rest === RENEW_PATH;
+  // A renewal or a self-deletion skips this isolate's memory of a budget refusal, because only the
+  // object knows the tenant's admin token: the object exempts an authorized renewal or deletion
+  // from the budget and refuses any other past it, so one without the token still meets the
+  // budget, there, and every one meets the burst guard below (lead-c3-1, step C12).
+  const renewal = isRenewal(request.method, rest);
+  const exempt = renewal || isSelfDeletion(request.method, rest);
   // A tenant this isolate saw refused for its budget is refused here until its window ends,
   // without a Durable Object request (the lead's ruling lead-c1-1).
-  const refusedUntil = renewal ? null : deps.budgetRefusals.refusedUntil(digest, Date.now());
+  const refusedUntil = exempt ? null : deps.budgetRefusals.refusedUntil(digest, Date.now());
   if (refusedUntil !== null) {
     return refuseTenantRequest(
       settings,
