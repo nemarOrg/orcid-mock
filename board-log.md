@@ -365,3 +365,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-01T16:19-08:00 | C10 r1: auth reviewer 4 Low + nit; code reviewer 1 High (2-live pool vs 6-hourly 24 h probe), 3 Moderate, 3 Low; QP1 approved; lead-c10-1 merged 7d0d930; three rulings asked |
 | 2026-12-01T16:21-08:00 | lead-c10-2 merged 40476d8: pool tenants live 1 h, pool skips creator limiter, renewal owner check behind admin gate; C10 fix round 1 sent |
 | 2026-12-01T16:23-08:00 | C11 round 1 verified by manager (scheme denylist via URL parser, nosniff, README, no export); #160 squash-merged into Epic C |
+| 2026-12-01T16:41-08:00 | C10 round 1 verified by manager; #162 squash-merged (2de9f97). Card asks the policy to name the per-owner caps; not done; QP2 to owner |
