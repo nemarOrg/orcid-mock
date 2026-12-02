@@ -73,8 +73,6 @@ jobs:
       target: ${{ steps.gate.outputs.target }}
       worker: ${{ steps.gate.outputs.worker }}
       wrangler-env: ${{ steps.gate.outputs.wrangler-env }}
-      creation: ${{ steps.gate.outputs.creation }}
-      serving: ${{ steps.gate.outputs.serving }}
     steps:
       # Every branch and tag, for the first-parent and highest-tag checks; nothing is installed.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -258,9 +256,7 @@ jobs:
           }
 
           # The kill switches are each environment's variables, which only its deploy job can read:
-          # the run's token cannot (GitHub's API answers 403), so the gate never decides them. A dry
-          # run uses no environment, so it bundles with both true.
-          creation=true serving=true
+          # the run's token cannot (GitHub's API answers 403), so the gate never decides them.
 
           if [ "${dry_run}" = true ]; then
             # A dry run uses no environment, so it only reports what a real deploy would find.
@@ -297,7 +293,7 @@ jobs:
           fi
 
           if [ "${target}" = dry-run ]; then
-            echo "Target: dry-run (${worker}); CREATION_ENABLED=${creation} SERVING_ENABLED=${serving}, because a dry run cannot read ${environment}'s variables"
+            echo "Target: dry-run (${worker}); CREATION_ENABLED=true SERVING_ENABLED=true, because a dry run cannot read ${environment}'s variables"
           else
             echo "Target: ${target} (${worker}); its deploy job reads CREATION_ENABLED and SERVING_ENABLED from ${environment}'s variables"
           fi
@@ -305,8 +301,6 @@ jobs:
             echo "target=${target}"
             echo "worker=${worker}"
             echo "wrangler-env=${wrangler_env}"
-            echo "creation=${creation}"
-            echo "serving=${serving}"
           } >> "${GITHUB_OUTPUT}"
 
   dry-run:
@@ -346,8 +340,10 @@ jobs:
         env:
           WORKER: ${{ needs.gate.outputs.worker }}
           WRANGLER_ENV: ${{ needs.gate.outputs.wrangler-env }}
-          CREATION: ${{ needs.gate.outputs.creation }}
-          SERVING: ${{ needs.gate.outputs.serving }}
+          # A dry run uses no environment, so it cannot read the environment's kill switches: it
+          # bundles with both true. Only a deploy job reads them (its "Read the kill switches" step).
+          CREATION: "true"
+          SERVING: "true"
           # A placeholder under .invalid, a top-level domain that can never resolve (RFC 6761).
           HOSTED_HOSTNAME: hosted.orcid-mock.invalid
           # A dry run reads no environment, so no owner list: an empty one, which allows no one.
