@@ -410,3 +410,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-02T07:23-08:00 | manager session restarted by the owner at 07:23; missed ticks overnight; state intact |
 | 2026-12-02T07:23-08:00 | budget reset (daily): Agents today was 78 |
 | 2026-12-02T07:23-08:00 | resumed; C6 waits on the domain |
+| 2026-12-02T09:03-08:00 | owner is registering the domain now (C6 step 1) |
