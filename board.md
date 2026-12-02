@@ -47,7 +47,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 
 | Item | Limit | Used | Resets | Notes |
 |---|---|---|---|---|
-| Agents today | 100 | 76 | daily | owner raised to 100 for 2026-12-01 (in session, 13:5x); standing daily limit 60 |
+| Agents today | 100 | 78 | daily | owner raised to 100 for 2026-12-01 (in session, 13:5x); standing daily limit 60 |
 | Agents this wave | 15 | 0 | wave | template default; no named waves in this plan (D13); applies only if a checkpoint names one |
 | Advisor consults | 10 | 3 | never | whole plan; lead tier, or Fable on the plan's frontier triggers (section 0.6); each also spends Agents today |
 
@@ -112,7 +112,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | C13 | [Hosted hardening](../orcid-mock-plan/.context/plans/production/cards/C13.md) | - | worker | network | claude-worker | done | C10, C11 | 163 | - | 2026-12-01T16:47-08:00 | 4h | merged #163 into Epic C (b142e6e, 1249 pass, 16/16); manager verified L1 gate refusal of repo/org vars |
 | A5.9 | [Dependency round](../orcid-mock-plan/.context/plans/production/cards/A5.9.md) | - | worker-light | network | claude-worker | done | - | 161 | r1 merge, 4 follow-ups | 2026-12-01T11:55 | 2h | merged a8e523e (#161) |
 | A5.10 | [Dependency follow-ups after A5.9](../orcid-mock-plan/.context/plans/production/cards/A5.10.md) | - | worker-light | network | - | todo | - | - | - | - | 4h | not before 2026-12-05 (cross-spawn 7.1.0 cooldown); then create its issue and dispatch; C8 depends on it |
-| C14 | [Self-delete ordering and the delisting note](../orcid-mock-plan/.context/plans/production/cards/C14.md) | - | worker-light | network | claude-worker | active | C12 | - | - | 2026-12-01T18:41-08:00 | 4h | worker dispatched (issue #165) per lead-cp5-1; then review and merge |
+| C14 | [Self-delete ordering and the delisting note](../orcid-mock-plan/.context/plans/production/cards/C14.md) | - | worker-light | network | claude-worker | review | C12 | 166 | - | 2026-12-01T18:41-08:00 | 4h | PR #166 at dc7fb8f, 1260 pass, checks green; r1 panel of 2 |
 
 ## Questions
 
