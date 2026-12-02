@@ -396,3 +396,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-01T18:36-08:00 | C12, C13 merged; CP5 with the lead; C6 waits on the owner |
 | 2026-12-01T18:41-08:00 | lead-cp5-1 merged 6ae7034: CP5 go (no open Critical/High/Medium; delta review 10/10); C14 from L-1 and I-1; machine account a condition of C9. Owner confirmation asked as QCP5. C14 dispatched (#165) |
 | 2026-12-01T18:50-08:00 | C14 PR #166 opened (dc7fb8f, +117 -25); r1 panel of 2 dispatched |
+| 2026-12-01T18:51-08:00 | C14 in review (panel of 2); C6 waits on the owner |
