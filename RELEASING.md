@@ -126,7 +126,10 @@ Unlike the `release` environment ([ADR 0022](.context/decisions/0022-release-wit
 
 - **The gate.** Every run starts with a `gate` job that has no environment and no secret and installs nothing, and that fails, rather than skips, on anything it refuses, so a refused run never reaches an environment's approval.
   It checks the ref (below); that `wrangler.hosted.toml` names each environment's Worker; and that the file has no binding kind but Durable Objects of the Worker's own classes, migrations, `vars`, `observability`, and rate limits, because a deploy token can bind any key-value, object-storage, or database resource of the shared account.
-  For a real deploy, it reads the environment through GitHub's interface and refuses unless the environment exists, requires a reviewer, has a deployment branch or tag policy, and keeps admin bypass off; it logs only the rule types and counts.
+  For a real deploy, it reads the environment through GitHub's interface and refuses unless the environment exists, requires a reviewer, keeps admin bypass off, and has custom deployment policies whose names are exactly the environment's:
+  for `hosted-staging`, the branches `main` and `feature/issue-137-epic-hosted`, or `main` alone once Epic C has merged;
+  for `hosted-production`, the tag pattern `v*.*.*` alone.
+  It logs the rule types, the counts, and the policies' names, and before any of this checks its own comparison on fixed answers, so a broken comparison refuses every deploy.
   It also logs the kill switches as the environment's variables hold them, when GitHub lets the run's token read them.
   A dry run only reports what that check would find.
 - **Staging** is a hand dispatch from the Epic C branch until it merges, and from `main` after:

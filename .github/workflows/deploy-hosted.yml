@@ -101,13 +101,51 @@ jobs:
             fail "Unexpected event ${GITHUB_EVENT_NAME}."
           fi
           [ "${dry_run}" = true ] || [ "${dry_run}" = false ] || fail "dry-run must be true or false."
+          # Each environment's deployment branch and tag policies, exactly: staging admits main and
+          # the Epic C branch, or main alone once Epic C has merged; production the release tags
+          # alone (the lead's ruling lead-c4-2). Each set is a JSON array of sorted "type:name".
+          staging_sets='[["branch:feature/issue-137-epic-hosted","branch:main"],["branch:main"]]'
+          production_sets='[["tag:v*.*.*"]]'
           case "${target}" in
             staging)
-              worker=orcid-mock-hosted-staging wrangler_env=staging environment=hosted-staging ;;
+              worker=orcid-mock-hosted-staging wrangler_env=staging environment=hosted-staging
+              policy_sets="${staging_sets}" ;;
             production)
-              worker=orcid-mock-hosted wrangler_env="" environment=hosted-production ;;
+              worker=orcid-mock-hosted wrangler_env="" environment=hosted-production
+              policy_sets="${production_sets}" ;;
             *) fail "Unknown environment '${target}'." ;;
           esac
+
+          # Whether a deployment-branch-policies answer names exactly one of the sets; a policy
+          # with no type predates tag policies, so it is a branch.
+          policies_match() {
+            jq -e --argjson sets "$2" '
+              ([.branch_policies[]? | "\(.type // "branch"):\(.name)"] | sort) as $found
+              | any($sets[]; sort == $found)' "$1" > /dev/null
+          }
+          # The comparison checked on fixed answers first, so a broken one refuses every deploy
+          # rather than admitting one: each set itself, and near misses of it.
+          fixture() { printf '%s' "$1" > "${RUNNER_TEMP}/fixture.json"; policies_match "${RUNNER_TEMP}/fixture.json" "$2"; }
+          b() { printf '{"name":"%s","type":"branch"}' "$1"; }
+          t() { printf '{"name":"%s","type":"tag"}' "$1"; }
+          self_check() {
+            fixture "{\"branch_policies\":[$(b main),$(b feature/issue-137-epic-hosted)]}" "${staging_sets}" &&
+              fixture "{\"branch_policies\":[$(b main)]}" "${staging_sets}" &&
+              fixture '{"branch_policies":[{"name":"main"}]}' "${staging_sets}" &&
+              fixture "{\"branch_policies\":[$(t 'v*.*.*')]}" "${production_sets}" &&
+              ! fixture "{\"branch_policies\":[$(b main),$(b '*')]}" "${staging_sets}" &&
+              ! fixture "{\"branch_policies\":[$(b main),$(b main)]}" "${staging_sets}" &&
+              ! fixture "{\"branch_policies\":[$(t main)]}" "${staging_sets}" &&
+              ! fixture "{\"branch_policies\":[$(b feature/issue-137-epic-hosted)]}" "${staging_sets}" &&
+              ! fixture '{"branch_policies":[]}' "${staging_sets}" &&
+              ! fixture '{}' "${staging_sets}" &&
+              ! fixture "{\"branch_policies\":[$(t 'v*')]}" "${production_sets}" &&
+              ! fixture "{\"branch_policies\":[$(b 'v*.*.*')]}" "${production_sets}" &&
+              ! fixture "{\"branch_policies\":[$(t 'v*.*.*'),$(b main)]}" "${production_sets}"
+          }
+          self_check ||
+            fail "The gate's policy comparison misjudged a fixed answer."
+          echo "The policy comparison passed its fixed answers."
 
           # wrangler.hosted.toml names this environment's Worker and has no binding kind but Durable
           # Objects of the Worker's own classes, migrations that only create those classes, vars,
@@ -176,8 +214,9 @@ jobs:
           [ -z "${problems}" ] || fail "wrangler.hosted.toml: ${problems}"
 
           # The environment's protection, read through the API and never written: a required
-          # reviewer, a deployment branch or tag policy, and admin bypass off. Only rule types and
-          # counts are logged.
+          # reviewer, custom deployment branch and tag policies whose names are exactly the
+          # environment's set, and admin bypass off. Only rule types, counts, and the policies'
+          # names, which are public refs, are logged.
           get() {
             curl -sS --max-time 30 -o "$2" -w '%{http_code}' \
               -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" \
@@ -191,20 +230,31 @@ jobs:
             return "${status}"
           }
           protection() {
-            local reply="${RUNNER_TEMP}/environment.json" status
+            local reply="${RUNNER_TEMP}/environment.json" policies="${RUNNER_TEMP}/policies.json" status
             status="$(get "" "${reply}")"
             if [ "${status}" != 200 ]; then
               echo "${environment}: GET answered ${status}"
               return 1
             fi
-            jq -r --arg name "${environment}" '
+            status="$(get "/deployment-branch-policies?per_page=100" "${policies}")"
+            if [ "${status}" != 200 ]; then
+              echo "${environment}: GET of its deployment branch policies answered ${status}"
+              return 1
+            fi
+            jq -r --arg name "${environment}" --slurpfile policies "${policies}" '
               "\($name): rules \([.protection_rules[]?.type] | sort | join(","))"
               + "; reviewers \([.protection_rules[]? | select(.type == "required_reviewers") | .reviewers | length] | add // 0)"
-              + "; admin bypass \(if .can_admins_bypass == false then "off" else "on" end)"' "${reply}"
+              + "; admin bypass \(if .can_admins_bypass == false then "off" else "on" end)"
+              + "; policies \([$policies[0].branch_policies[]? | "\(.type // "branch"):\(.name)"] | sort | join(",") | if . == "" then "none" else . end)"' "${reply}"
             jq -e '
               any(.protection_rules[]?; .type == "required_reviewers" and (.reviewers | length) > 0)
               and any(.protection_rules[]?; .type == "branch_policy")
-              and .can_admins_bypass == false' "${reply}" > /dev/null
+              and .deployment_branch_policy.custom_branch_policies == true
+              and .can_admins_bypass == false' "${reply}" > /dev/null || return 1
+            policies_match "${policies}" "${policy_sets}" || {
+              echo "${environment}: its policies are not exactly $(jq -r 'map(join(",")) | join(" or ")' <<< "${policy_sets}")"
+              return 1
+            }
           }
 
           # The kill switches as the environment's variables hold them, for the log and the dry
@@ -264,7 +314,7 @@ jobs:
                 fail "${tag} is not the highest stable tag, ${highest}; production deploys only the highest, and a rollback is a new patch release."
             fi
             summary="$(protection_line)" ||
-              fail "${summary}. ${environment} must exist, require a reviewer, have a deployment branch or tag policy, and keep admin bypass off."
+              fail "${summary}. ${environment} must exist, require a reviewer, have exactly its deployment branch or tag policies, and keep admin bypass off."
             echo "${summary}"
           fi
 
