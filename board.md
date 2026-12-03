@@ -158,6 +158,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | OQ1 | C18 | Stop a staging job reading production's token before staging loses its reviewer? | Two identities and two projects (Recommended) / Production token back in a GitHub environment secret / Keep staging's reviewer | Two identities and two projects (Recommended) | 2026-12-04T18:00 | answered | Keep one Infisical project and identity; accept that staging can read production's token (owner, 2026-12-02T17:27-08:00) |
 | OQ2 | C18 | Where does the person's check move? | Default-deny CODEOWNERS with code-owner review (Recommended) / One required approval on every PR into main | Default-deny CODEOWNERS with code-owner review (Recommended) | 2026-12-04T18:00 | answered | One required approval on every PR into main (owner, 2026-12-02T17:27-08:00) |
 | OQ3 | C18 | The two apps with administration write on all repositories? | Exclude this repo from one, drop admin from the other (Recommended) / Keep them as a residual | Exclude this repo from one, drop admin from the other (Recommended) | 2026-12-04T18:00 | answered | Keep both apps; record the residual (owner, 2026-12-02T17:27-08:00) |
+| QL1 | C8 | Add a static landing page at / of the hosted service before 1.2.0? (today / answers 404; the lead would write a new card) | Yes, small static page in 1.2.0 / Yes, but after 1.2.0 / No | Yes, small static page in 1.2.0 | 2026-12-05T09:00 | open |  |
 
 ## Proposals
 
