@@ -1,0 +1,102 @@
+name: Probe hosted
+
+# The hosted service's uptime probe, which is also its conformance check: every 6 hours, for each
+# hosted Worker whose hostname is a repository variable, scripts/probe-hosted.sh creates a tenant
+# the way any GitHub Actions job does, with a GitHub Actions OpenID Connect (OIDC) token and no
+# stored credential (Architecture Decision Record (ADR) 0015), loads the starter fixture, runs the
+# conformance suite against the tenant, and checks that a made-up tenant id answers 404. The job's
+# last step, scripts/probe-hosted-delete.sh, runs whether or not the probe passed: it checks that the
+# policy page answers 200 and deletes the tenant with its own admin token, so the tenant frees its
+# live place (the probe pool's when run from `main`) at once (step C12). A failed run is the uptime alert.
+#
+#   HOSTED_HOSTNAME_STAGING      staging's hostname, set with the staging environment
+#   HOSTED_HOSTNAME_PRODUCTION   production's, set once production is deployed
+#
+# A scheduled job whose variable is unset does not run; a dispatched one fails and says so.
+on:
+  schedule:
+    - cron: "41 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Which hosted Worker to probe
+        type: choice
+        options:
+          - production
+          - staging
+        default: production
+
+permissions:
+  contents: read
+
+jobs:
+  production:
+    name: Probe production
+    if: >-
+      github.repository == 'nemarOrg/orcid-mock' &&
+      ((github.event_name == 'schedule' && vars.HOSTED_HOSTNAME_PRODUCTION != '') ||
+      (github.event_name == 'workflow_dispatch' && inputs.environment == 'production'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write # the OIDC token that creates the tenant; the probe holds no other credential
+    concurrency:
+      group: probe-hosted-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+          no-cache: true
+      # The suite needs the runtime dependencies only (jose, for the ID token check). Only the
+      # script's token request can mint an OIDC token, so the install runs without the means to.
+      - name: Install the suite's dependencies
+        run: env -u ACTIONS_ID_TOKEN_REQUEST_TOKEN -u ACTIONS_ID_TOKEN_REQUEST_URL bun install --frozen-lockfile --production
+      - name: Probe orcid-mock-hosted
+        env:
+          HOSTED_HOSTNAME: ${{ vars.HOSTED_HOSTNAME_PRODUCTION }}
+        run: bash scripts/probe-hosted.sh production
+      # Whether or not the probe passed; it needs no OpenID Connect token, so it runs without one.
+      - name: Check the policy page and delete the tenant
+        if: always()
+        env:
+          HOSTED_HOSTNAME: ${{ vars.HOSTED_HOSTNAME_PRODUCTION }}
+        run: env -u ACTIONS_ID_TOKEN_REQUEST_TOKEN -u ACTIONS_ID_TOKEN_REQUEST_URL bash scripts/probe-hosted-delete.sh production
+
+  staging:
+    name: Probe staging
+    if: >-
+      github.repository == 'nemarOrg/orcid-mock' &&
+      ((github.event_name == 'schedule' && vars.HOSTED_HOSTNAME_STAGING != '') ||
+      (github.event_name == 'workflow_dispatch' && inputs.environment == 'staging'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write # the OIDC token that creates the tenant; the probe holds no other credential
+    concurrency:
+      group: probe-hosted-staging
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+          no-cache: true
+      - name: Install the suite's dependencies
+        run: env -u ACTIONS_ID_TOKEN_REQUEST_TOKEN -u ACTIONS_ID_TOKEN_REQUEST_URL bun install --frozen-lockfile --production
+      - name: Probe orcid-mock-hosted-staging
+        env:
+          HOSTED_HOSTNAME: ${{ vars.HOSTED_HOSTNAME_STAGING }}
+        run: bash scripts/probe-hosted.sh staging
+      - name: Check the policy page and delete the tenant
+        if: always()
+        env:
+          HOSTED_HOSTNAME: ${{ vars.HOSTED_HOSTNAME_STAGING }}
+        run: env -u ACTIONS_ID_TOKEN_REQUEST_TOKEN -u ACTIONS_ID_TOKEN_REQUEST_URL bash scripts/probe-hosted-delete.sh staging

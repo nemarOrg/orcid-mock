@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
+import { sameSecret } from "../src/admin-gate";
 import { startTestServer, type TestServer } from "./harness";
 import {
   authorizeAs,
@@ -286,6 +287,38 @@ describe("the token endpoint's request checks", () => {
       expect(unknown.status).toBe(401);
       expect(unknown.text).toBe(clientFailed);
     }
+  });
+
+  test("a secret that differs only in its last character is refused, in the form and in Basic", async () => {
+    // The secrets are compared by digest in constant time (src/admin-gate.ts, `sameSecret`); the
+    // answer is the same as for any wrong secret, and the right one still passes.
+    const secret = CLIENTS.public.client_secret;
+    const nearMiss = `${secret.slice(0, -1)}${secret.endsWith("x") ? "y" : "x"}`;
+    for (const candidate of [nearMiss, `${secret}x`, secret.slice(0, -1)]) {
+      const form = await tokenRequest(server, {
+        grant_type: "client_credentials",
+        client_secret: candidate,
+      });
+      expect([candidate, form.status, form.text]).toEqual([candidate, 401, clientFailed]);
+      const basic = await postForm(
+        server,
+        "/oauth/token",
+        { grant_type: "client_credentials" },
+        { authorization: `Basic ${btoa(`${CLIENTS.public.client_id}:${candidate}`)}` },
+      );
+      expect([candidate, basic.status, basic.text]).toEqual([candidate, 401, clientFailed]);
+    }
+    const right = await tokenRequest(server, { grant_type: "client_credentials" });
+    expect(right.status).toBe(200);
+  });
+
+  test("sameSecret compares whole secrets, whatever their lengths", async () => {
+    expect(await sameSecret("orcid-mock-secret", "orcid-mock-secret")).toBe(true);
+    expect(await sameSecret("orcid-mock-secreu", "orcid-mock-secret")).toBe(false);
+    expect(await sameSecret("orcid-mock-secre", "orcid-mock-secret")).toBe(false);
+    expect(await sameSecret("orcid-mock-secrett", "orcid-mock-secret")).toBe(false);
+    expect(await sameSecret("", "")).toBe(true);
+    expect(await sameSecret("", "x")).toBe(false);
   });
 
   test("HTTP Basic credentials are accepted, and win over the form", async () => {

@@ -149,7 +149,8 @@ export interface ParsedForm {
   buttonField: [string, string] | null;
 }
 
-function unescapeHtml(text: string): string {
+/** Undoes the escaping of `src/html.ts`, as a browser reads an attribute or element text. */
+export function unescapeHtml(text: string): string {
   return text.replace(/&(lt|gt|quot|#39|amp);/g, (_, entity: string) => {
     return { lt: "<", gt: ">", quot: '"', "#39": "'", amp: "&" }[entity] ?? "";
   });

@@ -12,7 +12,7 @@ See [`.context/plan.md`](.context/plan.md) for the roadmap and [`.context/resear
 - [Which way to run it](#which-way-to-run-it): the four distribution paths
 - [Quick start](#quick-start)
 - [What it does](#what-it-does) and [Why](#why)
-- [Install and run](#install-and-run): `bunx`, a container, a binary, a GitHub Action, a `services:` container, and a self-hosted Worker on Cloudflare
+- [Install and run](#install-and-run): `bunx`, a container, a binary, a GitHub Action, a `services:` container, a self-hosted Worker on Cloudflare, and the hosted service (available from 1.2.0)
 - [Run it from a checkout](#run-it-from-a-checkout): the settings, the users file, and the admin API
 - [Test helpers](#test-helpers) for Node and Python
 - [OAuth](#oauth), [OpenID Connect](#openid-connect), and the [Record API](#record-api)
@@ -28,7 +28,7 @@ One codebase, four ways to run it, in order of how much you control:
 | 1. A local process | a developer or a test suite on one machine | [`bunx orcid-mock`](#with-bunx), [a container](#as-a-container), or [a binary](#as-a-binary) | available from 1.0.0 |
 | 2. A CI service container | a GitHub Actions job that needs a fresh instance | [the GitHub Action](#as-a-github-action) or [a `services:` container](#as-a-services-container) | available from 1.0.0 |
 | 3. A self-hosted Worker | a team that wants a private instance on its own Cloudflare account | [`bun x wrangler@4 deploy`](#self-hosted-on-cloudflare) from a checkout | available from 1.1.0 |
-| 4. Hosted by the Neuroelectromagnetic Data Archive and Tools Resource (NEMAR) | anyone who only wants to point a staging system somewhere, with nothing to install | none yet | planned for 1.2.0 |
+| 4. Hosted by the Neuroelectromagnetic Data Archive and Tools Resource (NEMAR) | anyone who only wants to point a staging system somewhere, with nothing to install | [one `POST /tenants`](#hosted-service) from the CI job | available from 1.2.0 |
 
 Every path is controlled the same way: the users file, `PUBLIC_BASE_URL`, and the admin API; the hosted path adds a tenant token and a time-to-live.
 Path 3 keeps its state in a Durable Object on your Cloudflare account, so it outlives requests and deploys; see [Self-hosted on Cloudflare](#self-hosted-on-cloudflare).
@@ -257,6 +257,44 @@ curl -s "$URL/.well-known/openid-configuration" | jq -r .issuer    # prints $URL
 
 [`SECURITY.md`](SECURITY.md) has what to keep in mind for a mock on the internet.
 
+### Hosted service
+
+Path 4 gives a GitHub Actions job a tenant of its own, a mock with its own users, clients, tokens, signing key, and issuer, on a hostname that NEMAR runs, with no secret to keep and nothing to install.
+Only jobs of the GitHub owners, organizations or users, on the service's allowlist create tenants: a job of another owner gets `403 {"error":"owner_not_allowed"}`; to ask for an owner to be listed, open an issue in this repository (Architecture Decision Record (ADR) [0024](.context/decisions/0024-creation-allowlist.md)).
+The policy, its limits, and its operations are in Architecture Decision Records [0013](.context/decisions/0013-tenancy-and-issuer-urls.md) and [0015](.context/decisions/0015-hosted-policy.md); from 1.2.0 the service answers at `https://hosted.orcid-mock.dev`, the address the examples below hold in `$HOSTED`.
+A job creates its tenant with a GitHub Actions OpenID Connect (OIDC) token whose audience is `orcid-mock-hosted`, which the job may request once it has `permissions: id-token: write`:
+
+```bash
+HOSTED=https://hosted.orcid-mock.dev
+oidc="$(curl -sS -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+  "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=orcid-mock-hosted" | jq -er .value)"
+tenant="$(curl -sS --fail -X POST -H "Authorization: Bearer $oidc" "$HOSTED/tenants")"
+# {"base_url":"https://.../t/<id>","admin_token":"...","expires_at":"...","policy_url":"https://.../policy"}
+URL="$(jq -er .base_url <<< "$tenant")" ADMIN_TOKEN="$(jq -er .admin_token <<< "$tenant")"
+echo "::add-mask::$ADMIN_TOKEN"
+```
+
+- **The base URL is the tenant.**
+  Point the application at it as at any mock (for NEMAR: `ORCID_API_BASE` and `ORCID_PUB_API_BASE`); its issuer is that URL, with its path, and the conformance suite runs against it [as against a local mock](#against-the-mock), with `ORCID_MOCK_ADMIN_TOKEN` set to the tenant's admin token.
+  Anyone who has the URL can sign in to it and read what its fixture makes public, so keep its data fictional.
+- **Redirects off your machine show a page.**
+  A sign-in redirects at once only to an http or https address on `localhost`, a `.localhost` or `.test` name, 127.0.0.0/8, or `[::1]`, as the conformance suite's `http://localhost:8080/callback` is.
+  Any other redirect address, such as a preview deployment's, gets a page with no script instead, and a test must follow its one link, "Continue to HOST", which carries the code and state ([ADR 0025](.context/decisions/0025-hosted-redirect-interstitial.md)).
+- **The admin token** is in that answer and nowhere else; the service keeps only its digest.
+  Every admin call needs it, as `Authorization: Bearer $ADMIN_TOKEN`, and it opens no other tenant.
+  A tenant starts with the bundled starter users; load your own with `PUT $URL/__admin/baseline`, as on a [self-hosted Worker](#self-hosted-on-cloudflare).
+- **A tenant lives 24 hours.**
+  `POST $URL/__admin/renew` with its admin token moves its expiry to 24 hours from then, never past 7 days from its creation, and answers the new `expires_at` and `max_lifetime_reached`, which is `true` once no renewal can move it further.
+  Past its expiry its URL answers `404`, whatever its storage still holds; an alarm deletes the tenant and everything in it, retrying the deletion when it fails, and the registry forgets the tenant then, or within two hours.
+- **Delete it when the job is done.**
+  `DELETE $URL/__admin/tenant` with its admin token deletes the tenant and everything in it at once and answers `204`; its URL then answers `404`.
+  Each owner may hold 20 live tenants, so a job that deletes its own in a last step with `if: always()`, which runs whether or not the tests passed, leaves the place for the owner's next job; a deleted tenant still counts among the day's creations.
+- **Limits.**
+  A request body holds at most 256 kibibytes (`413`), and a tenant at most 200 users and 5 clients (`400 {"error":"limit_exceeded"}`); creations and requests have quotas too, all in [the hosted policy](.context/decisions/0015-hosted-policy.md).
+  A token that is missing, expired, or meant for another audience answers `401`.
+- **The policy.**
+  The terms of the service are at `$HOSTED/policy`, which every creation's answer names as `policy_url`, and creating or using a tenant means accepting them; [`SECURITY.md`](SECURITY.md) copies them.
+
 ## Run it from a checkout
 
 Bun only; there is nothing to build.
@@ -303,7 +341,7 @@ Leave `orcid` empty and the mock mints a checksum-valid iD in the `0009-9...` bl
 An iD from any block is accepted if its checksum is right, for example `0000-0002-1825-0097`, ORCID's own fictional demo record.
 Put-codes you leave out are assigned above the largest one in the file.
 The rules a schema cannot express (checksums, duplicate iDs and emails, one primary email, a public or limited email being verified) are checked when the file loads.
-A user or client holds at most 5,000 JSON values (every object, array, string, number, boolean, and null in it), and validation reports at most 100 issues, both orcid-mock's own limits (Architecture Decision Record (ADR) [0016](.context/decisions/0016-fixture-size-limits.md)).
+A user or client holds at most 5,000 JSON values (every object, array, string, number, boolean, and null in it), and validation reports at most 100 issues, both orcid-mock's own limits (ADR [0016](.context/decisions/0016-fixture-size-limits.md)).
 [ADR 0003](.context/decisions/0003-fixture-schema-and-id-minting.md) records the reasoning, including the small risk that a minted iD belongs to someone.
 
 ### The admin API
@@ -564,6 +602,9 @@ These are orcid-mock's own choices, each marked "orcid-mock choice" where it is 
 - Expired codes and sessions are deleted as new ones are written, and each client keeps at most its newest 10,000 tokens, revoked and expired ones included: storing another deletes its oldest.
   ORCID keeps a token for 20 years, but a mock reachable on the network cannot keep every token it issues.
 - The sign-in page and `login_as` are orcid-mock's own, and a locked or deactivated user is refused with a 400 where real ORCID would refuse the sign-in.
+- In the [hosted service](#hosted-service) alone, the sign-in redirects at once only to an http or https address on `localhost`, a name under `.localhost`, an address in 127.0.0.0/8, `[::1]`, or a name under `.test`.
+  Any other redirect, `myapp://localhost/cb` included, is a `200` page with no script, which names the target and links to exactly the address the redirect would carry, code and state included; a `javascript:`, `data:`, `vbscript:`, or `file:` address is shown with no link.
+  ORCID redirects at once, and so does every other way of running the mock, where the deployer registers the redirect addresses; any hosted tenant can register any, so its sign-in would otherwise be an open redirect ([ADR 0025](.context/decisions/0025-hosted-redirect-interstitial.md)).
 - The session cookie is `Secure` when `PUBLIC_BASE_URL` is https.
 - A `login_as` or sign-in form `orcid` that is missing, names no user, or names a locked or deactivated one is a 400 `invalid_request` with `error_description` first, like the other errors of this endpoint, and in UTF-8 because it echoes the iD sent.
 - A locked or deactivated user is also refused at the code exchange and the refresh grant (`400 invalid_grant` naming the state), and a client that stops being a member can neither get nor keep `/read-limited` (`400 invalid_scope`): orcid-mock's own rules for admin changes to live state, which ORCID could not be observed to apply ([ADR 0009](.context/decisions/0009-admin-changes-and-live-state.md)).
@@ -889,7 +930,7 @@ It runs only on a manual dispatch (input `job` set to `services-smoke` or `both`
 
 ## What comes after MVP1
 
-The second minimum viable product (MVP2) is planned to add member-API writes for works and employments, the hosted multi-tenant service, XML and other representations, webhooks, and rate-limit emulation.
+The second minimum viable product (MVP2) is planned to add member-API writes for works and employments, XML and other representations, webhooks, and rate-limit emulation; the hosted multi-tenant service, also first planned for MVP2, shipped in 1.2.0 as [path 4](#hosted-service).
 
 ## Versioning
 

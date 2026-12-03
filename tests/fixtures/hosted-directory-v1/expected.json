@@ -1,0 +1,40 @@
+{
+  "directory_schema_version": 1,
+  "written_on": "2026-12-01",
+  "written_by": "the Epic C branch at 8c3145b (step C3)",
+  "worker_name": "orcid-mock-hosted",
+  "class_name": "OrcidMockDirectory",
+  "object_name": "directory",
+  "public_base_url": "https://hosted.example.test",
+  "repositories": {
+    "creator_of_both_rows": "4000001",
+    "deleted_tenant_creator": "4000002"
+  },
+  "tenant_ids": [
+    "7103106f76f57643d32a2fd1f1e8d01acc51407697ad226866a0e921f5e86714",
+    "3b482a2801c4a57d589e2e427c76fef6937323e19fd6b8c0b8582b9c295b34ad"
+  ],
+  "tenant_digests": [
+    "cefcb64842e2172fdcfc0ebbe342ce459b71c454d8e9897979bb02579c311a85",
+    "5d60196aeea13ca6065417f1db18acd196706ef09170e83a5421acb8d097ebcf"
+  ],
+  "registry": [
+    {
+      "digest": "cefcb64842e2172fdcfc0ebbe342ce459b71c454d8e9897979bb02579c311a85",
+      "creator": "361976df8a8552ccf0e46ac1124e0cfeb03fc42d8288e4c3f6cd841f47e2adcd",
+      "state": "live"
+    },
+    {
+      "digest": "5d60196aeea13ca6065417f1db18acd196706ef09170e83a5421acb8d097ebcf",
+      "creator": "361976df8a8552ccf0e46ac1124e0cfeb03fc42d8288e4c3f6cd841f47e2adcd",
+      "state": "live"
+    }
+  ],
+  "metrics": {
+    "live_tenants": 2,
+    "creations_today": 3,
+    "refusals_today": {
+      "invalid_token": 1
+    }
+  }
+}

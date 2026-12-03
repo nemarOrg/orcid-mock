@@ -1,0 +1,5 @@
+[install]
+# Refuse package versions published less than seven days ago, as the root bunfig.toml does, because
+# that file does not reach this directory: a later `bun install` or `bun add` here keeps the
+# cooldown that the deploy's Wrangler was pinned under (RELEASING.md, Pins).
+minimumReleaseAge = 604800

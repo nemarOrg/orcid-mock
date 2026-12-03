@@ -1,0 +1,1134 @@
+name: Deploy hosted
+
+# The hosted service (path 4, from 1.2.0) is deployed only from here; the one deploy by hand is the
+# owner's creation of each hosted Worker, once (Architecture Decision Record (ADR) 0015;
+# RELEASING.md, "The hosted service").
+#
+#   staging      a hand dispatch with environment=staging, from main or the Epic C branch, through
+#                the hosted-staging environment, to the Worker orcid-mock-hosted-staging
+#   production   a pushed release tag vX.Y.Z (digits only), or a hand dispatch with
+#                environment=production on such a tag, through the hosted-production environment,
+#                to the Worker orcid-mock-hosted
+#   dry run      a hand dispatch with dry-run on, from any branch: the same arguments with a
+#                placeholder hostname and --dry-run, so nothing is uploaded; no environment, no
+#                OpenID Connect token, no Infisical login, no Cloudflare token, no account id
+#
+# The gate job decides which of the three a run is, with no environment and no secret, and fails,
+# never skips, on anything it refuses, so nothing it refuses reaches an environment: the ref, the
+# Worker each environment names, the binding kinds of wrangler.hosted.toml, any tracked .env file,
+# and for a real deploy the environment's own protection and, for production, the tag ruleset. A
+# production deploy needs a tag on main's first-parent history that equals package.json's version
+# and is the highest stable tag; a rollback is a new patch release (the lead's ruling lead-c5-2).
+# A production deploy also waits, in a job of its own, until the tag's Release run has passed.
+#
+# Neither environment needs a reviewer (ADR 0027): a pushed release tag deploys production once its
+# Release run has passed, and a hand dispatch from main deploys staging; a reviewer the owner has
+# not yet removed still approves first, and staging keeps one while it admits the Epic C branch.
+# Each environment has its own Cloudflare token, which can deploy only its own Worker, because the
+# account is shared with other projects. The token and the account id live in Infisical, not in
+# GitHub (ADR 0026): each deploy job logs in to Infisical with its OpenID Connect token as the one
+# hosted machine identity and reads them in its last step; this workflow holds no secret. A deploy places no route: the owner attaches each Worker's
+# hostname once as a Custom Domain, which a deploy leaves in place. The kill switches
+# CREATION_ENABLED and SERVING_ENABLED are each hosted environment's variables of those names,
+# which only the owner writes, true when unset: every deploy, a pushed tag's included, passes the
+# environment's values, so no deploy can undo a switch an operator set false (the lead's ruling
+# lead-c4-2). --durable-objects-code-update-mode immediate restarts every Durable Object on
+# the new version, so a switch takes effect at once (the lead's ruling lead-b4-3). A deploy never
+# sets a TEST_ONLY_ setting, with which the Worker answers 500.
+#
+# Only the GitHub owners in the environment's variable HOSTED_ALLOWED_OWNER_IDS (decimal ids,
+# comma-separated) can create tenants: each deploy passes it as ALLOWED_OWNER_IDS, and passes this
+# repository's id as PROBE_REPOSITORY_ID, whose probe workflow on main alone creates in the reserved
+# pool (ADR 0024). Both are public ids, which the step's environment shows in the run's log;
+# Wrangler lists them as hidden, and the Worker logs only pseudonyms.
+# The gate refuses to run while a repository or organization variable named CREATION_ENABLED,
+# SERVING_ENABLED, HOSTED_ALLOWED_OWNER_IDS, INFISICAL_IDENTITY_ID, or INFISICAL_PROJECT_SLUG
+# exists, because a deploy job would read it where its environment has none.
+#
+# The deploy's Wrangler is the exact version in deploy/package.json and deploy/bun.lock, apart from
+# the repository's own test pin (ADR 0011); the install steps hold no token. Wrangler 4 loads .env,
+# .env.local, .env.<environment>, and .env.<environment>.local from its working directory unless
+# told which file to load, and such a file could send a deploy's token to another address, so every
+# Wrangler command here names an empty file under RUNNER_TEMP, and the gate refuses a run while any
+# tracked file is named .env or .env.<anything> (ADR 0027).
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Which hosted Worker. Production deploys only from the highest release tag (Use workflow from, Tags).
+        type: choice
+        options:
+          - staging
+          - production
+        default: staging
+      dry-run:
+        description: Build with the same arguments and upload nothing; uses no environment and no credential
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  WRANGLER_SEND_METRICS: "false"
+
+jobs:
+  gate:
+    name: Gate (no environment)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      target: ${{ steps.gate.outputs.target }}
+      worker: ${{ steps.gate.outputs.worker }}
+      wrangler-env: ${{ steps.gate.outputs.wrangler-env }}
+    steps:
+      # Every branch and tag, for the first-parent and highest-tag checks; nothing is installed.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Decide the target, or refuse
+        id: gate
+        env:
+          INPUT_ENVIRONMENT: ${{ inputs.environment }}
+          INPUT_DRY_RUN: ${{ inputs.dry-run }}
+          # This job has no environment, so these read only repository and organization variables,
+          # which a deploy job would fall back to where its environment has none: each must be
+          # empty (the lead's ruling lead-c13-2). Only their names are ever printed.
+          INHERITED_CREATION_ENABLED: ${{ vars.CREATION_ENABLED }}
+          INHERITED_SERVING_ENABLED: ${{ vars.SERVING_ENABLED }}
+          INHERITED_HOSTED_ALLOWED_OWNER_IDS: ${{ vars.HOSTED_ALLOWED_OWNER_IDS }}
+          INHERITED_INFISICAL_IDENTITY_ID: ${{ vars.INFISICAL_IDENTITY_ID }}
+          INHERITED_INFISICAL_PROJECT_SLUG: ${{ vars.INFISICAL_PROJECT_SLUG }}
+          # Reads the hosted environment's protection; this job's token may only read.
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error title=Deploy refused::$1"; exit 1; }
+
+          # A push is a tag that the trigger admitted, so production; a dispatch says what it is.
+          if [ "${GITHUB_EVENT_NAME}" = push ]; then
+            target=production dry_run=false
+          elif [ "${GITHUB_EVENT_NAME}" = workflow_dispatch ]; then
+            target="${INPUT_ENVIRONMENT}" dry_run="${INPUT_DRY_RUN}"
+          else
+            fail "Unexpected event ${GITHUB_EVENT_NAME}."
+          fi
+          [ "${dry_run}" = true ] || [ "${dry_run}" = false ] || fail "dry-run must be true or false."
+          # Each environment's deployment branch and tag policies, exactly: staging admits main and
+          # the Epic C branch, or main alone once Epic C has merged; production the release tags
+          # alone (the lead's ruling lead-c4-2). Each set is a JSON array of sorted "type:name".
+          # Without a required reviewer, staging admits main alone and production the same tags,
+          # because only main's pull-request rule guards what staging runs (ADR 0027).
+          staging_sets='[["branch:feature/issue-137-epic-hosted","branch:main"],["branch:main"]]'
+          staging_unreviewed_sets='[["branch:main"]]'
+          production_sets='[["tag:v*.*.*"]]'
+          case "${target}" in
+            staging)
+              worker=orcid-mock-hosted-staging wrangler_env=staging environment=hosted-staging
+              policy_sets="${staging_sets}" unreviewed_sets="${staging_unreviewed_sets}" ;;
+            production)
+              worker=orcid-mock-hosted wrangler_env="" environment=hosted-production
+              policy_sets="${production_sets}" unreviewed_sets="${production_sets}" ;;
+            *) fail "Unknown environment '${target}'." ;;
+          esac
+
+          # Whether a deployment-branch-policies answer names exactly one of the sets: its policies
+          # are a list, the whole list (one page holds them all), and their names are a set's. A
+          # policy with no type predates tag policies, so it is a branch.
+          policies_match() {
+            jq -e --argjson sets "$2" '
+              (.branch_policies | type == "array")
+              and .total_count == (.branch_policies | length)
+              and (([.branch_policies[] | "\(.type // "branch"):\(.name)"] | sort) as $found
+                | any($sets[]; sort == $found))' "$1" > /dev/null
+          }
+          # The comparison checked on fixed answers first, so a broken one refuses every deploy
+          # rather than admitting one: each set itself, and near misses of it.
+          fixture() { printf '%s' "$1" > "${RUNNER_TEMP}/fixture.json"; policies_match "${RUNNER_TEMP}/fixture.json" "$2"; }
+          # An answer as GitHub gives it: the count, then the policies.
+          answer() { local IFS=,; printf '{"total_count":%d,"branch_policies":[%s]}' "$#" "$*"; }
+          b() { printf '{"name":"%s","type":"branch"}' "$1"; }
+          t() { printf '{"name":"%s","type":"tag"}' "$1"; }
+          self_check() {
+            fixture "$(answer "$(b main)" "$(b feature/issue-137-epic-hosted)")" "${staging_sets}" &&
+              fixture "$(answer "$(b main)")" "${staging_sets}" &&
+              fixture "$(answer '{"name":"main"}')" "${staging_sets}" &&
+              fixture "$(answer "$(t 'v*.*.*')")" "${production_sets}" &&
+              ! fixture "$(answer "$(b main)" "$(b '*')")" "${staging_sets}" &&
+              ! fixture "$(answer "$(b main)" "$(b main)")" "${staging_sets}" &&
+              ! fixture "$(answer "$(t main)")" "${staging_sets}" &&
+              ! fixture "$(answer "$(b feature/issue-137-epic-hosted)")" "${staging_sets}" &&
+              ! fixture "$(answer)" "${staging_sets}" &&
+              ! fixture '{}' "${staging_sets}" &&
+              ! fixture "$(answer "$(t 'v*')")" "${production_sets}" &&
+              ! fixture "$(answer "$(b 'v*.*.*')")" "${production_sets}" &&
+              ! fixture "$(answer "$(t 'v*.*.*')" "$(b main)")" "${production_sets}" &&
+              ! fixture "{\"total_count\":1,\"branch_policies\":{\"a\":$(b main)}}" "${staging_sets}" &&
+              ! fixture "{\"total_count\":2,\"branch_policies\":{\"a\":$(b main),\"b\":$(b feature/issue-137-epic-hosted)}}" "${staging_sets}" &&
+              ! fixture "{\"total_count\":2,\"branch_policies\":[$(b main)]}" "${staging_sets}" &&
+              ! fixture "{\"branch_policies\":[$(t 'v*.*.*')]}" "${production_sets}"
+          }
+          self_check ||
+            fail "The gate's policy comparison misjudged a fixed answer."
+          echo "The policy comparison passed its fixed answers."
+
+          # Whether an environment ($1) with these policies ($2) may deploy: a branch policy, custom
+          # policies, and admin bypass off; then, with a required reviewer, one of the sets $3, and
+          # without one, one of the sets $4 (ADR 0027).
+          protection_ok() {
+            jq -e '
+              any(.protection_rules[]?; .type == "branch_policy")
+              and .deployment_branch_policy.custom_branch_policies == true
+              and .can_admins_bypass == false' "$1" > /dev/null || return 1
+            if jq -e 'any(.protection_rules[]?; .type == "required_reviewers" and (.reviewers | length) > 0)' "$1" > /dev/null; then
+              policies_match "$2" "$3"
+            else
+              policies_match "$2" "$4"
+            fi
+          }
+          # An environment as GitHub gives it: $1 its reviewer count, $2 its admin bypass, and $3
+          # whether its policies are custom.
+          environment_doc() {
+            local reviewers='' i
+            for ((i = 0; i < $1; i++)); do reviewers+="${reviewers:+,}{\"type\":\"User\"}"; done
+            printf '{"can_admins_bypass":%s,"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":%s},"protection_rules":[{"type":"branch_policy"}%s]}' \
+              "$2" "$3" "$( (($1 > 0)) && printf ',{"type":"required_reviewers","reviewers":[%s]}' "${reviewers}")"
+          }
+          # protection_ok on a fixed environment ($1) and fixed policies ($2), for target $3.
+          protection_fixture() {
+            printf '%s' "$1" > "${RUNNER_TEMP}/fixture-environment.json"
+            printf '%s' "$2" > "${RUNNER_TEMP}/fixture.json"
+            if [ "$3" = staging ]; then
+              protection_ok "${RUNNER_TEMP}/fixture-environment.json" "${RUNNER_TEMP}/fixture.json" "${staging_sets}" "${staging_unreviewed_sets}"
+            else
+              protection_ok "${RUNNER_TEMP}/fixture-environment.json" "${RUNNER_TEMP}/fixture.json" "${production_sets}" "${production_sets}"
+            fi
+          }
+          tags="$(answer "$(t 'v*.*.*')")" main="$(answer "$(b main)")"
+          both="$(answer "$(b main)" "$(b feature/issue-137-epic-hosted)")"
+          { protection_fixture "$(environment_doc 1 false true)" "${tags}" production &&
+            protection_fixture "$(environment_doc 0 false true)" "${tags}" production &&
+            ! protection_fixture "$(environment_doc 1 true true)" "${tags}" production &&
+            ! protection_fixture "$(environment_doc 0 true true)" "${tags}" production &&
+            ! protection_fixture "$(environment_doc 0 false true)" "$(answer "$(t 'v*.*.*')" "$(b main)")" production &&
+            ! protection_fixture "$(environment_doc 0 false true)" "${main}" production &&
+            ! protection_fixture "$(environment_doc 0 false false)" "${tags}" production &&
+            protection_fixture "$(environment_doc 1 false true)" "${main}" staging &&
+            protection_fixture "$(environment_doc 0 false true)" "${main}" staging &&
+            protection_fixture "$(environment_doc 2 false true)" "${both}" staging &&
+            ! protection_fixture "$(environment_doc 0 false true)" "${both}" staging &&
+            ! protection_fixture "$(environment_doc 1 true true)" "${main}" staging &&
+            ! protection_fixture '{}' "${main}" staging; } ||
+            fail "The gate's protection check misjudged a fixed environment."
+          echo "The protection check passed its fixed environments."
+
+          # Whether a ruleset ($1) guards the release tags: active, for refs/tags/v*.*.* with nothing
+          # excluded, and restricting the creation, update, and deletion of those tags. The run's
+          # read token is given no bypass list, so the gate relies on ADR 0022's admin-only bypass;
+          # where a list is given, it may name the repository admin role (RepositoryRole 5) alone.
+          ruleset_ok() {
+            jq -e '
+              .target == "tag" and .enforcement == "active"
+              and any(.conditions.ref_name.include[]?; . == "refs/tags/v*.*.*")
+              and ((.conditions.ref_name.exclude // []) | length) == 0
+              and ([.rules[]?.type] | contains(["creation", "update", "deletion"]))
+              and (if (.bypass_actors | type) == "array"
+                then all(.bypass_actors[]; .actor_type == "RepositoryRole" and .actor_id == 5)
+                else true end)' "$1" > /dev/null
+          }
+          ruleset_fixture() { printf '%s' "$1" > "${RUNNER_TEMP}/fixture-ruleset.json"; ruleset_ok "${RUNNER_TEMP}/fixture-ruleset.json"; }
+          ruleset_doc() {
+            printf '{"name":"release tags","target":"tag","enforcement":"%s","conditions":{"ref_name":{"include":["refs/tags/v*.*.*"],"exclude":[]}},"rules":[%s]}' "$1" "$2"
+          }
+          { ruleset_fixture "$(ruleset_doc active '{"type":"creation"},{"type":"update"},{"type":"deletion"}')" &&
+            ! ruleset_fixture "$(ruleset_doc evaluate '{"type":"creation"},{"type":"update"},{"type":"deletion"}')" &&
+            ! ruleset_fixture "$(ruleset_doc active '{"type":"creation"},{"type":"deletion"}')" &&
+            ! ruleset_fixture '{"target":"tag","enforcement":"active","conditions":{"ref_name":{"include":["refs/tags/v*.*.*"],"exclude":["refs/tags/v9.9.9"]}},"rules":[{"type":"creation"},{"type":"update"},{"type":"deletion"}]}' &&
+            ! ruleset_fixture '{"target":"tag","enforcement":"active","conditions":{"ref_name":{"include":["refs/tags/v*"]}},"rules":[{"type":"creation"},{"type":"update"},{"type":"deletion"}]}' &&
+            ! ruleset_fixture "$(ruleset_doc active '{"type":"creation"},{"type":"update"},{"type":"deletion"}' | sed 's/"target":"tag"/"target":"branch"/')" &&
+            ruleset_fixture "$(ruleset_doc active '{"type":"creation"},{"type":"update"},{"type":"deletion"}' | sed 's/}$/,"bypass_actors":[{"actor_id":5,"actor_type":"RepositoryRole","bypass_mode":"always"}]}/')" &&
+            ! ruleset_fixture "$(ruleset_doc active '{"type":"creation"},{"type":"update"},{"type":"deletion"}' | sed 's/}$/,"bypass_actors":[{"actor_id":5,"actor_type":"RepositoryRole"},{"actor_id":1,"actor_type":"Integration"}]}/')"; } ||
+            fail "The gate's ruleset check misjudged a fixed ruleset."
+          echo "The ruleset check passed its fixed rulesets."
+
+          # A deploy job's vars.X falls back to a repository or organization variable of the same
+          # name when its environment has none, which would let one admit owners, set a switch, or
+          # choose the Infisical identity or project where the owner set nothing; so none may exist.
+          # The names of NAME=VALUE pairs whose value is not empty, never the values.
+          nonempty_names() {
+            local pair names=()
+            for pair in "$@"; do
+              [ -z "${pair#*=}" ] || names+=("${pair%%=*}")
+            done
+            echo "${names[*]:-}"
+          }
+          # The names of the five that are set, given their values in this order.
+          inherited_names() {
+            nonempty_names "CREATION_ENABLED=$1" "SERVING_ENABLED=$2" "HOSTED_ALLOWED_OWNER_IDS=$3" \
+              "INFISICAL_IDENTITY_ID=$4" "INFISICAL_PROJECT_SLUG=$5"
+          }
+          # Checked on fixed pairs and values first, each of the five names alone included.
+          [ -z "$(nonempty_names A= B=)" ] &&
+            [ "$(nonempty_names A=false B=)" = A ] &&
+            [ "$(nonempty_names A= B=1,2 C==x)" = "B C" ] &&
+            [ "$(nonempty_names A=true B=0 C=' ')" = "A B C" ] &&
+            [ -z "$(inherited_names '' '' '' '' '')" ] &&
+            [ "$(inherited_names false '' '' '' '')" = CREATION_ENABLED ] &&
+            [ "$(inherited_names '' false '' '' '')" = SERVING_ENABLED ] &&
+            [ "$(inherited_names '' '' 1 '' '')" = HOSTED_ALLOWED_OWNER_IDS ] &&
+            [ "$(inherited_names '' '' '' x '')" = INFISICAL_IDENTITY_ID ] &&
+            [ "$(inherited_names '' '' '' '' x)" = INFISICAL_PROJECT_SLUG ] ||
+            fail "The gate's check of inherited variables misjudged a fixed answer."
+          inherited="$(inherited_names "${INHERITED_CREATION_ENABLED}" "${INHERITED_SERVING_ENABLED}" \
+            "${INHERITED_HOSTED_ALLOWED_OWNER_IDS}" "${INHERITED_INFISICAL_IDENTITY_ID}" \
+            "${INHERITED_INFISICAL_PROJECT_SLUG}")"
+          [ -z "${inherited}" ] ||
+            fail "A repository or organization variable is set for ${inherited}; delete it, because a deploy job would read it where its environment has none. Set it on each hosted environment instead."
+          echo "No repository or organization variable is set for CREATION_ENABLED, SERVING_ENABLED, HOSTED_ALLOWED_OWNER_IDS, INFISICAL_IDENTITY_ID, or INFISICAL_PROJECT_SLUG."
+
+          # Wrangler 4 loads .env files from its working directory, and one could send a deploy's
+          # token to another address with no change to this workflow (ADR 0027); each Wrangler command
+          # names an empty file instead, and no tracked file may look like one.
+          dotenv="$(git ls-files -z | tr '\0' '\n' |
+            awk -F/ '$NF == ".env" || index($NF, ".env.") == 1 { printf "%s%s", sep, $0; sep = " " }')"
+          [ -z "${dotenv}" ] ||
+            fail "The repository tracks ${dotenv}; Wrangler would load such a file, so remove it."
+          echo "No tracked file is named .env or .env.<anything>."
+
+          # wrangler.hosted.toml names this environment's Worker and has no binding kind but Durable
+          # Objects of the Worker's own classes, migrations that only create those classes, vars,
+          # observability, and rate limits with only a name, a namespace, and a limit, because a
+          # deploy token can bind any key-value, object-storage, or database resource of the shared
+          # account, and a migration could take over another Worker's objects (ADR 0015). Any other
+          # key is refused, so a new kind is a deliberate change here. The runner's Python (3.11 or
+          # later) reads TOML; nothing is installed.
+          problems="$(python3 -I - "${wrangler_env}" "${worker}" <<'PY'
+          import sys
+          import tomllib
+
+          env, worker = sys.argv[1], sys.argv[2]
+          with open("wrangler.hosted.toml", "rb") as file:
+              config = tomllib.load(file)
+          settings = {"name", "main", "compatibility_date", "compatibility_flags", "workers_dev", "preview_urls"}
+          bindings = {"durable_objects", "migrations", "vars", "observability", "ratelimits"}
+          # The Worker's own Durable Object classes, the only ones a binding or a migration may name.
+          classes = {"OrcidMockHostedTenant", "OrcidMockDirectory", "OrcidMockLimiter"}
+          problems = []
+
+
+          def check(scope, where, allowed):
+              for key in scope:
+                  if key not in allowed:
+                      problems.append(f"{where} has '{key}', which the gate does not admit.")
+              objects = scope.get("durable_objects", {})
+              for key in objects:
+                  if key != "bindings":
+                      problems.append(f"{where} has durable_objects.{key}.")
+              for binding in objects.get("bindings", []):
+                  if set(binding) != {"name", "class_name"}:
+                      problems.append(f"{where}: Durable Object binding '{binding.get('name')}' must name only its own class.")
+                  elif binding["class_name"] not in classes:
+                      problems.append(f"{where}: Durable Object binding '{binding['name']}' names the class '{binding['class_name']}'.")
+              # A migration only creates the Worker's own classes: no transfer from another Worker, no
+              # deletion, and no rename until a migration needs one.
+              for migration in scope.get("migrations", []):
+                  extra = sorted(set(migration) - {"tag", "new_sqlite_classes"})
+                  if extra:
+                      problems.append(f"{where}: migration '{migration.get('tag')}' has {', '.join(extra)}.")
+                  for name in migration.get("new_sqlite_classes", []):
+                      if name not in classes:
+                          problems.append(f"{where}: migration '{migration.get('tag')}' names the class '{name}'.")
+              for limit in scope.get("ratelimits", []):
+                  extra = sorted(set(limit) - {"name", "namespace_id", "simple"})
+                  if extra:
+                      problems.append(f"{where}: rate limit '{limit.get('name')}' has {', '.join(extra)}.")
+
+
+          check(config, "The top level", settings | bindings | {"env"})
+          for name, scope in config.get("env", {}).items():
+              check(scope, f"[env.{name}]", settings | bindings)
+          scope = config.get("env", {}).get(env, {}) if env else config
+          if scope.get("name") != worker:
+              problems.append(f"It names the Worker '{scope.get('name')}' for this environment, not {worker}.")
+          # What this environment deploys, for the log: Wrangler's own listing shows neither the
+          # rate limits' namespace ids nor the migrations.
+          objects = [f"{b.get('name')} ({b.get('class_name')})" for b in scope.get("durable_objects", {}).get("bindings", [])]
+          limits = [f"{r.get('name')} (namespace {r.get('namespace_id')})" for r in scope.get("ratelimits", [])]
+          migrations = [str(m.get("tag")) for m in scope.get("migrations", [])]
+          print(f"{worker}: Durable Objects {', '.join(objects) or 'none'}; rate limits {', '.join(limits) or 'none'}; migrations {', '.join(migrations) or 'none'}", file=sys.stderr)
+          print(" ".join(problems))
+          PY
+          )" || fail "wrangler.hosted.toml could not be read as TOML."
+          [ -z "${problems}" ] || fail "wrangler.hosted.toml: ${problems}"
+
+          # The environment's protection, read through the API and never written: a branch policy,
+          # custom deployment branch and tag policies whose names are exactly one of the environment's
+          # sets, admin bypass off, and a required reviewer where the set needs one (protection_ok).
+          # Only rule types, counts, and the policies' names, which are public refs, are logged.
+          get() {
+            curl -sS --max-time 30 -o "$2" -w '%{http_code}' \
+              -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" \
+              "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}$1"
+          }
+          # A check's lines as one, for an annotation, with its status.
+          one_line() {
+            local out status=0
+            out="$("$@")" || status=$?
+            printf '%s' "${out//$'\n'/; }"
+            return "${status}"
+          }
+          protection() {
+            local reply="${RUNNER_TEMP}/environment.json" policies="${RUNNER_TEMP}/policies.json" status
+            status="$(get "/environments/${environment}" "${reply}")"
+            if [ "${status}" != 200 ]; then
+              echo "${environment}: GET answered ${status}"
+              return 1
+            fi
+            status="$(get "/environments/${environment}/deployment-branch-policies?per_page=100" "${policies}")"
+            if [ "${status}" != 200 ]; then
+              echo "${environment}: GET of its deployment branch policies answered ${status}"
+              return 1
+            fi
+            jq -r --arg name "${environment}" --slurpfile policies "${policies}" '
+              "\($name): rules \([.protection_rules[]?.type] | sort | join(","))"
+              + "; reviewers \([.protection_rules[]? | select(.type == "required_reviewers") | .reviewers | length] | add // 0)"
+              + "; admin bypass \(if .can_admins_bypass == false then "off" else "on" end)"
+              + "; policies \([$policies[0].branch_policies[]? | "\(.type // "branch"):\(.name)"] | sort | join(",") | if . == "" then "none" else . end)"' "${reply}"
+            protection_ok "${reply}" "${policies}" "${policy_sets}" "${unreviewed_sets}"
+          }
+          # The tag ruleset, for production alone: the ruleset that guards the release tags, read
+          # through the API; only its name, enforcement, and rule types are logged.
+          tag_ruleset() {
+            local list="${RUNNER_TEMP}/rulesets.json" one="${RUNNER_TEMP}/ruleset.json" status id
+            status="$(get "/rulesets?per_page=100&includes_parents=true" "${list}")"
+            if [ "${status}" != 200 ]; then
+              echo "GET of the repository's rulesets answered ${status}"
+              return 1
+            fi
+            for id in $(jq -r '.[]? | select(.target == "tag") | .id' "${list}"); do
+              status="$(get "/rulesets/${id}" "${one}")"
+              if [ "${status}" != 200 ]; then
+                echo "GET of ruleset ${id} answered ${status}"
+                return 1
+              fi
+              if ruleset_ok "${one}"; then
+                jq -r '"tag ruleset \(.name): enforcement \(.enforcement); rules \([.rules[]?.type] | sort | join(","))"' "${one}"
+                return 0
+              fi
+            done
+            echo "no active tag ruleset restricts the creation, update, and deletion of refs/tags/v*.*.* alone; tag rulesets: $(jq -r '[.[]? | select(.target == "tag") | "\(.name) (\(.enforcement))"] | join(", ") | if . == "" then "none" else . end' "${list}")"
+            return 1
+          }
+          case "${target}" in
+            staging) needs="hosted-staging needs a branch policy with custom policies exactly branch:main, with or without a required reviewer, or exactly branch:main and branch:feature/issue-137-epic-hosted with a required reviewer, and admin bypass off" ;;
+            production) needs="hosted-production needs a branch policy with custom policies exactly tag:v*.*.*, with or without a required reviewer, and admin bypass off" ;;
+          esac
+
+          # The kill switches are each environment's variables, which only its deploy job can read:
+          # the run's token cannot (GitHub's API answers 403), so the gate never decides them.
+
+          if [ "${dry_run}" = true ]; then
+            # A dry run uses no environment, so it only reports what a real deploy would find.
+            if summary="$(one_line protection)"; then
+              echo "::notice title=Dry run::${summary}: a real deploy would pass this check."
+            else
+              echo "::notice title=Dry run::${summary}: a real deploy would be refused here, because ${needs}."
+            fi
+            if [ "${target}" = production ]; then
+              if summary="$(one_line tag_ruleset)"; then
+                echo "::notice title=Dry run::${summary}: a real production deploy would pass this check."
+              else
+                echo "::notice title=Dry run::${summary}: a real production deploy would be refused here."
+              fi
+            fi
+            target=dry-run
+          else
+            [ "${GITHUB_REPOSITORY}" = nemarOrg/orcid-mock ] || fail "Deploys run only in nemarOrg/orcid-mock."
+            if [ "${target}" = staging ]; then
+              [[ "${GITHUB_REF}" == refs/heads/main || "${GITHUB_REF}" =~ ^refs/heads/feature/issue-[0-9]+-epic-hosted$ ]] ||
+                fail "Staging deploys from main or the Epic C branch, not from ${GITHUB_REF}."
+            else
+              # release.yml's version pattern without its prerelease part: a stable tag only.
+              [[ "${GITHUB_REF}" =~ ^refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
+                fail "Production deploys only from a release tag vX.Y.Z, not from ${GITHUB_REF}."
+              tag="${GITHUB_REF#refs/tags/}"
+              # The run's own commit on main's first-parent history: a commit made on main, not one
+              # that reached it through a merge. grep without -q reads to the end, so the pipe never
+              # fails on a reader that closed early.
+              git rev-list --first-parent origin/main | grep -Fx "${GITHUB_SHA}" > /dev/null ||
+                fail "${tag}'s commit is not a first-parent commit of main."
+              version="$(jq -er .version package.json)"
+              [ "${tag}" = "v${version}" ] || fail "${tag} does not equal v${version} from package.json."
+              highest="$(git tag --list 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)"
+              [ "${tag}" = "${highest}" ] ||
+                fail "${tag} is not the highest stable tag, ${highest}; production deploys only the highest, and a rollback is a new patch release."
+              # With no reviewer on production, the ruleset decides who can push a release tag.
+              summary="$(one_line tag_ruleset)" ||
+                fail "${summary}. Production needs an active tag ruleset for refs/tags/v*.*.* that restricts creation, update, and deletion."
+              echo "${summary}"
+            fi
+            summary="$(one_line protection)" || fail "${summary}. ${needs}."
+            echo "${summary}"
+          fi
+
+          if [ "${target}" = dry-run ]; then
+            echo "Target: dry-run (${worker}); CREATION_ENABLED=true SERVING_ENABLED=true, because a dry run cannot read ${environment}'s variables"
+          else
+            echo "Target: ${target} (${worker}); its deploy job reads CREATION_ENABLED and SERVING_ENABLED from ${environment}'s variables"
+          fi
+          {
+            echo "target=${target}"
+            echo "worker=${worker}"
+            echo "wrangler-env=${wrangler_env}"
+          } >> "${GITHUB_OUTPUT}"
+
+  # A production deploy waits for the tag's Release run, which starts beside this one when the tag is
+  # pushed, and goes on only once that run has passed, so a release that failed its tests, its build,
+  # or its publish never reaches production (ADR 0027). A dispatch on the tag passes only once its
+  # Release run has passed. It has no environment and reads only workflow runs.
+  release-run:
+    name: Wait for the tag's Release run (no environment)
+    needs: gate
+    if: needs.gate.outputs.target == 'production'
+    runs-on: ubuntu-latest
+    timeout-minutes: 130
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Wait until the tag's Release run has passed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error title=Deploy refused::$1"; exit 1; }
+          # What release.yml's runs ($1) say of this tag's commit: of its push runs for this tag, the
+          # latest by creation gives "success", "failed", or "wait" (none yet, or not completed).
+          release_state() {
+            jq -r --arg sha "${GITHUB_SHA}" --arg tag "${TAG}" '
+              [.workflow_runs[]? | select(.event == "push" and .head_sha == $sha and .head_branch == $tag)]
+              | sort_by(.created_at, .id) | last
+              | if . == null or .status != "completed" then "wait"
+                elif .conclusion == "success" then "success"
+                else "failed" end' "$1"
+          }
+          # A run as GitHub lists it: $1 its event, $2 its commit, $3 its status, $4 its conclusion
+          # (JSON), $5 its creation time.
+          run() {
+            printf '{"id":1,"event":"%s","head_sha":"%s","head_branch":"%s","status":"%s","conclusion":%s,"created_at":"%s"}' \
+              "$1" "$2" "${TAG}" "$3" "$4" "$5"
+          }
+          # release_state on fixed run lists first, so a broken one refuses every deploy.
+          state_of() { printf '{"workflow_runs":[%s]}' "$1" > "${RUNNER_TEMP}/fixture-runs.json"; release_state "${RUNNER_TEMP}/fixture-runs.json"; }
+          sha="${GITHUB_SHA}" other=0000000000000000000000000000000000000000
+          old=2026-01-01T00:00:00Z new=2026-01-02T00:00:00Z
+          [ "$(state_of "$(run push "${sha}" completed '"success"' "${new}")")" = success ] &&
+            [ "$(state_of "$(run push "${sha}" completed '"failure"' "${new}")")" = failed ] &&
+            [ "$(state_of "$(run push "${sha}" completed '"cancelled"' "${new}")")" = failed ] &&
+            [ "$(state_of "$(run push "${sha}" queued null "${new}")")" = wait ] &&
+            [ "$(state_of "$(run push "${sha}" in_progress null "${new}")")" = wait ] &&
+            [ "$(state_of "")" = wait ] &&
+            [ "$(state_of "$(run push "${sha}" completed '"failure"' "${old}"),$(run push "${sha}" completed '"success"' "${new}")")" = success ] &&
+            [ "$(state_of "$(run push "${sha}" completed '"success"' "${old}"),$(run push "${sha}" in_progress null "${new}")")" = wait ] &&
+            [ "$(state_of "$(run push "${other}" completed '"success"' "${new}")")" = wait ] &&
+            [ "$(state_of "$(run workflow_dispatch "${sha}" completed '"success"' "${new}")")" = wait ] &&
+            [ "$(state_of "$(run push "${sha}" completed '"success"' "${new}" | sed 's/"head_branch":"[^"]*"/"head_branch":"v0.0.0-other"/')")" = wait ] ||
+            fail "The Release run check misjudged a fixed run list."
+          echo "The Release run check passed its fixed run lists."
+
+          runs="${RUNNER_TEMP}/runs.json"
+          url="${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/actions/workflows/release.yml/runs?event=push&head_sha=${GITHUB_SHA}&per_page=100"
+          # Once a minute until a deadline 120 minutes away, inside the job's timeout of 130; a run
+          # that has not appeared after 10 minutes never will, because it starts with the tag's push.
+          start="${SECONDS}" deadline=$((SECONDS + 7200)) summary="no answer yet"
+          while ((SECONDS < deadline)); do
+            status="$(curl -sS --max-time 30 -o "${runs}" -w '%{http_code}' \
+              -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" "${url}")" ||
+              status=000
+            if [ "${status}" = 200 ]; then
+              state="$(release_state "${runs}")" || fail "release.yml's runs could not be read (${summary})."
+              summary="$(jq -r --arg sha "${GITHUB_SHA}" --arg tag "${TAG}" '
+                [.workflow_runs[]? | select(.event == "push" and .head_sha == $sha and .head_branch == $tag)]
+                | "\(length) push run(s) of release.yml for this tag and commit; latest \(sort_by(.created_at, .id) | last | if . == null then "none" else "\(.id): \(.status) \(.conclusion // "")" end)"' "${runs}")" ||
+                fail "release.yml's runs could not be read (${summary})."
+              echo "After $(((SECONDS - start) / 60)) minute(s): ${summary}"
+              case "${state}" in
+                success) echo "The Release run of ${TAG} has passed."; exit 0 ;;
+                failed) fail "The Release run of ${TAG} did not pass (${summary}); production deploys only a release whose run passed." ;;
+              esac
+              if [[ "${summary}" == "0 push run(s)"* ]] && ((SECONDS - start >= 600)); then
+                fail "No push run of release.yml for ${TAG} at ${GITHUB_SHA} after 10 minutes."
+              fi
+            elif [[ "${status}" == 4[0-9][0-9] && "${status}" != 429 ]]; then
+              fail "GET of release.yml's runs answered ${status} (${summary})."
+            else
+              echo "GET of release.yml's runs answered ${status}; trying again."
+            fi
+            sleep 60
+          done
+          fail "The Release run of ${TAG} did not pass within 120 minutes (${summary})."
+
+  dry-run:
+    name: Dry run (no environment)
+    needs: gate
+    if: needs.gate.outputs.target == 'dry-run'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    # Dry runs have their own group per ref and environment, so one never waits on, or replaces, a
+    # real deploy or the other environment's dry run; a newer one for the same pair replaces it.
+    concurrency:
+      group: deploy-hosted-dry-run-${{ github.ref }}-${{ inputs.environment }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+          no-cache: true
+      # Wrangler runs on Node; the Node 24 that ci.yml pins.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24.22.3"
+          package-manager-cache: false
+      # The Worker's runtime dependencies, which the bundle imports, and not the repository's test
+      # Wrangler, a development dependency; then the deploy's own Wrangler. Neither step holds a token.
+      - name: Install the Worker's dependencies
+        run: bun install --frozen-lockfile --production
+      - name: Install the deploy's Wrangler
+        working-directory: deploy
+        run: bun install --frozen-lockfile
+      - name: Bundle the Worker with the deploy's arguments, and upload nothing
+        env:
+          WORKER: ${{ needs.gate.outputs.worker }}
+          WRANGLER_ENV: ${{ needs.gate.outputs.wrangler-env }}
+          # A dry run uses no environment, so it cannot read the environment's kill switches: it
+          # bundles with both true. Only a deploy job reads them (its "Read the kill switches" step).
+          CREATION: "true"
+          SERVING: "true"
+          # A placeholder under .invalid, a top-level domain that can never resolve (RFC 6761).
+          HOSTED_HOSTNAME: hosted.orcid-mock.invalid
+          # A dry run reads no environment, so no owner list: an empty one, which allows no one.
+          ALLOWED_OWNER_IDS: ""
+          PROBE_REPOSITORY_ID: ${{ github.repository_id }}
+        run: |
+          set -euo pipefail
+          # An empty file in place of any .env file of the checkout (ADR 0027).
+          empty_env="${RUNNER_TEMP}/wrangler-empty.env"
+          : > "${empty_env}"
+          deploy/node_modules/.bin/wrangler --version --env-file "${empty_env}"
+          deploy/node_modules/.bin/wrangler deploy --dry-run --outdir dist/hosted --env-file "${empty_env}" \
+            --config wrangler.hosted.toml --env "${WRANGLER_ENV}" --name "${WORKER}" \
+            --var "PUBLIC_BASE_URL:https://${HOSTED_HOSTNAME}" \
+            --var "CREATION_ENABLED:${CREATION}" --var "SERVING_ENABLED:${SERVING}" \
+            --var "ALLOWED_OWNER_IDS:${ALLOWED_OWNER_IDS}" --var "PROBE_REPOSITORY_ID:${PROBE_REPOSITORY_ID}" \
+            --durable-objects-code-update-mode immediate
+          test -s dist/hosted/hosted.js
+
+  staging:
+    name: Deploy staging
+    needs: gate
+    if: needs.gate.outputs.target == 'staging'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: hosted-staging
+    # The id-token permission lets this job request an OpenID Connect token, which its deploy step
+    # uses to log in to Infisical; GitHub names the environment in the token's subject only for a
+    # job that declares it, and runs that job only from a ref the environment's deployment policies
+    # admit, after its reviewer approves while it has one. Any step of the job, its pinned actions
+    # included, could request one too: the limit is the identity's bound claims, its membership as a
+    # Viewer of the one deploy project, which also holds production's deploy token (an accepted
+    # residual), and main's pull-request rule, which guards what staging runs (ADR 0026, ADR 0027).
+    permissions:
+      contents: read
+      id-token: write
+    # One real deploy per environment at a time; a later one waits its turn, and never cancels or
+    # replaces one that is queued, a kill-switch flip included. actionlint does not know `queue`
+    # yet (.github/actionlint.yaml).
+    concurrency:
+      group: deploy-hosted-staging
+      cancel-in-progress: false
+      queue: max
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+          no-cache: true
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24.22.3"
+          package-manager-cache: false
+      - name: Check the hostname
+        env:
+          HOSTED_HOSTNAME: ${{ vars.HOSTED_HOSTNAME }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error title=Deploy refused::$1"; exit 1; }
+          [ -n "${HOSTED_HOSTNAME}" ] || fail "The hosted-staging environment has no variable HOSTED_HOSTNAME."
+          [[ "${HOSTED_HOSTNAME}" =~ ^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$ ]] ||
+            fail "HOSTED_HOSTNAME must be a lowercase hostname, with no scheme, port, or path."
+      # The kill switches, this environment's variables, which only the owner writes: each is true
+      # or false, and true when unset, so a deploy never undoes a switch set false (the lead's
+      # ruling lead-c4-2).
+      - name: Read the kill switches
+        id: switches
+        env:
+          CREATION_ENABLED: ${{ vars.CREATION_ENABLED }}
+          SERVING_ENABLED: ${{ vars.SERVING_ENABLED }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error title=Deploy refused::$1"; exit 1; }
+          creation="${CREATION_ENABLED:-true}" serving="${SERVING_ENABLED:-true}"
+          for value in "${creation}" "${serving}"; do
+            [ "${value}" = true ] || [ "${value}" = false ] ||
+              fail "The hosted-staging environment's variables CREATION_ENABLED and SERVING_ENABLED must be true or false, or unset."
+          done
+          echo "CREATION_ENABLED=${creation} SERVING_ENABLED=${serving}, from hosted-staging's variables (true when unset)"
+          {
+            echo "creation=${creation}"
+            echo "serving=${serving}"
+          } >> "${GITHUB_OUTPUT}"
+      # The owners allowed to create (ADR 0024): checked here so that a typo fails the deploy rather
+      # than the Worker, which refuses a malformed list on every request. The step reports their count.
+      - name: Check the allowed owners
+        env:
+          ALLOWED_OWNER_IDS: ${{ vars.HOSTED_ALLOWED_OWNER_IDS }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error title=Deploy refused::$1"; exit 1; }
+          [ -n "${ALLOWED_OWNER_IDS}" ] ||
+            fail "The hosted-staging environment has no variable HOSTED_ALLOWED_OWNER_IDS, so no one could create a tenant."
+          [[ "${ALLOWED_OWNER_IDS}" =~ ^[0-9]{1,20}(,[0-9]{1,20})*$ ]] ||
+            fail "HOSTED_ALLOWED_OWNER_IDS must be GitHub owner ids in decimal digits, separated by commas, with no spaces."
+          echo "Owners allowed to create: $(tr ',' '\n' <<< "${ALLOWED_OWNER_IDS}" | wc -l | tr -d ' ')"
+      # Without the variables that request an OpenID Connect token, as defense in depth only: a
+      # process the install leaves running, or an earlier step, could still have them, and a token
+      # minted that way reaches the deploy project, production's deploy token included, besides the
+      # two values Wrangler's dependencies see anyway (ADR 0026).
+      - name: Install the Worker's dependencies
+        run: env -u ACTIONS_ID_TOKEN_REQUEST_TOKEN -u ACTIONS_ID_TOKEN_REQUEST_URL bun install --frozen-lockfile --production
+      - name: Install the deploy's Wrangler
+        working-directory: deploy
+        run: env -u ACTIONS_ID_TOKEN_REQUEST_TOKEN -u ACTIONS_ID_TOKEN_REQUEST_URL bun install --frozen-lockfile
+      # The only step that holds a credential, and the job's last, so no later step or post action
+      # can see one (ADR 0026): it requests the job's OpenID Connect token for the deploy's own
+      # audience, logs in to Infisical as the hosted machine identity, reads the Cloudflare
+      # token and account id from the Infisical environment dev, deploys, and revokes the
+      # Infisical access token whatever the result. No credential goes to GITHUB_ENV, GITHUB_OUTPUT,
+      # or a file.
+      # No route: the Worker's Custom Domain, attached once by the owner, stays as it is.
+      - name: Deploy orcid-mock-hosted-staging with credentials from Infisical
+        env:
+          ENVIRONMENT_NAME: hosted-staging
+          INFISICAL_ENVIRONMENT: dev
+          INFISICAL_IDENTITY_ID: ${{ vars.INFISICAL_IDENTITY_ID }}
+          INFISICAL_PROJECT_SLUG: ${{ vars.INFISICAL_PROJECT_SLUG }}
+          WRANGLER_ENV: "staging"
+          HOSTED_HOSTNAME: ${{ vars.HOSTED_HOSTNAME }}
+          ALLOWED_OWNER_IDS: ${{ vars.HOSTED_ALLOWED_OWNER_IDS }}
+          PROBE_REPOSITORY_ID: ${{ github.repository_id }}
+          WORKER: ${{ needs.gate.outputs.worker }}
+          CREATION: ${{ steps.switches.outputs.creation }}
+          SERVING: ${{ steps.switches.outputs.serving }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error title=Deploy refused::$1"; exit 1; }
+          # Written here, never read from a setting, so no setting can send this job's OpenID Connect
+          # token to another address, or have one minted for another audience.
+          infisical=https://infisical.nemar.org
+          audience=orcid-mock-hosted-deploy
+          folder=/orcid-mock-hosted/deploy
+          user_agent="orcid-mock-deploy (+https://github.com/nemarOrg/orcid-mock)"
+          [[ "${INFISICAL_IDENTITY_ID}" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]] ||
+            fail "The ${ENVIRONMENT_NAME} environment's variable INFISICAL_IDENTITY_ID must be the id of the machine identity orcid-mock."
+          [[ "${INFISICAL_PROJECT_SLUG}" =~ ^[a-z0-9][a-z0-9-]{0,63}$ ]] ||
+            fail "The ${ENVIRONMENT_NAME} environment's variable INFISICAL_PROJECT_SLUG must be the Infisical project's slug."
+          if [ -z "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ] || [ -z "${ACTIONS_ID_TOKEN_REQUEST_TOKEN:-}" ]; then
+            fail "No OpenID Connect token on offer: the job lacks the id-token permission."
+          fi
+
+          # One request; the credential that authorizes it comes on standard input, as a header line or
+          # as the body, never on a command line, which other processes can read. Prints the answer's body,
+          # then its status on a line of its own; nothing is written to a file.
+          send() {
+            local how="$1"
+            shift
+            if [ "${how}" = header ]; then
+              curl -sS --max-time 30 -A "${user_agent}" -H @- -w '\n%{http_code}' "$@"
+            else
+              curl -sS --max-time 30 -A "${user_agent}" -H 'Content-Type: application/json' \
+                --data-binary @- -w '\n%{http_code}' "$@"
+            fi
+          }
+          status_of() { printf '%s' "${1##*$'\n'}"; }
+          body_of() { printf '%s' "${1%$'\n'*}"; }
+          # An error answer's message, which never holds a credential, for the log.
+          message_of() { body_of "$1" | jq -r '.message // empty' 2> /dev/null | head -c 300 || true; }
+
+          # GitHub's OpenID Connect token for the deploy's own audience. The request variables are then
+          # unset in this shell, which tidies but does not hide them: /proc keeps the environment this
+          # step started with, which Wrangler and its children, the same user, could read.
+          reply="$(printf 'Authorization: Bearer %s\n' "${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" |
+            send header "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=${audience}")" ||
+            fail "GitHub issued no OpenID Connect token for the audience ${audience}."
+          unset ACTIONS_ID_TOKEN_REQUEST_TOKEN ACTIONS_ID_TOKEN_REQUEST_URL
+          [ "$(status_of "${reply}")" = 200 ] ||
+            fail "GitHub answered $(status_of "${reply}") to the OpenID Connect token request."
+          oidc="$(body_of "${reply}" | jq -r '.value // empty' 2> /dev/null || true)"
+          [[ "${oidc}" =~ ^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$ ]] ||
+            fail "GitHub's OpenID Connect reply is not a JSON Web Token."
+          echo "::add-mask::${oidc}"
+
+          # Revokes the Infisical access token when the step ends, whatever its result (Infisical's
+          # POST /api/v1/auth/token/revoke); a deploy that cannot revoke it fails, so it is never missed.
+          access=""
+          revoke() {
+            local result=$? reply
+            [ -n "${access}" ] || exit "${result}"
+            if reply="$(printf '{"accessToken":"%s"}' "${access}" | send body -X POST "${infisical}/api/v1/auth/token/revoke")" &&
+              [ "$(status_of "${reply}")" = 200 ]; then
+              echo "Revoked the Infisical access token."
+            else
+              if [ "${result}" = 0 ]; then
+                echo "::error title=Infisical::The deploy itself succeeded, but the Infisical access token was not revoked ($(status_of "${reply:-}") $(message_of "${reply:-}")); it lives at most 600 seconds."
+                result=1
+              else
+                echo "::error title=Infisical::The access token was not revoked ($(status_of "${reply:-}") $(message_of "${reply:-}")), and the deploy itself exited ${result}; it expires within 10 minutes on its own."
+              fi
+            fi
+            exit "${result}"
+          }
+          trap revoke EXIT
+
+          # Log in as the one hosted machine identity (Infisical's OIDC Auth,
+          # POST /api/v1/auth/oidc-auth/login), which admits only this repository's deploy job in
+          # hosted-staging or hosted-production, on the union of their refs and events; GitHub's
+          # deployment policies alone pair a ref with an environment (ADR 0026).
+          reply="$(printf '{"identityId":"%s","jwt":"%s"}' "${INFISICAL_IDENTITY_ID}" "${oidc}" |
+            send body -X POST "${infisical}/api/v1/auth/oidc-auth/login")" ||
+            fail "Infisical at ${infisical} did not answer the login."
+          [ "$(status_of "${reply}")" = 200 ] ||
+            fail "Infisical refused the login with $(status_of "${reply}"): $(message_of "${reply}")"
+          access="$(body_of "${reply}" | jq -r '.accessToken // empty' 2> /dev/null || true)"
+          [[ "${access}" =~ ^[A-Za-z0-9._-]+$ ]] || { access=""; fail "Infisical's login answer holds no access token."; }
+          echo "::add-mask::${access}"
+          # The identity's token lifetimes must be at most 10 minutes, as ADR 0026 sets them; 0 is unlimited.
+          body_of "${reply}" | jq -e '(.expiresIn | type == "number") and .expiresIn > 0 and .expiresIn <= 600
+            and (.accessTokenMaxTTL | type == "number") and .accessTokenMaxTTL > 0 and .accessTokenMaxTTL <= 600' > /dev/null ||
+            fail "The machine identity orcid-mock's access token lives longer than 10 minutes; set its lifetime and maximum lifetime to 600 seconds."
+          echo "Logged in to Infisical as the machine identity orcid-mock for ${ENVIRONMENT_NAME}."
+
+          # Exactly the two names, from this environment's deploy folder, with no import and no reference
+          # expanded (Infisical's GET /api/v3/secrets/raw/{secretName}), each into a variable of this shell
+          # alone and masked before anything else is printed.
+          read_secret() {
+            local reply value
+            reply="$(printf 'Authorization: Bearer %s\n' "${access}" |
+              send header --get "${infisical}/api/v3/secrets/raw/$1" \
+                --data-urlencode "workspaceSlug=${INFISICAL_PROJECT_SLUG}" \
+                --data-urlencode "environment=${INFISICAL_ENVIRONMENT}" \
+                --data-urlencode "secretPath=${folder}" \
+                --data-urlencode type=shared --data-urlencode viewSecretValue=true \
+                --data-urlencode expandSecretReferences=false --data-urlencode include_imports=false)" ||
+              fail "Infisical did not answer the read of $1."
+            [ "$(status_of "${reply}")" = 200 ] ||
+              fail "Infisical answered $(status_of "${reply}") to the read of $1 in ${INFISICAL_ENVIRONMENT}:${folder}: $(message_of "${reply}")"
+            value="$(body_of "${reply}" |
+              jq -r --arg name "$1" 'if .secret.secretKey == $name then .secret.secretValue // empty else empty end' 2> /dev/null || true)"
+            [ -n "${value}" ] && [ "${value}" = "${value%%$'\n'*}" ] ||
+              fail "Infisical's ${INFISICAL_ENVIRONMENT}:${folder} has no single-line value for $1."
+            echo "::add-mask::${value}"
+            printf -v "$2" '%s' "${value}"
+          }
+          cf_token="" cf_account=""
+          read_secret CLOUDFLARE_API_TOKEN cf_token
+          read_secret CLOUDFLARE_ACCOUNT_ID cf_account
+          [[ "${cf_token}" =~ ^[A-Za-z0-9_-]{40,200}$ ]] || fail "CLOUDFLARE_API_TOKEN in Infisical is not shaped like a Cloudflare token."
+          [[ "${cf_account}" =~ ^[0-9a-f]{32}$ ]] || fail "CLOUDFLARE_ACCOUNT_ID in Infisical is not a Cloudflare account id."
+          echo "Read CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID from ${INFISICAL_ENVIRONMENT}:${folder}."
+
+          # Wrangler gets the two in its environment alone, never as arguments, and loads an empty
+          # file in place of any .env file of the checkout, which could otherwise send the token to
+          # another address (ADR 0027). No route: the Worker's Custom Domain, attached once by the
+          # owner, stays as it is.
+          empty_env="${RUNNER_TEMP}/wrangler-empty.env"
+          : > "${empty_env}"
+          echo "CREATION_ENABLED=${CREATION} SERVING_ENABLED=${SERVING}"
+          CLOUDFLARE_API_TOKEN="${cf_token}" CLOUDFLARE_ACCOUNT_ID="${cf_account}" deploy/node_modules/.bin/wrangler deploy \
+            --env-file "${empty_env}" --config wrangler.hosted.toml --env "${WRANGLER_ENV}" --name "${WORKER}" \
+            --var "PUBLIC_BASE_URL:https://${HOSTED_HOSTNAME}" \
+            --var "CREATION_ENABLED:${CREATION}" --var "SERVING_ENABLED:${SERVING}" \
+            --var "ALLOWED_OWNER_IDS:${ALLOWED_OWNER_IDS}" --var "PROBE_REPOSITORY_ID:${PROBE_REPOSITORY_ID}" \
+            --durable-objects-code-update-mode immediate
+
+  production:
+    name: Deploy production
+    needs: [gate, release-run]
+    if: needs.gate.outputs.target == 'production'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: hosted-production
+    # The id-token permission lets this job request an OpenID Connect token, which its deploy step
+    # uses to log in to Infisical; GitHub names the environment in the token's subject only for a
+    # job that declares it, and runs that job only from a release tag, after the gate and the tag's
+    # Release run have passed, and after its reviewer approves while it has one. Any step of the job,
+    # its pinned actions included, could request one too: the limit is the identity's bound claims,
+    # its membership as a Viewer of the one deploy project, which holds both environments' deploy
+    # values and nothing else, and the tag ruleset (ADR 0026, ADR 0027).
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: deploy-hosted-production
+      cancel-in-progress: false
+      queue: max
+    steps:
+      # The gate's highest-tag check, again, just before the deploy: the wait for the Release run,
+      # the queue, or a re-run of failed jobs, which skips the gate, could otherwise let an older tag
+      # deploy over a newer one pushed meanwhile (ADR 0027).
+      - name: Check that the tag is still the highest stable tag
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error title=Deploy refused::$1"; exit 1; }
+          # The highest vX.Y.Z among git ls-remote's lines on standard input.
+          highest_stable() {
+            awk '$2 ~ /^refs\/tags\/v[0-9]+\.[0-9]+\.[0-9]+$/ { sub("refs/tags/", "", $2); print $2 }' | sort -V | tail -n 1
+          }
+          line() { printf '0000000000000000000000000000000000000000\trefs/tags/%s\n' "$@"; }
+          [ "$(line v1.2.0 v1.10.0 v1.9.9 | highest_stable)" = v1.10.0 ] &&
+            [ "$(line v1.2.0 v2.0.0-rc.1 'v1.3.0^{}' | highest_stable)" = v1.2.0 ] &&
+            [ -z "$(line v1.0.0-rc.1 | highest_stable)" ] ||
+            fail "The highest-tag check misjudged a fixed tag list."
+          highest="$(git ls-remote --tags "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git" 'v*' | highest_stable)" ||
+            fail "The repository's tags could not be listed."
+          [ -n "${highest}" ] && [ "${TAG}" = "${highest}" ] ||
+            fail "${TAG} is no longer the highest stable tag, ${highest:-none}; production deploys only the highest."
+          echo "${TAG} is still the highest stable tag."
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+          no-cache: true
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24.22.3"
+          package-manager-cache: false
+      - name: Check the hostname
+        env:
+          HOSTED_HOSTNAME: ${{ vars.HOSTED_HOSTNAME }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error title=Deploy refused::$1"; exit 1; }
+          [ -n "${HOSTED_HOSTNAME}" ] || fail "The hosted-production environment has no variable HOSTED_HOSTNAME."
+          [[ "${HOSTED_HOSTNAME}" =~ ^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$ ]] ||
+            fail "HOSTED_HOSTNAME must be a lowercase hostname, with no scheme, port, or path."
+      # The kill switches, this environment's variables, which only the owner writes: each is true
+      # or false, and true when unset, so a deploy never undoes a switch set false (the lead's
+      # ruling lead-c4-2).
+      - name: Read the kill switches
+        id: switches
+        env:
+          CREATION_ENABLED: ${{ vars.CREATION_ENABLED }}
+          SERVING_ENABLED: ${{ vars.SERVING_ENABLED }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error title=Deploy refused::$1"; exit 1; }
+          creation="${CREATION_ENABLED:-true}" serving="${SERVING_ENABLED:-true}"
+          for value in "${creation}" "${serving}"; do
+            [ "${value}" = true ] || [ "${value}" = false ] ||
+              fail "The hosted-production environment's variables CREATION_ENABLED and SERVING_ENABLED must be true or false, or unset."
+          done
+          echo "CREATION_ENABLED=${creation} SERVING_ENABLED=${serving}, from hosted-production's variables (true when unset)"
+          {
+            echo "creation=${creation}"
+            echo "serving=${serving}"
+          } >> "${GITHUB_OUTPUT}"
+      # The owners allowed to create (ADR 0024): checked here so that a typo fails the deploy rather
+      # than the Worker, which refuses a malformed list on every request. The step reports their count.
+      - name: Check the allowed owners
+        env:
+          ALLOWED_OWNER_IDS: ${{ vars.HOSTED_ALLOWED_OWNER_IDS }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error title=Deploy refused::$1"; exit 1; }
+          [ -n "${ALLOWED_OWNER_IDS}" ] ||
+            fail "The hosted-production environment has no variable HOSTED_ALLOWED_OWNER_IDS, so no one could create a tenant."
+          [[ "${ALLOWED_OWNER_IDS}" =~ ^[0-9]{1,20}(,[0-9]{1,20})*$ ]] ||
+            fail "HOSTED_ALLOWED_OWNER_IDS must be GitHub owner ids in decimal digits, separated by commas, with no spaces."
+          echo "Owners allowed to create: $(tr ',' '\n' <<< "${ALLOWED_OWNER_IDS}" | wc -l | tr -d ' ')"
+      # Without the variables that request an OpenID Connect token, as defense in depth only: a
+      # process the install leaves running, or an earlier step, could still have them, and a token
+      # minted that way reaches only the deploy project, whose production values Wrangler's
+      # dependencies see anyway, and staging's, which a production deploy does not need.
+      - name: Install the Worker's dependencies
+        run: env -u ACTIONS_ID_TOKEN_REQUEST_TOKEN -u ACTIONS_ID_TOKEN_REQUEST_URL bun install --frozen-lockfile --production
+      - name: Install the deploy's Wrangler
+        working-directory: deploy
+        run: env -u ACTIONS_ID_TOKEN_REQUEST_TOKEN -u ACTIONS_ID_TOKEN_REQUEST_URL bun install --frozen-lockfile
+      # The only step that holds a credential, and the job's last, so no later step or post action
+      # can see one (ADR 0026): it requests the job's OpenID Connect token for the deploy's own
+      # audience, logs in to Infisical as the hosted machine identity, reads the Cloudflare
+      # token and account id from the Infisical environment prod, deploys, and revokes the
+      # Infisical access token whatever the result. No credential goes to GITHUB_ENV, GITHUB_OUTPUT,
+      # or a file.
+      # Production is Wrangler's top-level environment, `--env ""`; no route, as for staging.
+      - name: Deploy orcid-mock-hosted with credentials from Infisical
+        env:
+          ENVIRONMENT_NAME: hosted-production
+          INFISICAL_ENVIRONMENT: prod
+          INFISICAL_IDENTITY_ID: ${{ vars.INFISICAL_IDENTITY_ID }}
+          INFISICAL_PROJECT_SLUG: ${{ vars.INFISICAL_PROJECT_SLUG }}
+          WRANGLER_ENV: ""
+          HOSTED_HOSTNAME: ${{ vars.HOSTED_HOSTNAME }}
+          ALLOWED_OWNER_IDS: ${{ vars.HOSTED_ALLOWED_OWNER_IDS }}
+          PROBE_REPOSITORY_ID: ${{ github.repository_id }}
+          WORKER: ${{ needs.gate.outputs.worker }}
+          CREATION: ${{ steps.switches.outputs.creation }}
+          SERVING: ${{ steps.switches.outputs.serving }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error title=Deploy refused::$1"; exit 1; }
+          # Written here, never read from a setting, so no setting can send this job's OpenID Connect
+          # token to another address, or have one minted for another audience.
+          infisical=https://infisical.nemar.org
+          audience=orcid-mock-hosted-deploy
+          folder=/orcid-mock-hosted/deploy
+          user_agent="orcid-mock-deploy (+https://github.com/nemarOrg/orcid-mock)"
+          [[ "${INFISICAL_IDENTITY_ID}" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]] ||
+            fail "The ${ENVIRONMENT_NAME} environment's variable INFISICAL_IDENTITY_ID must be the id of the machine identity orcid-mock."
+          [[ "${INFISICAL_PROJECT_SLUG}" =~ ^[a-z0-9][a-z0-9-]{0,63}$ ]] ||
+            fail "The ${ENVIRONMENT_NAME} environment's variable INFISICAL_PROJECT_SLUG must be the Infisical project's slug."
+          if [ -z "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ] || [ -z "${ACTIONS_ID_TOKEN_REQUEST_TOKEN:-}" ]; then
+            fail "No OpenID Connect token on offer: the job lacks the id-token permission."
+          fi
+
+          # One request; the credential that authorizes it comes on standard input, as a header line or
+          # as the body, never on a command line, which other processes can read. Prints the answer's body,
+          # then its status on a line of its own; nothing is written to a file.
+          send() {
+            local how="$1"
+            shift
+            if [ "${how}" = header ]; then
+              curl -sS --max-time 30 -A "${user_agent}" -H @- -w '\n%{http_code}' "$@"
+            else
+              curl -sS --max-time 30 -A "${user_agent}" -H 'Content-Type: application/json' \
+                --data-binary @- -w '\n%{http_code}' "$@"
+            fi
+          }
+          status_of() { printf '%s' "${1##*$'\n'}"; }
+          body_of() { printf '%s' "${1%$'\n'*}"; }
+          # An error answer's message, which never holds a credential, for the log.
+          message_of() { body_of "$1" | jq -r '.message // empty' 2> /dev/null | head -c 300 || true; }
+
+          # GitHub's OpenID Connect token for the deploy's own audience. The request variables are then
+          # unset in this shell, which tidies but does not hide them: /proc keeps the environment this
+          # step started with, which Wrangler and its children, the same user, could read.
+          reply="$(printf 'Authorization: Bearer %s\n' "${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" |
+            send header "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=${audience}")" ||
+            fail "GitHub issued no OpenID Connect token for the audience ${audience}."
+          unset ACTIONS_ID_TOKEN_REQUEST_TOKEN ACTIONS_ID_TOKEN_REQUEST_URL
+          [ "$(status_of "${reply}")" = 200 ] ||
+            fail "GitHub answered $(status_of "${reply}") to the OpenID Connect token request."
+          oidc="$(body_of "${reply}" | jq -r '.value // empty' 2> /dev/null || true)"
+          [[ "${oidc}" =~ ^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$ ]] ||
+            fail "GitHub's OpenID Connect reply is not a JSON Web Token."
+          echo "::add-mask::${oidc}"
+
+          # Revokes the Infisical access token when the step ends, whatever its result (Infisical's
+          # POST /api/v1/auth/token/revoke); a deploy that cannot revoke it fails, so it is never missed.
+          access=""
+          revoke() {
+            local result=$? reply
+            [ -n "${access}" ] || exit "${result}"
+            if reply="$(printf '{"accessToken":"%s"}' "${access}" | send body -X POST "${infisical}/api/v1/auth/token/revoke")" &&
+              [ "$(status_of "${reply}")" = 200 ]; then
+              echo "Revoked the Infisical access token."
+            else
+              if [ "${result}" = 0 ]; then
+                echo "::error title=Infisical::The deploy itself succeeded, but the Infisical access token was not revoked ($(status_of "${reply:-}") $(message_of "${reply:-}")); it lives at most 600 seconds."
+                result=1
+              else
+                echo "::error title=Infisical::The access token was not revoked ($(status_of "${reply:-}") $(message_of "${reply:-}")), and the deploy itself exited ${result}; it expires within 10 minutes on its own."
+              fi
+            fi
+            exit "${result}"
+          }
+          trap revoke EXIT
+
+          # Log in as the one hosted machine identity (Infisical's OIDC Auth,
+          # POST /api/v1/auth/oidc-auth/login), which admits only this repository's deploy job in
+          # hosted-staging or hosted-production, on the union of their refs and events; GitHub's
+          # deployment policies alone pair a ref with an environment (ADR 0026).
+          reply="$(printf '{"identityId":"%s","jwt":"%s"}' "${INFISICAL_IDENTITY_ID}" "${oidc}" |
+            send body -X POST "${infisical}/api/v1/auth/oidc-auth/login")" ||
+            fail "Infisical at ${infisical} did not answer the login."
+          [ "$(status_of "${reply}")" = 200 ] ||
+            fail "Infisical refused the login with $(status_of "${reply}"): $(message_of "${reply}")"
+          access="$(body_of "${reply}" | jq -r '.accessToken // empty' 2> /dev/null || true)"
+          [[ "${access}" =~ ^[A-Za-z0-9._-]+$ ]] || { access=""; fail "Infisical's login answer holds no access token."; }
+          echo "::add-mask::${access}"
+          # The identity's token lifetimes must be at most 10 minutes, as ADR 0026 sets them; 0 is unlimited.
+          body_of "${reply}" | jq -e '(.expiresIn | type == "number") and .expiresIn > 0 and .expiresIn <= 600
+            and (.accessTokenMaxTTL | type == "number") and .accessTokenMaxTTL > 0 and .accessTokenMaxTTL <= 600' > /dev/null ||
+            fail "The machine identity orcid-mock's access token lives longer than 10 minutes; set its lifetime and maximum lifetime to 600 seconds."
+          echo "Logged in to Infisical as the machine identity orcid-mock for ${ENVIRONMENT_NAME}."
+
+          # Exactly the two names, from this environment's deploy folder, with no import and no reference
+          # expanded (Infisical's GET /api/v3/secrets/raw/{secretName}), each into a variable of this shell
+          # alone and masked before anything else is printed.
+          read_secret() {
+            local reply value
+            reply="$(printf 'Authorization: Bearer %s\n' "${access}" |
+              send header --get "${infisical}/api/v3/secrets/raw/$1" \
+                --data-urlencode "workspaceSlug=${INFISICAL_PROJECT_SLUG}" \
+                --data-urlencode "environment=${INFISICAL_ENVIRONMENT}" \
+                --data-urlencode "secretPath=${folder}" \
+                --data-urlencode type=shared --data-urlencode viewSecretValue=true \
+                --data-urlencode expandSecretReferences=false --data-urlencode include_imports=false)" ||
+              fail "Infisical did not answer the read of $1."
+            [ "$(status_of "${reply}")" = 200 ] ||
+              fail "Infisical answered $(status_of "${reply}") to the read of $1 in ${INFISICAL_ENVIRONMENT}:${folder}: $(message_of "${reply}")"
+            value="$(body_of "${reply}" |
+              jq -r --arg name "$1" 'if .secret.secretKey == $name then .secret.secretValue // empty else empty end' 2> /dev/null || true)"
+            [ -n "${value}" ] && [ "${value}" = "${value%%$'\n'*}" ] ||
+              fail "Infisical's ${INFISICAL_ENVIRONMENT}:${folder} has no single-line value for $1."
+            echo "::add-mask::${value}"
+            printf -v "$2" '%s' "${value}"
+          }
+          cf_token="" cf_account=""
+          read_secret CLOUDFLARE_API_TOKEN cf_token
+          read_secret CLOUDFLARE_ACCOUNT_ID cf_account
+          [[ "${cf_token}" =~ ^[A-Za-z0-9_-]{40,200}$ ]] || fail "CLOUDFLARE_API_TOKEN in Infisical is not shaped like a Cloudflare token."
+          [[ "${cf_account}" =~ ^[0-9a-f]{32}$ ]] || fail "CLOUDFLARE_ACCOUNT_ID in Infisical is not a Cloudflare account id."
+          echo "Read CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID from ${INFISICAL_ENVIRONMENT}:${folder}."
+
+          # Wrangler gets the two in its environment alone, never as arguments, and loads an empty
+          # file in place of any .env file of the checkout, which could otherwise send the token to
+          # another address (ADR 0027). No route: the Worker's Custom Domain, attached once by the
+          # owner, stays as it is.
+          empty_env="${RUNNER_TEMP}/wrangler-empty.env"
+          : > "${empty_env}"
+          echo "CREATION_ENABLED=${CREATION} SERVING_ENABLED=${SERVING}"
+          CLOUDFLARE_API_TOKEN="${cf_token}" CLOUDFLARE_ACCOUNT_ID="${cf_account}" deploy/node_modules/.bin/wrangler deploy \
+            --env-file "${empty_env}" --config wrangler.hosted.toml --env "${WRANGLER_ENV}" --name "${WORKER}" \
+            --var "PUBLIC_BASE_URL:https://${HOSTED_HOSTNAME}" \
+            --var "CREATION_ENABLED:${CREATION}" --var "SERVING_ENABLED:${SERVING}" \
+            --var "ALLOWED_OWNER_IDS:${ALLOWED_OWNER_IDS}" --var "PROBE_REPOSITORY_ID:${PROBE_REPOSITORY_ID}" \
+            --durable-objects-code-update-mode immediate
