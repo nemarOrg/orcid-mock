@@ -229,13 +229,18 @@ jobs:
           echo "The protection check passed its fixed environments."
 
           # Whether a ruleset ($1) guards the release tags: active, for refs/tags/v*.*.* with nothing
-          # excluded, and restricting the creation, update, and deletion of those tags.
+          # excluded, and restricting the creation, update, and deletion of those tags. The run's
+          # read token is given no bypass list, so the gate relies on ADR 0022's admin-only bypass;
+          # where a list is given, it may name the repository admin role (RepositoryRole 5) alone.
           ruleset_ok() {
             jq -e '
               .target == "tag" and .enforcement == "active"
               and any(.conditions.ref_name.include[]?; . == "refs/tags/v*.*.*")
               and ((.conditions.ref_name.exclude // []) | length) == 0
-              and ([.rules[]?.type] | contains(["creation", "update", "deletion"]))' "$1" > /dev/null
+              and ([.rules[]?.type] | contains(["creation", "update", "deletion"]))
+              and (if (.bypass_actors | type) == "array"
+                then all(.bypass_actors[]; .actor_type == "RepositoryRole" and .actor_id == 5)
+                else true end)' "$1" > /dev/null
           }
           ruleset_fixture() { printf '%s' "$1" > "${RUNNER_TEMP}/fixture-ruleset.json"; ruleset_ok "${RUNNER_TEMP}/fixture-ruleset.json"; }
           ruleset_doc() {
@@ -245,7 +250,10 @@ jobs:
             ! ruleset_fixture "$(ruleset_doc evaluate '{"type":"creation"},{"type":"update"},{"type":"deletion"}')" &&
             ! ruleset_fixture "$(ruleset_doc active '{"type":"creation"},{"type":"deletion"}')" &&
             ! ruleset_fixture '{"target":"tag","enforcement":"active","conditions":{"ref_name":{"include":["refs/tags/v*.*.*"],"exclude":["refs/tags/v9.9.9"]}},"rules":[{"type":"creation"},{"type":"update"},{"type":"deletion"}]}' &&
-            ! ruleset_fixture '{"target":"tag","enforcement":"active","conditions":{"ref_name":{"include":["refs/tags/v*"]}},"rules":[{"type":"creation"},{"type":"update"},{"type":"deletion"}]}'; } ||
+            ! ruleset_fixture '{"target":"tag","enforcement":"active","conditions":{"ref_name":{"include":["refs/tags/v*"]}},"rules":[{"type":"creation"},{"type":"update"},{"type":"deletion"}]}' &&
+            ! ruleset_fixture "$(ruleset_doc active '{"type":"creation"},{"type":"update"},{"type":"deletion"}' | sed 's/"target":"tag"/"target":"branch"/')" &&
+            ruleset_fixture "$(ruleset_doc active '{"type":"creation"},{"type":"update"},{"type":"deletion"}' | sed 's/}$/,"bypass_actors":[{"actor_id":5,"actor_type":"RepositoryRole","bypass_mode":"always"}]}/')" &&
+            ! ruleset_fixture "$(ruleset_doc active '{"type":"creation"},{"type":"update"},{"type":"deletion"}' | sed 's/}$/,"bypass_actors":[{"actor_id":5,"actor_type":"RepositoryRole"},{"actor_id":1,"actor_type":"Integration"}]}/')"; } ||
             fail "The gate's ruleset check misjudged a fixed ruleset."
           echo "The ruleset check passed its fixed rulesets."
 
@@ -530,31 +538,42 @@ jobs:
             [ "$(state_of "$(run push "${sha}" completed '"failure"' "${old}"),$(run push "${sha}" completed '"success"' "${new}")")" = success ] &&
             [ "$(state_of "$(run push "${sha}" completed '"success"' "${old}"),$(run push "${sha}" in_progress null "${new}")")" = wait ] &&
             [ "$(state_of "$(run push "${other}" completed '"success"' "${new}")")" = wait ] &&
-            [ "$(state_of "$(run workflow_dispatch "${sha}" completed '"success"' "${new}")")" = wait ] ||
+            [ "$(state_of "$(run workflow_dispatch "${sha}" completed '"success"' "${new}")")" = wait ] &&
+            [ "$(state_of "$(run push "${sha}" completed '"success"' "${new}" | sed 's/"head_branch":"[^"]*"/"head_branch":"v0.0.0-other"/')")" = wait ] ||
             fail "The Release run check misjudged a fixed run list."
           echo "The Release run check passed its fixed run lists."
 
           runs="${RUNNER_TEMP}/runs.json"
           url="${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/actions/workflows/release.yml/runs?event=push&head_sha=${GITHUB_SHA}&per_page=100"
-          # Once a minute for at most 120 minutes; the job's timeout is a little longer.
-          for minute in $(seq 1 120); do
+          # Once a minute until a deadline 120 minutes away, inside the job's timeout of 130; a run
+          # that has not appeared after 10 minutes never will, because it starts with the tag's push.
+          start="${SECONDS}" deadline=$((SECONDS + 7200)) summary="no answer yet"
+          while ((SECONDS < deadline)); do
             status="$(curl -sS --max-time 30 -o "${runs}" -w '%{http_code}' \
               -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" "${url}")" ||
               status=000
             if [ "${status}" = 200 ]; then
-              state="$(release_state "${runs}")"
-              summary="$(jq -r '"\(.total_count) push run(s) of release.yml for this commit; latest \(.workflow_runs | sort_by(.created_at, .id) | last | if . == null then "none" else "\(.id): \(.status) \(.conclusion // "")" end)"' "${runs}")"
-              echo "Minute ${minute}: ${summary}"
+              state="$(release_state "${runs}")" || fail "release.yml's runs could not be read (${summary})."
+              summary="$(jq -r --arg sha "${GITHUB_SHA}" --arg tag "${TAG}" '
+                [.workflow_runs[]? | select(.event == "push" and .head_sha == $sha and .head_branch == $tag)]
+                | "\(length) push run(s) of release.yml for this tag and commit; latest \(sort_by(.created_at, .id) | last | if . == null then "none" else "\(.id): \(.status) \(.conclusion // "")" end)"' "${runs}")" ||
+                fail "release.yml's runs could not be read (${summary})."
+              echo "After $(((SECONDS - start) / 60)) minute(s): ${summary}"
               case "${state}" in
                 success) echo "The Release run of ${TAG} has passed."; exit 0 ;;
                 failed) fail "The Release run of ${TAG} did not pass (${summary}); production deploys only a release whose run passed." ;;
               esac
+              if [[ "${summary}" == "0 push run(s)"* ]] && ((SECONDS - start >= 600)); then
+                fail "No push run of release.yml for ${TAG} at ${GITHUB_SHA} after 10 minutes."
+              fi
+            elif [[ "${status}" == 4[0-9][0-9] && "${status}" != 429 ]]; then
+              fail "GET of release.yml's runs answered ${status} (${summary})."
             else
-              echo "Minute ${minute}: GET of release.yml's runs answered ${status}; trying again."
+              echo "GET of release.yml's runs answered ${status}; trying again."
             fi
             sleep 60
           done
-          fail "The Release run of ${TAG} did not pass within 120 minutes."
+          fail "The Release run of ${TAG} did not pass within 120 minutes (${summary})."
 
   dry-run:
     name: Dry run (no environment)
@@ -877,6 +896,29 @@ jobs:
       cancel-in-progress: false
       queue: max
     steps:
+      # The gate's highest-tag check, again, just before the deploy: the wait for the Release run,
+      # the queue, or a re-run of failed jobs, which skips the gate, could otherwise let an older tag
+      # deploy over a newer one pushed meanwhile (ADR 0027).
+      - name: Check that the tag is still the highest stable tag
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error title=Deploy refused::$1"; exit 1; }
+          # The highest vX.Y.Z among git ls-remote's lines on standard input.
+          highest_stable() {
+            awk '$2 ~ /^refs\/tags\/v[0-9]+\.[0-9]+\.[0-9]+$/ { sub("refs/tags/", "", $2); print $2 }' | sort -V | tail -n 1
+          }
+          line() { printf '0000000000000000000000000000000000000000\trefs/tags/%s\n' "$@"; }
+          [ "$(line v1.2.0 v1.10.0 v1.9.9 | highest_stable)" = v1.10.0 ] &&
+            [ "$(line v1.2.0 v2.0.0-rc.1 'v1.3.0^{}' | highest_stable)" = v1.2.0 ] &&
+            [ -z "$(line v1.0.0-rc.1 | highest_stable)" ] ||
+            fail "The highest-tag check misjudged a fixed tag list."
+          highest="$(git ls-remote --tags "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git" 'v*' | highest_stable)" ||
+            fail "The repository's tags could not be listed."
+          [ -n "${highest}" ] && [ "${TAG}" = "${highest}" ] ||
+            fail "${TAG} is no longer the highest stable tag, ${highest:-none}; production deploys only the highest."
+          echo "${TAG} is still the highest stable tag."
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
