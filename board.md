@@ -47,7 +47,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 
 | Item | Limit | Used | Resets | Notes |
 |---|---|---|---|---|
-| Agents today | 100 | 22 | daily | owner raised to 100 for 2026-12-01 (in session, 13:5x); standing daily limit 60 |
+| Agents today | 100 | 24 | daily | owner raised to 100 for 2026-12-01 (in session, 13:5x); standing daily limit 60 |
 | Agents this wave | 15 | 0 | wave | template default; no named waves in this plan (D13); applies only if a checkpoint names one |
 | Advisor consults | 10 | 5 | never | whole plan; lead tier, or Fable on the plan's frontier triggers (section 0.6); each also spends Agents today |
 
@@ -121,8 +121,8 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | C20 | [Seam fixes before Epic C merges](../orcid-mock-plan/.context/plans/production/cards/C20.md) | - | worker-light | network | claude-worker | done | C18 | 179 | - | 2026-12-02T20:35-08:00 | 4h | merged #179 into Epic C; manager verified the README fixes |
 | C21 | [Hosted landing page, ADR 0028](../orcid-mock-plan/.context/plans/production/cards/C21.md) | - | worker | network | claude-worker | done | C7 | 183 | r1 panel 2: 2 medium, lows and nits fixed; manager verified round 1 | 2026-12-02T23:09-08:00 | 1d | merged #183 into main (09c0f7d, 1271 pass, checks green); banner.ts comment moved to C22 (lead-c22-1) |
 | C22 | [Hosted service refuses an http base URL](../orcid-mock-plan/.context/plans/production/cards/C22.md) | - | worker-light | network | claude-worker | done | C21 | 185 | r1 panel 2: no defect; lows and nits fixed; manager verified round 1 | 2026-12-02T23:28-08:00 | 4h | merged #185 into main (0814802, 1274 pass, checks green); patch note: router.ts:870 and tests/helpers/oidc-issuer.ts:7 comments still say loopback |
-| C23 | [ADR 0029: no required approval, no machine account](../orcid-mock-plan/.context/plans/production/cards/C23.md) | - | worker-light | network | claude-worker | active | C19 | - | - | 2026-12-03T00:34-08:00 | 4h | issue #186; worker dispatched (Haiku max) on main |
-| C24 | [Gate admits staging from main only](../orcid-mock-plan/.context/plans/production/cards/C24.md) | - | worker-light | network | - | todo | C23 | - | - | - | 4h | after C23 merges; then issue and dispatch |
+| C23 | [ADR 0029: no required approval, no machine account](../orcid-mock-plan/.context/plans/production/cards/C23.md) | - | worker-light | network | claude-worker | done | C19 | 187 | r1 one reviewer: 4 medium, 6 low fixed; manager verified | 2026-12-03T00:34-08:00 | 4h | merged #187 into main (412b33d) |
+| C24 | [Gate admits staging from main only](../orcid-mock-plan/.context/plans/production/cards/C24.md) | - | worker-light | network | claude-worker | active | C23 | - | - | 2026-12-03T00:56-08:00 | 4h | issue #188; worker dispatched (Haiku max) on main 412b33d |
 
 ## Questions
 
