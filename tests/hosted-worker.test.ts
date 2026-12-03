@@ -15,6 +15,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { POLICY_BANNER } from "../src/banner";
 import { deriveTenantKeys, mintTenantId, tenantDigest, toHex } from "../src/hosted/ids";
+import { tenantSnippet } from "../src/hosted/landing";
 import { POLICY_ITEMS } from "../src/hosted/policy";
 import { escapeHtml } from "../src/html";
 import {
@@ -485,6 +486,113 @@ describe("the policy page", () => {
   });
 });
 
+describe("the landing page", () => {
+  /** The six headers the landing page shares with the policy page (ADR 0028). */
+  const SHARED_HEADERS = [
+    "content-type",
+    "content-security-policy",
+    "x-frame-options",
+    "x-content-type-options",
+    "referrer-policy",
+    "cache-control",
+  ];
+  const headersOf = (response: WorkerResponse) =>
+    Object.fromEntries(SHARED_HEADERS.map((name) => [name, response.headers.get(name)]));
+
+  test("GET / answers 200 with the policy page's headers, header by header", async () => {
+    const policy = await worker.fetch("/policy");
+    await policy.text();
+    const response = await worker.fetch("/");
+    expect(response.status).toBe(200);
+    // The values themselves, so that a change to the shared constant fails here too.
+    expect(headersOf(policy)).toEqual({
+      "content-type": "text/html; charset=utf-8",
+      "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'",
+      "x-frame-options": "DENY",
+      "x-content-type-options": "nosniff",
+      "referrer-policy": "no-referrer",
+      "cache-control": "max-age=3600",
+    });
+    expect(headersOf(response)).toEqual(headersOf(policy));
+    await response.text();
+  });
+
+  test("it opens with the banner, links the policy, the README, and the repository, and shows the snippet", async () => {
+    const html = await (await worker.fetch("/")).text();
+    const banner = `<p class="banner" role="note">${escapeHtml(POLICY_BANNER)}</p>`;
+    expect(html.indexOf(banner)).toBeGreaterThan(-1);
+    expect(html.indexOf(banner)).toBeLessThan(html.indexOf("<h1>"));
+    expect(html).toContain(`href="${PUBLIC_BASE_URL}/policy"`);
+    expect(html).toContain(`HOSTED=${PUBLIC_BASE_URL}\n`);
+    // The whole snippet, which tests/hosted-landing.test.ts keeps equal to the README's block.
+    expect(html).toContain(`<pre><code>${escapeHtml(tenantSnippet(PUBLIC_BASE_URL))}</code></pre>`);
+    for (const address of [
+      "https://github.com/nemarOrg/orcid-mock/issues",
+      "https://github.com/nemarOrg/orcid-mock#hosted-service",
+      "https://github.com/nemarOrg/orcid-mock",
+    ]) {
+      expect(html).toContain(`href="${address}"`);
+    }
+  });
+
+  test("nothing on it runs, loads, or asks for anything, and nothing is plain http", async () => {
+    const html = await (await worker.fetch("/")).text();
+    for (const absent of [
+      "<script",
+      "<form",
+      "<img",
+      "<iframe",
+      "<input",
+      "<link",
+      "url(",
+      "@import",
+      "http://",
+    ]) {
+      expect({ absent, found: html.toLowerCase().includes(absent) }).toEqual({
+        absent,
+        found: false,
+      });
+    }
+    expect(html).not.toMatch(/\son[a-z]+=/i);
+  });
+
+  test("a request addressed to another host gets a page that never names it", async () => {
+    const expected = await (await worker.fetch("/")).text();
+    // Miniflare's dispatchFetch readdresses a full URL to its own loopback address, so another
+    // host reaches the Worker only through the Host header, which it then also puts in the
+    // request's URL (checked on 2026-12-02); these cases send it that way.
+    for (const [url, init] of [
+      ["/", { headers: { host: "elsewhere.test" } }],
+      ["/?next=https://elsewhere.test/", { headers: { host: "elsewhere.test" } }],
+      ["/", { headers: { host: "elsewhere.test", "x-forwarded-host": "elsewhere.test" } }],
+    ] as const) {
+      const response = await worker.fetch(url, init);
+      expect({ url, status: response.status }).toEqual({ url, status: 200 });
+      const html = await response.text();
+      expect({ url, named: html.includes("elsewhere") }).toEqual({ url, named: false });
+      expect(html).toBe(expected);
+    }
+  });
+
+  test("HEAD / answers the same headers alone, and other methods and paths answer 404", async () => {
+    const get = await worker.fetch("/");
+    await get.text();
+    const head = await worker.fetch("/", { method: "HEAD" });
+    expect(head.status).toBe(200);
+    expect(headersOf(head)).toEqual(headersOf(get));
+    expect(await head.text()).toBe("");
+    for (const [method, path] of [
+      ["POST", "/"],
+      ["DELETE", "/"],
+      ["GET", "/index.html"],
+    ] as const) {
+      const response = await worker.fetch(path, { method });
+      expect({ method, path, status: response.status }).toEqual({ method, path, status: 404 });
+      await response.text();
+    }
+  });
+});
+
 describe("tenant isolation", () => {
   let a: Tenant;
   let b: Tenant;
@@ -596,7 +704,8 @@ describe("ids that are not tenants", () => {
   });
 
   test("other paths answer 404", async () => {
-    for (const path of ["/", "/t", "/t/", "/x", "/T/abc", "/tenant", "/oauth/token"]) {
+    // `/` is the landing page (ADR 0028).
+    for (const path of ["/t", "/t/", "/x", "/T/abc", "/tenant", "/oauth/token"]) {
       expect({ path, status: (await worker.fetch(path)).status }).toEqual({ path, status: 404 });
     }
     expect((await operator("/tenants/unknown")).status).toBe(404);
@@ -862,6 +971,8 @@ describe("the redirect interstitial", () => {
       ["interstitial", await site.drive(send, OUTSIDE, context)],
       ["policy page", await worker.fetch("/policy")],
       ["policy page HEAD", await worker.fetch("/policy", { method: "HEAD" })],
+      ["landing page", await worker.fetch("/")],
+      ["landing page HEAD", await worker.fetch("/", { method: "HEAD" })],
       ["operator", await operator("/tenants/metrics")],
       ["operator refused", await worker.fetch("/tenants/metrics")],
       ["unknown path", await worker.fetch("/nowhere")],

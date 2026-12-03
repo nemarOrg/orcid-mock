@@ -10,6 +10,11 @@ import { escapeHtml, STRICT_PAGE_CSP } from "../html";
 /** The page's path, under the hosted service's `PUBLIC_BASE_URL`. */
 export const POLICY_PATH = "/policy";
 
+/** The page's address under `baseUrl`, the validated `PUBLIC_BASE_URL`. */
+export function policyUrl(baseUrl: string): string {
+  return `${baseUrl}${POLICY_PATH}`;
+}
+
 /** The policy, one item each; SECURITY.md lists the same items. The owner approves the text (Q10). */
 export const POLICY_ITEMS: readonly string[] = [
   "This service is for automated tests only, such as continuous integration jobs: never for real " +
@@ -83,8 +88,11 @@ ${items}
 `;
 }
 
-/** The page's headers: the sign-in page's strict Content Security Policy, and no framing. */
-const POLICY_HEADERS = {
+/**
+ * The headers of the hosted service's static pages, this one and the landing page
+ * (src/hosted/landing.ts): the sign-in page's strict Content Security Policy, and no framing.
+ */
+export const STATIC_PAGE_HEADERS = {
   "Content-Type": "text/html; charset=utf-8",
   "Content-Security-Policy": STRICT_PAGE_CSP,
   "X-Frame-Options": "DENY",
@@ -97,6 +105,6 @@ const POLICY_HEADERS = {
 export function policyResponse(method: "GET" | "HEAD"): Response {
   return new Response(method === "HEAD" ? null : renderPolicyPage(), {
     status: 200,
-    headers: POLICY_HEADERS,
+    headers: STATIC_PAGE_HEADERS,
   });
 }

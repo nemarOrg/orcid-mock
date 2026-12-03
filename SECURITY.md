@@ -137,10 +137,10 @@ The binary, the container, and the self-hosted Worker keep ORCID's direct redire
 
 The sign-in page follows ORCID's flow but carries no ORCID logo or branding, says under its title that it is a test double for ORCID and not the real service, and is served with a strict Content Security Policy, which allows no script and no external asset.
 A tenant chooses the names of its clients and users, which the page shows escaped, as plain text: a tenant can write anything there, but no link, form field, or script, and the page asks for nothing but a choice among its buttons.
-The hosted service serves three pages for people and no other:
-the sign-in page; the redirect interstitial (above), which opens with a banner that says it is a test double for ORCID and not ORCID, shows nothing a tenant chose but the redirect address, escaped, and has the sign-in page's Content Security Policy; and its policy page, `/policy`, which opens with a banner that says it is a test service and not ORCID and has the same Content Security Policy.
+The hosted service serves four pages for people and no other:
+the sign-in page; the redirect interstitial (above), which opens with a banner that says it is a test double for ORCID and not ORCID, shows nothing a tenant chose but the redirect address, escaped, and has the sign-in page's Content Security Policy; its policy page, `/policy`, which opens with a banner that says it is a test service and not ORCID and has the same Content Security Policy; and its landing page, `/`, which opens with the policy page's banner, has the policy page's headers, and holds nothing but fixed text and the service's own address.
 Its only other HyperText Markup Language (HTML) is two fixed error bodies copied from ORCID's, neither of which names ORCID.
-The security review found none of the sign-in page, the policy page, and the error bodies able to pass as ORCID; the interstitial, which came after it, carries no ORCID logo or branding either.
+The security review found none of the sign-in page, the policy page, and the error bodies able to pass as ORCID; the interstitial and the landing page, which came after it, carry no ORCID logo or branding either.
 
 ### Abuse
 
@@ -156,6 +156,7 @@ The security review found none of the sign-in page, the policy page, and the err
 ### Policy
 
 The hosted service serves its policy at `/policy`, and `POST /tenants` answers that page's address as `policy_url`.
+The landing page at `/` links to it ([ADR 0028](.context/decisions/0028-hosted-landing-page.md)).
 The policy describes the service as it launches, with creation by listed owners only ([ADR 0024](.context/decisions/0024-creation-allowlist.md)).
 The page opens with this banner:
 

@@ -9,7 +9,8 @@
 //   time before any object is addressed, and the rest of the request goes to the object
 //   `idFromName(id)`; a renewal first rechecks that the tenant's owner is still allowed, and
 //   `DELETE /t/{id}/__admin/tenant`, with the tenant's own admin token, deletes it (step C12);
-// - `GET` and `HEAD /policy` are the service's policy page, static, whatever the kill switches say;
+// - `GET` and `HEAD /policy` are the service's policy page, and `GET` and `HEAD /` its landing page
+//   (ADR 0028), both static, whatever the kill switches say;
 // - anything else is 404.
 // Every absolute URL derives from `PUBLIC_BASE_URL`, never from the `Host` header.
 import type { JWTVerifyGetKey } from "jose";
@@ -27,8 +28,9 @@ import {
   toHex,
   verifyTenantId,
 } from "./ids";
+import { LANDING_PATH, landingResponse } from "./landing";
 import { bearerToken, decimalId, verifyCreationToken } from "./oidc";
-import { POLICY_PATH, policyResponse } from "./policy";
+import { POLICY_PATH, policyResponse, policyUrl } from "./policy";
 import {
   BURST_PERIOD_SECONDS,
   type BudgetRefusals,
@@ -521,7 +523,7 @@ async function registerAndProvision(
       base_url: baseUrl,
       admin_token: adminToken,
       expires_at: isoTime(expiresMs),
-      policy_url: `${settings.baseUrl}${POLICY_PATH}`,
+      policy_url: policyUrl(settings.baseUrl),
     },
     201,
     { "Cache-Control": "no-store" },
@@ -874,10 +876,13 @@ async function answerHostedRequest(
   const target = withinBasePath(request.url, settings.baseUrl);
   if (target === null) return tenantNotFound();
   const { path, query } = target;
-  // The policy page is static: it answers before any kill switch, token, or object; a misconfigured
-  // Worker still refuses it, as it refuses every request until its settings are valid (ADR 0015).
-  if (path === POLICY_PATH && (request.method === "GET" || request.method === "HEAD")) {
-    return policyResponse(request.method);
+  // The policy page and the landing page are static: they answer before any kill switch, token,
+  // limiter, or object; a misconfigured Worker still refuses them, as it refuses every request until
+  // its settings are valid (ADRs 0015 and 0028). The landing page is built from `PUBLIC_BASE_URL`
+  // alone, never from the request.
+  if (request.method === "GET" || request.method === "HEAD") {
+    if (path === POLICY_PATH) return policyResponse(request.method);
+    if (path === LANDING_PATH) return landingResponse(request.method, settings.baseUrl);
   }
   const isCreation = path === "/tenants" && request.method === "POST";
   const isOperation = !isCreation && (path === "/tenants" || path.startsWith("/tenants/"));

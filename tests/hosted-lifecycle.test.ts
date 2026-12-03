@@ -629,7 +629,7 @@ describe("kill switches and secrets, over one tenant's storage", () => {
     }
   });
 
-  test("SERVING_ENABLED=false answers every tenant request 503, and creation and the policy go on", async () => {
+  test("SERVING_ENABLED=false answers every tenant request 503, and creation, the policy, and the landing page go on", async () => {
     for (const off of ["false", false]) {
       const worker = await start(persistDir(), { SERVING_ENABLED: off });
       try {
@@ -646,15 +646,16 @@ describe("kill switches and secrets, over one tenant's storage", () => {
         expect((await worker.fetch("/tenants", { headers: bearer(OPERATOR_TOKEN) })).status).toBe(
           200,
         );
-        // The policy page is not a tenant's, so the kill switch leaves it up.
+        // The policy page and the landing page are not a tenant's, so the kill switch leaves them up.
         expect((await worker.fetch("/policy")).status).toBe(200);
+        expect((await worker.fetch("/")).status).toBe(200);
       } finally {
         await worker.stop();
       }
     }
   });
 
-  test("CREATION_ENABLED=false answers every creation 503, writes nothing, and serving and the policy go on", async () => {
+  test("CREATION_ENABLED=false answers every creation 503, writes nothing, and serving, the policy, and the landing page go on", async () => {
     const worker = await start(persistDir(), { CREATION_ENABLED: false });
     try {
       // The kill switch stops every directory write: refused creations are only logged.
@@ -681,8 +682,9 @@ describe("kill switches and secrets, over one tenant's storage", () => {
       expect(metrics.refusals_today.creation_disabled).toBeUndefined();
       expect(metrics.live_tenants).toBe(1);
       expect((await worker.fetch(`${tenant.path}/__admin/health`)).status).toBe(200);
-      // The policy page is not a creation, so this kill switch leaves it up too.
+      // The policy page and the landing page are not a creation, so this kill switch leaves them up.
       expect((await worker.fetch("/policy")).status).toBe(200);
+      expect((await worker.fetch("/")).status).toBe(200);
       const lines = await loggedLines(
         worker,
         (line) => line.includes('"event":"tenant_creation_refused"'),
@@ -715,6 +717,12 @@ describe("kill switches and secrets, over one tenant's storage", () => {
       const response = await worker.fetch(`${tenant.path}/__admin/health`);
       expect(response.status).toBe(500);
       expect(((await response.json()) as { message: string }).message).toContain("SERVING_ENABLED");
+      // The static pages are refused too: a misconfigured Worker serves nothing (ADR 0028).
+      for (const path of ["/", "/policy"]) {
+        const page = await worker.fetch(path);
+        expect({ path, status: page.status }).toEqual({ path, status: 500 });
+        await page.text();
+      }
     } finally {
       await worker.stop();
     }
@@ -749,6 +757,8 @@ describe("kill switches and secrets, over one tenant's storage", () => {
           [`${tenant.path}/__admin/health`, {}],
           [`${tenant.path}/__admin/users`, { headers: bearer(tenant.admin_token) }],
           ["/nope", {}],
+          ["/policy", {}],
+          ["/", {}],
         ];
         for (const [path, init] of requests) {
           const response = await worker.fetch(path, init);
@@ -850,6 +860,30 @@ describe("the staging Worker", () => {
       });
       expect(production.status).toBe(401);
       await create(worker, STAGING_AUDIENCE);
+    } finally {
+      await worker.stop();
+    }
+  });
+});
+
+describe("a PUBLIC_BASE_URL with a path", () => {
+  test("serves the landing page at the path, with or without a slash, and nothing at the root", async () => {
+    const base = "https://hosted.example.test/prefix";
+    const worker = await start(join(workDir, "prefix"), { PUBLIC_BASE_URL: base });
+    try {
+      for (const path of ["/prefix", "/prefix/"]) {
+        const response = await worker.fetch(path);
+        expect({ path, status: response.status }).toEqual({ path, status: 200 });
+        expect(await response.text()).toContain(`href="${base}/policy"`);
+      }
+      const policy = await worker.fetch("/prefix/policy");
+      expect(policy.status).toBe(200);
+      await policy.text();
+      for (const path of ["/", "/prefixx", "/policy"]) {
+        const response = await worker.fetch(path);
+        expect({ path, status: response.status }).toEqual({ path, status: 404 });
+        await response.text();
+      }
     } finally {
       await worker.stop();
     }
