@@ -646,8 +646,9 @@ describe("kill switches and secrets, over one tenant's storage", () => {
         expect((await worker.fetch("/tenants", { headers: bearer(OPERATOR_TOKEN) })).status).toBe(
           200,
         );
-        // The policy page is not a tenant's, so the kill switch leaves it up.
+        // The policy page and the landing page are not a tenant's, so the kill switch leaves them up.
         expect((await worker.fetch("/policy")).status).toBe(200);
+        expect((await worker.fetch("/")).status).toBe(200);
       } finally {
         await worker.stop();
       }
@@ -681,8 +682,9 @@ describe("kill switches and secrets, over one tenant's storage", () => {
       expect(metrics.refusals_today.creation_disabled).toBeUndefined();
       expect(metrics.live_tenants).toBe(1);
       expect((await worker.fetch(`${tenant.path}/__admin/health`)).status).toBe(200);
-      // The policy page is not a creation, so this kill switch leaves it up too.
+      // The policy page and the landing page are not a creation, so this kill switch leaves them up.
       expect((await worker.fetch("/policy")).status).toBe(200);
+      expect((await worker.fetch("/")).status).toBe(200);
       const lines = await loggedLines(
         worker,
         (line) => line.includes('"event":"tenant_creation_refused"'),
@@ -715,6 +717,12 @@ describe("kill switches and secrets, over one tenant's storage", () => {
       const response = await worker.fetch(`${tenant.path}/__admin/health`);
       expect(response.status).toBe(500);
       expect(((await response.json()) as { message: string }).message).toContain("SERVING_ENABLED");
+      // The static pages are refused too: a misconfigured Worker serves nothing (ADR 0028).
+      for (const path of ["/", "/policy"]) {
+        const page = await worker.fetch(path);
+        expect({ path, status: page.status }).toEqual({ path, status: 500 });
+        await page.text();
+      }
     } finally {
       await worker.stop();
     }
@@ -749,6 +757,8 @@ describe("kill switches and secrets, over one tenant's storage", () => {
           [`${tenant.path}/__admin/health`, {}],
           [`${tenant.path}/__admin/users`, { headers: bearer(tenant.admin_token) }],
           ["/nope", {}],
+          ["/policy", {}],
+          ["/", {}],
         ];
         for (const [path, init] of requests) {
           const response = await worker.fetch(path, init);
