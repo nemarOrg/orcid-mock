@@ -753,6 +753,19 @@ describe("kill switches and secrets, over one tenant's storage", () => {
   test("an http PUBLIC_BASE_URL on a .test host is served, as before", async () => {
     const worker = await start(persistDir(), { PUBLIC_BASE_URL: "http://hosted.example.test" });
     try {
+      for (const path of ["/", "/policy"]) {
+        const page = await worker.fetch(path);
+        expect({ path, status: page.status }).toEqual({ path, status: 200 });
+        await page.text();
+      }
+    } finally {
+      await worker.stop();
+    }
+  });
+
+  test("an http PUBLIC_BASE_URL on 127.0.0.1 is served, as before", async () => {
+    const worker = await start(persistDir(), { PUBLIC_BASE_URL: "http://127.0.0.1:8787" });
+    try {
       const policy = await worker.fetch("/policy");
       expect(policy.status).toBe(200);
       await policy.text();
