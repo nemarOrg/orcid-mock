@@ -45,7 +45,7 @@ without a token of at least 32 visible American Standard Code for Information In
 
 ## Hosted service
 
-This is the threat model of the hosted service of this mock of the Open Researcher and Contributor ID (ORCID) service, which is not deployed yet;
+This is the threat model of the hosted service of this mock of the Open Researcher and Contributor ID (ORCID) service;
 [ADR 0015](.context/decisions/0015-hosted-policy.md) holds its policy and every limit named here.
 The hosted service gives each CI job a tenant of its own: a mock with its own users, clients, codes, tokens, sessions, signing key, and issuer, under its own base Uniform Resource Locator (URL), `/t/{id}` on a dedicated domain outside `nemar.org`, deleted 24 hours after it is created unless renewed, and never kept past 7 days.
 

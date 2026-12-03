@@ -12,7 +12,7 @@ See [`.context/plan.md`](.context/plan.md) for the roadmap and [`.context/resear
 - [Which way to run it](#which-way-to-run-it): the four distribution paths
 - [Quick start](#quick-start)
 - [What it does](#what-it-does) and [Why](#why)
-- [Install and run](#install-and-run): `bunx`, a container, a binary, a GitHub Action, a `services:` container, a self-hosted Worker on Cloudflare, and the hosted service (coming in 1.2.0)
+- [Install and run](#install-and-run): `bunx`, a container, a binary, a GitHub Action, a `services:` container, a self-hosted Worker on Cloudflare, and the hosted service (available from 1.2.0)
 - [Run it from a checkout](#run-it-from-a-checkout): the settings, the users file, and the admin API
 - [Test helpers](#test-helpers) for Node and Python
 - [OAuth](#oauth), [OpenID Connect](#openid-connect), and the [Record API](#record-api)
@@ -28,7 +28,7 @@ One codebase, four ways to run it, in order of how much you control:
 | 1. A local process | a developer or a test suite on one machine | [`bunx orcid-mock`](#with-bunx), [a container](#as-a-container), or [a binary](#as-a-binary) | available from 1.0.0 |
 | 2. A CI service container | a GitHub Actions job that needs a fresh instance | [the GitHub Action](#as-a-github-action) or [a `services:` container](#as-a-services-container) | available from 1.0.0 |
 | 3. A self-hosted Worker | a team that wants a private instance on its own Cloudflare account | [`bun x wrangler@4 deploy`](#self-hosted-on-cloudflare) from a checkout | available from 1.1.0 |
-| 4. Hosted by the Neuroelectromagnetic Data Archive and Tools Resource (NEMAR) | anyone who only wants to point a staging system somewhere, with nothing to install | [one `POST /tenants`](#hosted-service) from the CI job | planned for 1.2.0 |
+| 4. Hosted by the Neuroelectromagnetic Data Archive and Tools Resource (NEMAR) | anyone who only wants to point a staging system somewhere, with nothing to install | [one `POST /tenants`](#hosted-service) from the CI job | available from 1.2.0 |
 
 Every path is controlled the same way: the users file, `PUBLIC_BASE_URL`, and the admin API; the hosted path adds a tenant token and a time-to-live.
 Path 3 keeps its state in a Durable Object on your Cloudflare account, so it outlives requests and deploys; see [Self-hosted on Cloudflare](#self-hosted-on-cloudflare).
@@ -259,12 +259,13 @@ curl -s "$URL/.well-known/openid-configuration" | jq -r .issuer    # prints $URL
 
 ### Hosted service
 
-Coming in 1.2.0, and not deployed yet: path 4 gives a GitHub Actions job a tenant of its own, a mock with its own users, clients, tokens, signing key, and issuer, on a hostname that NEMAR runs, with no secret to keep and nothing to install.
+Path 4 gives a GitHub Actions job a tenant of its own, a mock with its own users, clients, tokens, signing key, and issuer, on a hostname that NEMAR runs, with no secret to keep and nothing to install.
 Only jobs of the GitHub owners, organizations or users, on the service's allowlist create tenants: a job of another owner gets `403 {"error":"owner_not_allowed"}`; to ask for an owner to be listed, open an issue in this repository (Architecture Decision Record (ADR) [0024](.context/decisions/0024-creation-allowlist.md)).
-The policy, its limits, and its operations are in Architecture Decision Records [0013](.context/decisions/0013-tenancy-and-issuer-urls.md) and [0015](.context/decisions/0015-hosted-policy.md); the hostname comes with the release, written `$HOSTED` below.
+The policy, its limits, and its operations are in Architecture Decision Records [0013](.context/decisions/0013-tenancy-and-issuer-urls.md) and [0015](.context/decisions/0015-hosted-policy.md); from 1.2.0 the service answers on `hosted.orcid-mock.dev`, which the examples below hold in the shell variable `$HOSTED`.
 A job creates its tenant with a GitHub Actions OpenID Connect (OIDC) token whose audience is `orcid-mock-hosted`, which the job may request once it has `permissions: id-token: write`:
 
 ```bash
+HOSTED=https://hosted.orcid-mock.dev
 oidc="$(curl -sS -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
   "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=orcid-mock-hosted" | jq -er .value)"
 tenant="$(curl -sS --fail -X POST -H "Authorization: Bearer $oidc" "$HOSTED/tenants")"
