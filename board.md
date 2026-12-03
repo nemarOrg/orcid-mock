@@ -47,7 +47,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 
 | Item | Limit | Used | Resets | Notes |
 |---|---|---|---|---|
-| Agents today | 100 | 16 | daily | owner raised to 100 for 2026-12-01 (in session, 13:5x); standing daily limit 60 |
+| Agents today | 100 | 18 | daily | owner raised to 100 for 2026-12-01 (in session, 13:5x); standing daily limit 60 |
 | Agents this wave | 15 | 0 | wave | template default; no named waves in this plan (D13); applies only if a checkpoint names one |
 | Advisor consults | 10 | 5 | never | whole plan; lead tier, or Fable on the plan's frontier triggers (section 0.6); each also spends Agents today |
 
@@ -119,8 +119,8 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | C18 | [Production deploys on its release tag](../orcid-mock-plan/.context/plans/production/cards/C18.md) | - | worker-hard | network | claude-worker | done | C17 | 176 | - | 2026-12-02T17:35-08:00 | 8h | merged #176 into Epic C; manager verified round 1 (highest-tag re-check before deploy) |
 | C19 | [Owner: machine account, one approval, staging from main](../orcid-mock-plan/.context/plans/production/cards/C19.md) | - | none | owner | - | owner | C7 | - | - | - | - | steps 1-2 any time (machine account, one approval on main); steps 3-5 due now: narrow staging to main, rotate both tokens, remove staging's reviewer |
 | C20 | [Seam fixes before Epic C merges](../orcid-mock-plan/.context/plans/production/cards/C20.md) | - | worker-light | network | claude-worker | done | C18 | 179 | - | 2026-12-02T20:35-08:00 | 4h | merged #179 into Epic C; manager verified the README fixes |
-| C21 | [Hosted landing page, ADR 0028](../orcid-mock-plan/.context/plans/production/cards/C21.md) | - | worker | network | claude-worker | active | C7 | - | - | 2026-12-02T23:09-08:00 | 1d | issue #182; worker dispatched (Opus medium) on main |
-| C22 | [Hosted service refuses an http base URL](../orcid-mock-plan/.context/plans/production/cards/C22.md) | - | worker-light | network | - | todo | C21 | - | - | - | 4h | after C21 merges; then issue and dispatch |
+| C21 | [Hosted landing page, ADR 0028](../orcid-mock-plan/.context/plans/production/cards/C21.md) | - | worker | network | claude-worker | done | C7 | 183 | r1 panel 2: 2 medium, lows and nits fixed; manager verified round 1 | 2026-12-02T23:09-08:00 | 1d | merged #183 into main (09c0f7d, 1271 pass, checks green); banner.ts comment moved to C22 (lead-c22-1) |
+| C22 | [Hosted service refuses an http base URL](../orcid-mock-plan/.context/plans/production/cards/C22.md) | - | worker-light | network | - | todo | C21 | - | - | - | 4h | waits on lead-c22-1 (banner.ts comment into scope); then issue and dispatch |
 
 ## Questions
 
