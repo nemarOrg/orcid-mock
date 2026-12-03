@@ -447,3 +447,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-02T18:01-08:00 | C6 drill: tenant 503 with SERVING_ENABLED=false. C18 verified and #176 squash-merged |
 | 2026-12-02T20:18-08:00 | C6 done: acceptance checks pass (0 env secrets, admin bypass off, reviewers and policies as set, no switch variables at repo or org, identity and project the same in both, gate 404, HSTS header present); owner saved the billing alert |
 | 2026-12-02T20:19-08:00 | Epic C final PR #177 opened; C7 seam review dispatched |
+| 2026-12-02T20:33-08:00 | C7 report: ready-with-fixes (G5 partial: token-reach proof; Important: PR closes lines (fixed by manager), README/SECURITY path-4 wording, staging-only main approval wording; Moderate: one-identity wording). Lead asked for a fix card; owner asked about token-reach |
