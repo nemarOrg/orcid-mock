@@ -436,3 +436,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-02T15:23-08:00 | C17 review: fix first (1 Medium false wording, 3 Low/nit); ADR index line .context/decisions/README.md:58 is out of C17 scope, patch note for C7's final review |
 | 2026-12-02T15:28-08:00 | C17 verified by manager; #172 squash-merged. Patch note for C7: .context/decisions/README.md:58 index row still says per-environment identity |
 | 2026-12-02T15:56-08:00 | C6 step 3 done: tokens created (owner clicked Create; values never seen by the manager), stored in Infisical dev/prod; reminder issues #173, #174 due 2027-11-02. Step 4: staging deploy dispatched, run 46998889308 |
+| 2026-12-02T16:14-08:00 | C6 steps 4-5: first staging deploy green; Worker secrets generated in a 0600 file, stored in Infisical and put via Wrangler stdin, file removed; staging answers /policy 200 and the gate's tenant URL 404; workers.dev 404. Second deploy dispatched |
