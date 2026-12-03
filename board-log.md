@@ -453,3 +453,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-02T23:09-08:00 | lead-c21-1 merged into the plan (6d30895): card C21, ADR 0028, C8 depends on C21; C21 dispatched, issue #182 |
 | 2026-12-02T23:21-08:00 | lead-c21-2 merged into the plan: card C22 (hosted refuses http PUBLIC_BASE_URL outside test hosts), R13 updated; C8 depends on C22 |
 | 2026-12-02T23:27-08:00 | C21 done: #183 squash-merged into main as 09c0f7d after a two-reviewer panel and one fix round |
+| 2026-12-02T23:28-08:00 | lead-c22-1 merged into the plan (3c045a2); C22 dispatched, issue #184 |
