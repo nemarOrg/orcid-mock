@@ -1,6 +1,6 @@
 # Architecture Decision Record (ADR) 0027: Hosted deploys without approval
 
-**Status:** accepted; amends [ADR 0015](0015-hosted-policy.md) and [ADR 0026](0026-hosted-secrets-infisical.md)
+**Status:** accepted; amends [ADR 0015](0015-hosted-policy.md) and [ADR 0026](0026-hosted-secrets-infisical.md); amended by [ADR 0029](0029-no-required-approval-on-main.md): the owner's decision of 2026-12-03, recorded as QM1 in the production plan, dropped the required approval and the machine account, and staging lost its reviewer that day without them.
 **Date:** 2026-12-02
 **Owner:** Seyed Yahya Shirazi
 
