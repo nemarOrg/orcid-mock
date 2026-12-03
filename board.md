@@ -19,7 +19,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | Manager id | mba-claude-opus |
 | State | running |
 | Cadence | 30m with workers running, 60m waiting on people |
-| Last tick | 2026-12-02T09:27-08:00 |
+| Last tick | 2026-12-02T21:52-08:00 |
 | Next tick | 2026-12-02T10:27-08:00 |
 | Stop when | every step done, or all remaining work waits on the owner |
 | Created | 2026-11-28T14:33-08:00 |
@@ -91,9 +91,9 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | C3 | [Creation page and quota](../orcid-mock-plan/.context/plans/production/cards/C3.md) | - | worker | network | claude-worker | done | C2 | 152 | r1 panel 2; r2 fix first (1 medium); last fixes verified by manager | 2026-12-01T09:08 | - | merged into epic ce7ce46 (#152) |
 | C5 | [Deploy workflows, staging, probe](../orcid-mock-plan/.context/plans/production/cards/C5.md) | - | worker-hard | network | claude-worker | done | C2 | 153 | r1 panel 2 + advisor 2; r2 fix first; last fixes verified by manager with two passing dry runs | 2026-12-01T09:08 | - | merged into epic 8c3145b (#153) |
 | C4 | [Security review, threat model, policy](../orcid-mock-plan/.context/plans/production/cards/C4.md) | - | lead | network | claude-opus | done | C3, C5 | 154 | r1 fix first; fix round verified by manager; policy approved by owner (Q10) | 2026-12-01T11:24 | - | merged into epic c7916a9 (#154); open findings tracked in C10-C13, A5.9; CP5 waits for them and a delta security review |
-| C6 | [Owner: Cloudflare, two environments, keys, DNS](../orcid-mock-plan/.context/plans/production/cards/C6.md) | - | - | owner | - | done | C5 | - | - | 2026-12-01T11:24 | - | done 2026-12-02: deploys via Infisical, Worker secrets, probe, drill (503), HSTS, rate rule, billing alert; acceptance checks pass; token-reach curl and full namespace-id listing left to the owner (local configs show no collision) |
-| C7 | [Epic C final PR: seam review](../orcid-mock-plan/.context/plans/production/cards/C7.md) | - | reviewer | network | claude-opus | active | C4, C6, C10, C11, C12, C13, C14, C15, C16, C17 | 177 | - | 2026-12-02T20:19-08:00 | 3h | C20 merged; #177 CI re-running on the new tip; waits on the owner's token-reach codes, then merge (regular merge) |
-| C8 | [Release cut 1.2.0](../orcid-mock-plan/.context/plans/production/cards/C8.md) | - | worker-light | network | - | todo | C7, A5.7, A5.9, A5.10 | - | - | - | 2h | issue #145 |
+| C6 | [Owner: Cloudflare, two environments, keys, DNS](../orcid-mock-plan/.context/plans/production/cards/C6.md) | - | - | owner | - | done | C5 | - | - | 2026-12-01T11:24 | - | done 2026-12-02: deploys via Infisical, Worker secrets, probe, drill (503), HSTS, rate rule, billing alert; token reach verified by manager (see log); namespace listing left to the owner |
+| C7 | [Epic C final PR: seam review](../orcid-mock-plan/.context/plans/production/cards/C7.md) | - | reviewer | network | claude-opus | done | C4, C6, C10, C11, C12, C13, C14, C15, C16, C17 | 177 | seam review ready-with-fixes; fixes in C20; token reach verified by manager | 2026-12-02T20:19-08:00 | 3h | merged #177 into main (3a2bcb9, regular merge); 18 child issues closed |
+| C8 | [Release cut 1.2.0](../orcid-mock-plan/.context/plans/production/cards/C8.md) | - | worker-light | network | - | todo | C7, A5.7, A5.9, A5.10 | - | - | - | 2h | issue #145; waits only on A5.10 (not before 2026-12-05) |
 | C9 | [Owner: tag v1.2.0, production deploy](../orcid-mock-plan/.context/plans/production/cards/C9.md) | - | - | owner | - | todo | C8, C19 | - | - | - | - | issue #146 |
 | A1.4 | [Bounded fixture validation (ADR 0016)](../orcid-mock-plan/.context/plans/production/cards/A1.4.md) | - | worker-hard | network | claude-worker | done | P0 | 100 | r1 code+comments/tests/errors 7 fixed; r2 clean | 2026-11-28T19:11-08:00 | 1d | merged to main; synced into epic c30407c |
 | B3.1 | [Both stores agree on the refresh-token index](../orcid-mock-plan/.context/plans/production/cards/B3.1.md) | - | worker | network | claude-worker | done | B3 | 104 | r1 dispatched 00:06, merged 00:07 before it returned (breach, lead-b6-1); rev-B3.1-post converged 2026-11-30 | 2026-11-28T23:07-08:00 | 4h | merged into epic branch |
@@ -117,7 +117,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | C16 | [Two deploy projects in the docs](../orcid-mock-plan/.context/plans/production/cards/C16.md) | - | worker-light | network | claude-worker | done | C15 | 170 | - | 2026-12-02T11:31-08:00 | 4h | merged #170 into Epic C; manager verified round 1 |
 | C17 | [One deploy project in the docs](../orcid-mock-plan/.context/plans/production/cards/C17.md) | - | worker-light | network | claude-worker | done | C16 | 172 | - | 2026-12-02T15:03-08:00 | 4h | merged #172 into Epic C; manager verified round 2 |
 | C18 | [Production deploys on its release tag](../orcid-mock-plan/.context/plans/production/cards/C18.md) | - | worker-hard | network | claude-worker | done | C17 | 176 | - | 2026-12-02T17:35-08:00 | 8h | merged #176 into Epic C; manager verified round 1 (highest-tag re-check before deploy) |
-| C19 | [Owner: machine account, one approval, staging from main](../orcid-mock-plan/.context/plans/production/cards/C19.md) | - | none | owner | - | owner | C7 | - | - | - | - | steps 1-2 any time (machine account, one approval on main); steps 3-5 after C7 |
+| C19 | [Owner: machine account, one approval, staging from main](../orcid-mock-plan/.context/plans/production/cards/C19.md) | - | none | owner | - | owner | C7 | - | - | - | - | steps 1-2 any time (machine account, one approval on main); steps 3-5 due now: narrow staging to main, rotate both tokens, remove staging's reviewer |
 | C20 | [Seam fixes before Epic C merges](../orcid-mock-plan/.context/plans/production/cards/C20.md) | - | worker-light | network | claude-worker | done | C18 | 179 | - | 2026-12-02T20:35-08:00 | 4h | merged #179 into Epic C; manager verified the README fixes |
 
 ## Questions
