@@ -1,6 +1,6 @@
 # Architecture Decision Record (ADR) 0026: Hosted secrets in Infisical, and one-year deploy tokens
 
-**Status:** accepted; amends [ADR 0015](0015-hosted-policy.md)
+**Status:** accepted; amends [ADR 0015](0015-hosted-policy.md); amended by [ADR 0027](0027-hosted-deploys-without-approval.md), under which neither hosted environment needs a reviewer's approval, so `main`'s pull-request rule and GitHub's deployment policies, not an approval, guard what a deploy job runs
 **Date:** 2026-12-02
 **Owner:** Seyed Yahya Shirazi
 
