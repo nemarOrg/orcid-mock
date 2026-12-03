@@ -47,7 +47,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 
 | Item | Limit | Used | Resets | Notes |
 |---|---|---|---|---|
-| Agents today | 100 | 9 | daily | owner raised to 100 for 2026-12-01 (in session, 13:5x); standing daily limit 60 |
+| Agents today | 100 | 10 | daily | owner raised to 100 for 2026-12-01 (in session, 13:5x); standing daily limit 60 |
 | Agents this wave | 15 | 0 | wave | template default; no named waves in this plan (D13); applies only if a checkpoint names one |
 | Advisor consults | 10 | 5 | never | whole plan; lead tier, or Fable on the plan's frontier triggers (section 0.6); each also spends Agents today |
 
@@ -94,7 +94,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | C6 | [Owner: Cloudflare, two environments, keys, DNS](../orcid-mock-plan/.context/plans/production/cards/C6.md) | - | - | owner | - | owner | C5 | - | - | 2026-12-01T11:24 | - | second deploy green, custom domain survived; staging probe 47007753042 green; next: drill (owner sets SERVING_ENABLED), dashboard settings (billing alert, rate rule, HSTS) |
 | C7 | [Epic C final PR: seam review](../orcid-mock-plan/.context/plans/production/cards/C7.md) | - | reviewer | network | - | todo | C4, C6, C10, C11, C12, C13, C14, C15, C16, C17 | - | - | - | 3h | issue #144 |
 | C8 | [Release cut 1.2.0](../orcid-mock-plan/.context/plans/production/cards/C8.md) | - | worker-light | network | - | todo | C7, A5.7, A5.9, A5.10 | - | - | - | 2h | issue #145 |
-| C9 | [Owner: tag v1.2.0, production deploy](../orcid-mock-plan/.context/plans/production/cards/C9.md) | - | - | owner | - | todo | C8 | - | - | - | - | issue #146 |
+| C9 | [Owner: tag v1.2.0, production deploy](../orcid-mock-plan/.context/plans/production/cards/C9.md) | - | - | owner | - | todo | C8, C19 | - | - | - | - | issue #146 |
 | A1.4 | [Bounded fixture validation (ADR 0016)](../orcid-mock-plan/.context/plans/production/cards/A1.4.md) | - | worker-hard | network | claude-worker | done | P0 | 100 | r1 code+comments/tests/errors 7 fixed; r2 clean | 2026-11-28T19:11-08:00 | 1d | merged to main; synced into epic c30407c |
 | B3.1 | [Both stores agree on the refresh-token index](../orcid-mock-plan/.context/plans/production/cards/B3.1.md) | - | worker | network | claude-worker | done | B3 | 104 | r1 dispatched 00:06, merged 00:07 before it returned (breach, lead-b6-1); rev-B3.1-post converged 2026-11-30 | 2026-11-28T23:07-08:00 | 4h | merged into epic branch |
 | A1.5 | [npm scope @nemar-org (ADR 0017)](../orcid-mock-plan/.context/plans/production/cards/A1.5.md) | - | worker | network | claude-worker | done | A4.1 | 109 | r1 code+tests clean, comments 1 Imp+5 Sugg fixed; r2 comments 2 Sugg fixed; manager-verified final 2-line nits | 2026-11-29T17:15-08:00 | 4h | merged 275c8ad; post-merge scope grep shows only ADRs 0005/0008/0010 |
@@ -116,7 +116,8 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | C15 | [Hosted secrets in Infisical](../orcid-mock-plan/.context/plans/production/cards/C15.md) | - | worker | network | claude-worker | done | C14 | 168 | - | 2026-12-02T09:47-08:00 | 8h | merged #168 into Epic C; manager verified round 1 (use limit 2, revoke message, QI9, Cloudflare audit review) |
 | C16 | [Two deploy projects in the docs](../orcid-mock-plan/.context/plans/production/cards/C16.md) | - | worker-light | network | claude-worker | done | C15 | 170 | - | 2026-12-02T11:31-08:00 | 4h | merged #170 into Epic C; manager verified round 1 |
 | C17 | [One deploy project in the docs](../orcid-mock-plan/.context/plans/production/cards/C17.md) | - | worker-light | network | claude-worker | done | C16 | 172 | - | 2026-12-02T15:03-08:00 | 4h | merged #172 into Epic C; manager verified round 2 |
-| C18 | [Production deploys on its release tag](../orcid-mock-plan/.context/plans/production/cards/C18.md) | - | worker-hard | network | - | todo | C17 | - | - | - | 8h | waits on Q16 |
+| C18 | [Production deploys on its release tag](../orcid-mock-plan/.context/plans/production/cards/C18.md) | - | worker-hard | network | claude-worker | active | C17 | - | - | 2026-12-02T17:35-08:00 | 8h | worker dispatched (issue #175) per lead-ad-2 |
+| C19 | [Owner: machine account, one approval, staging from main](../orcid-mock-plan/.context/plans/production/cards/C19.md) | - | none | owner | - | owner | C7 | - | - | - | - | steps 1-2 any time (machine account, one approval on main); steps 3-5 after C7 |
 
 ## Questions
 

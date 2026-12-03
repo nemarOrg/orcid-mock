@@ -442,3 +442,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-02T17:00-08:00 | C6: second staging deploy 47001619840 green, hostname still answers; probe 47007753042 green. Owner asks for hosted deploys without approval once C6 is confirmed: sent to the lead (changes QC1, ADR 0015/0026) |
 | 2026-12-02T17:13-08:00 | advisor consult 5 dispatched (auto-deploy for both environments, after Q16 Both) |
 | 2026-12-02T17:23-08:00 | advisor consult 5: Both is safe only in two phases; production now via C18; staging only after the split (two identities and projects), main-only staging, machine account, CODEOWNERS; also F5 (.env read by Wrangler), F8 (two apps with admin write), F9 (unpinned checks), F11. Owner questions OQ1-OQ3 asked |
+| 2026-12-02T17:35-08:00 | lead-ad-2 merged: C18 re-planned (production on tag, staging without reviewer once main-only, .env fix, ADR 0027), C19 owner card, C9 depends on C19 step 1. C18 dispatched (#175) |
