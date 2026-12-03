@@ -15,6 +15,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { POLICY_BANNER } from "../src/banner";
 import { deriveTenantKeys, mintTenantId, tenantDigest, toHex } from "../src/hosted/ids";
+import { tenantSnippet } from "../src/hosted/landing";
 import { POLICY_ITEMS } from "../src/hosted/policy";
 import { escapeHtml } from "../src/html";
 import {
@@ -503,9 +504,16 @@ describe("the landing page", () => {
     await policy.text();
     const response = await worker.fetch("/");
     expect(response.status).toBe(200);
-    const policyHeaders = headersOf(policy);
-    for (const name of SHARED_HEADERS) expect(policyHeaders[name]).not.toBeNull();
-    expect(headersOf(response)).toEqual(policyHeaders);
+    // The values themselves, so that a change to the shared constant fails here too.
+    expect(headersOf(policy)).toEqual({
+      "content-type": "text/html; charset=utf-8",
+      "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'",
+      "x-frame-options": "DENY",
+      "x-content-type-options": "nosniff",
+      "referrer-policy": "no-referrer",
+      "cache-control": "max-age=3600",
+    });
+    expect(headersOf(response)).toEqual(headersOf(policy));
     await response.text();
   });
 
@@ -516,6 +524,8 @@ describe("the landing page", () => {
     expect(html.indexOf(banner)).toBeLessThan(html.indexOf("<h1>"));
     expect(html).toContain(`href="${PUBLIC_BASE_URL}/policy"`);
     expect(html).toContain(`HOSTED=${PUBLIC_BASE_URL}\n`);
+    // The whole snippet, which tests/hosted-landing.test.ts keeps equal to the README's block.
+    expect(html).toContain(`<pre><code>${escapeHtml(tenantSnippet(PUBLIC_BASE_URL))}</code></pre>`);
     for (const address of [
       "https://github.com/nemarOrg/orcid-mock/issues",
       "https://github.com/nemarOrg/orcid-mock#hosted-service",
@@ -527,7 +537,17 @@ describe("the landing page", () => {
 
   test("nothing on it runs, loads, or asks for anything, and nothing is plain http", async () => {
     const html = await (await worker.fetch("/")).text();
-    for (const absent of ["<script", "<form", "<img", "<iframe", "<input", "<link", "http://"]) {
+    for (const absent of [
+      "<script",
+      "<form",
+      "<img",
+      "<iframe",
+      "<input",
+      "<link",
+      "url(",
+      "@import",
+      "http://",
+    ]) {
       expect({ absent, found: html.toLowerCase().includes(absent) }).toEqual({
         absent,
         found: false,
@@ -538,10 +558,13 @@ describe("the landing page", () => {
 
   test("a request addressed to another host gets a page that never names it", async () => {
     const expected = await (await worker.fetch("/")).text();
+    // Miniflare's dispatchFetch readdresses a full URL to its own loopback address, so another
+    // host reaches the Worker only through the Host header, which it then also puts in the
+    // request's URL (checked on 2026-12-02); these cases send it that way.
     for (const [url, init] of [
-      ["https://elsewhere.test/", {}],
       ["/", { headers: { host: "elsewhere.test" } }],
-      ["https://elsewhere.test/?next=https://elsewhere.test/", {}],
+      ["/?next=https://elsewhere.test/", { headers: { host: "elsewhere.test" } }],
+      ["/", { headers: { host: "elsewhere.test", "x-forwarded-host": "elsewhere.test" } }],
     ] as const) {
       const response = await worker.fetch(url, init);
       expect({ url, status: response.status }).toEqual({ url, status: 200 });

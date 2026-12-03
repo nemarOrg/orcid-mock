@@ -17,6 +17,7 @@ function firstBashBlock(markdown: string, heading: string): string {
   const open = lines.indexOf("```bash", start);
   if (open === -1) throw new Error(`README.md has no bash block after "${heading}"`);
   const close = lines.indexOf("```", open + 1);
+  if (close === -1) throw new Error(`README.md's bash block after "${heading}" is not closed`);
   return lines.slice(open + 1, close).join("\n");
 }
 
