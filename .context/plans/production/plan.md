@@ -583,7 +583,11 @@ Gate: `SERVER_GATES`; `WORKFLOW_GATES`; the workflow's diff touches comments onl
 Goal: ADR 0026, `RELEASING.md`, `SECURITY.md`, and the deploy workflow's comments say that both hosted environments' deploy values live in the Infisical project `orcid-mock-hosted`, which one identity, `orcid-mock`, joins as a Viewer with the union of both environments' claims, that an approved staging run can read production's token and that GitHub's policies alone pair refs with environments (accepted residuals, risk R27), and that both tokens rotate whenever the identity's binding changes, with no behavior change (rulings lead-inf-8 and lead-inf-9).
 Gate: `SERVER_GATES`; `WORKFLOW_GATES`; the workflow's diff touches comments only.
 
-**C7 Epic C final PR: seam review, then a regular merge** · host `claude` · tier reviewer · depends C4, C6, C10, C11, C12, C13, C14, C15, C16, C17 · [card](cards/C7.md)
+**C18 Production hosted deploys on the release tag without approval, ADR 0027** · host `claude` · tier worker-hard · depends C17, Q16 · [card](cards/C18.md)
+Goal: a pushed release tag deploys the hosted production Worker with no approval once the tag's Release run passes, as the release itself does (ADR 0022); the gate accepts `hosted-production` with or without a reviewer, reads the tag ruleset, and waits for the Release run; staging keeps its reviewer (decision D20, ruling lead-ad-1).
+Gate: `SERVER_GATES`; `WORKFLOW_GATES`; the gate's self-checks; a production dry run reports the protection check and the tag ruleset as passing.
+
+**C7 Epic C final PR: seam review, then a regular merge** · host `claude` · tier reviewer · depends C4, C6, C10, C11, C12, C13, C14, C15, C16, C17, C18 · [card](cards/C7.md)
 Goal: the epic branch merges into `main` after a seam review finds every Epic C goal met.
 
 **C8 Release cut `1.2.0`** · host `claude` · tier worker-light · depends C7, A5.7, A5.9, A5.10 · [card](cards/C8.md)
