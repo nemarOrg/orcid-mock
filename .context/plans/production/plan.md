@@ -611,7 +611,11 @@ Goal: the epic branch merges into `main` after a seam review finds every Epic C 
 Goal: `GET` and `HEAD /` answer a static page with `/policy`'s headers and no script or form, built from constants and `PUBLIC_BASE_URL` only, which says what the service is, shows the README's tenant snippet (kept word for word by a test), says how to be allowlisted, and links to the README, the policy, and the repository; it answers before the kill switches and any limiter, as `/policy` does; ADR 0028 amends ADR 0015's "no page for people" (the owner's answer QL1; ruling lead-c21-1).
 Gate: `SERVER_GATES`; the page's workerd and lifecycle cases; merged into `main` before C8 starts.
 
-**C8 Release cut `1.2.0`** · host `claude` · tier worker-light · depends C7, C21, A5.7, A5.9, A5.10 · [card](cards/C8.md)
+**C22 The hosted service refuses an `http` base URL outside test hosts** · host `claude` · tier worker-light · depends C21 · [card](cards/C22.md)
+Goal: `readHostedSettings` treats an `http` `PUBLIC_BASE_URL` whose host is not loopback or `.test` as a settings error, so the Worker answers `500 misconfigured` rather than building `http` links on `/`, `/policy`, and the tenant URLs; paths 1 to 3 keep accepting `http` (PR #183's review; ruling lead-c21-2).
+Gate: `SERVER_GATES`; the workerd cases; merged into `main` before C8 starts.
+
+**C8 Release cut `1.2.0`** · host `claude` · tier worker-light · depends C7, C21, C22, A5.7, A5.9, A5.10 · [card](cards/C8.md)
 Goal and gate as A3.1, for `1.2.0`.
 
 **C9 Owner: tag `v1.2.0`, production deploys without approval, go live** · host `owner` · depends C8, CP5's go, C19 step 1 (the manager's machine account) · [card](cards/C9.md)
