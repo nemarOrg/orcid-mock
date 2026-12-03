@@ -451,3 +451,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-02T21:52-08:00 | C7 done: Epic C (#177) merged into main as 3a2bcb9 with a regular merge; 16/16 checks; token reach verified by the manager: staging token 200 on staging Worker, 403 on production and an unrelated Worker; production token 200 on production Worker, 403 on the others |
 | 2026-12-02T23:05-08:00 | QL1 answered by owner: a static landing page at / ships in 1.2.0; lead asked for card C21 (lead-c21-1); production Worker has no secrets yet and Infisical prod /orcid-mock-hosted/worker is empty, as C9 step 5 expects |
 | 2026-12-02T23:09-08:00 | lead-c21-1 merged into the plan (6d30895): card C21, ADR 0028, C8 depends on C21; C21 dispatched, issue #182 |
+| 2026-12-02T23:21-08:00 | lead-c21-2 merged into the plan: card C22 (hosted refuses http PUBLIC_BASE_URL outside test hosts), R13 updated; C8 depends on C22 |
