@@ -30,7 +30,7 @@ import {
 } from "./ids";
 import { LANDING_PATH, landingResponse } from "./landing";
 import { bearerToken, decimalId, verifyCreationToken } from "./oidc";
-import { POLICY_PATH, policyResponse } from "./policy";
+import { POLICY_PATH, policyResponse, policyUrl } from "./policy";
 import {
   BURST_PERIOD_SECONDS,
   type BudgetRefusals,
@@ -523,7 +523,7 @@ async function registerAndProvision(
       base_url: baseUrl,
       admin_token: adminToken,
       expires_at: isoTime(expiresMs),
-      policy_url: `${settings.baseUrl}${POLICY_PATH}`,
+      policy_url: policyUrl(settings.baseUrl),
     },
     201,
     { "Cache-Control": "no-store" },

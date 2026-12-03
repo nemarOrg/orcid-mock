@@ -6,7 +6,7 @@
 // validated `PUBLIC_BASE_URL` alone: nothing in it comes from a request or its `Host` header.
 import { BANNER_HTML, BANNER_STYLE } from "../banner";
 import { escapeHtml } from "../html";
-import { POLICY_PATH, STATIC_PAGE_HEADERS } from "./policy";
+import { policyUrl, STATIC_PAGE_HEADERS } from "./policy";
 
 /** The page's path, under the hosted service's `PUBLIC_BASE_URL`. */
 export const LANDING_PATH = "/";
@@ -44,7 +44,6 @@ function link(address: string): string {
 
 /** The page, built from the constants above and `baseUrl`, the validated `PUBLIC_BASE_URL`. */
 export function renderLandingPage(baseUrl: string): string {
-  const policyUrl = `${baseUrl}${POLICY_PATH}`;
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -74,7 +73,7 @@ li { margin: 0.5rem 0; }
   To ask for an owner to be listed, open an issue at ${link(ISSUES_URL)}.</p>
   <h2>More</h2>
   <ul>
-    <li>The policy: ${link(policyUrl)}. Creating or using a tenant means accepting it.</li>
+    <li>The policy: ${link(policyUrl(baseUrl))}. Creating or using a tenant means accepting it.</li>
     <li>How to use a tenant: ${link(README_HOSTED_URL)}.</li>
     <li>The repository, for questions and problems: ${link(REPOSITORY_URL)}.</li>
   </ul>

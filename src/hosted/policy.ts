@@ -10,6 +10,11 @@ import { escapeHtml, STRICT_PAGE_CSP } from "../html";
 /** The page's path, under the hosted service's `PUBLIC_BASE_URL`. */
 export const POLICY_PATH = "/policy";
 
+/** The page's address under `baseUrl`, the validated `PUBLIC_BASE_URL`. */
+export function policyUrl(baseUrl: string): string {
+  return `${baseUrl}${POLICY_PATH}`;
+}
+
 /** The policy, one item each; SECURITY.md lists the same items. The owner approves the text (Q10). */
 export const POLICY_ITEMS: readonly string[] = [
   "This service is for automated tests only, such as continuous integration jobs: never for real " +
