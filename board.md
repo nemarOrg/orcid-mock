@@ -47,7 +47,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 
 | Item | Limit | Used | Resets | Notes |
 |---|---|---|---|---|
-| Agents today | 100 | 10 | daily | owner raised to 100 for 2026-12-01 (in session, 13:5x); standing daily limit 60 |
+| Agents today | 100 | 12 | daily | owner raised to 100 for 2026-12-01 (in session, 13:5x); standing daily limit 60 |
 | Agents this wave | 15 | 0 | wave | template default; no named waves in this plan (D13); applies only if a checkpoint names one |
 | Advisor consults | 10 | 5 | never | whole plan; lead tier, or Fable on the plan's frontier triggers (section 0.6); each also spends Agents today |
 
@@ -116,7 +116,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | C15 | [Hosted secrets in Infisical](../orcid-mock-plan/.context/plans/production/cards/C15.md) | - | worker | network | claude-worker | done | C14 | 168 | - | 2026-12-02T09:47-08:00 | 8h | merged #168 into Epic C; manager verified round 1 (use limit 2, revoke message, QI9, Cloudflare audit review) |
 | C16 | [Two deploy projects in the docs](../orcid-mock-plan/.context/plans/production/cards/C16.md) | - | worker-light | network | claude-worker | done | C15 | 170 | - | 2026-12-02T11:31-08:00 | 4h | merged #170 into Epic C; manager verified round 1 |
 | C17 | [One deploy project in the docs](../orcid-mock-plan/.context/plans/production/cards/C17.md) | - | worker-light | network | claude-worker | done | C16 | 172 | - | 2026-12-02T15:03-08:00 | 4h | merged #172 into Epic C; manager verified round 2 |
-| C18 | [Production deploys on its release tag](../orcid-mock-plan/.context/plans/production/cards/C18.md) | - | worker-hard | network | claude-worker | active | C17 | - | - | 2026-12-02T17:35-08:00 | 8h | worker dispatched (issue #175) per lead-ad-2 |
+| C18 | [Production deploys on its release tag](../orcid-mock-plan/.context/plans/production/cards/C18.md) | - | worker-hard | network | claude-worker | review | C17 | 176 | - | 2026-12-02T17:35-08:00 | 8h | PR #176 at 84f49b5, 1261 pass, 16/16, two dry runs green; r1 panel of 2 |
 | C19 | [Owner: machine account, one approval, staging from main](../orcid-mock-plan/.context/plans/production/cards/C19.md) | - | none | owner | - | owner | C7 | - | - | - | - | steps 1-2 any time (machine account, one approval on main); steps 3-5 after C7 |
 
 ## Questions
