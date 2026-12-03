@@ -13,7 +13,7 @@ Releases already publish without an approval ([ADR 0022](0022-release-without-ap
 
 On 2026-12-02 the owner answered question Q16 of the production plan "Both": both hosted environments should deploy without anyone's approval.
 Advisor consult 5 found production's change sound now, and staging's sound only once staging deploys from `main` alone and `main` requires an approval.
-The owner then kept one Infisical project and one identity (OQ1), chose one required approval on every pull request into `main` (OQ2), and kept the two GitHub Apps that hold administration write on every repository (OQ3).
+In the open questions OQ1 to OQ3 that followed, the owner kept one Infisical project and one identity (OQ1), chose one required approval on every pull request into `main` (OQ2), and kept the two GitHub Apps that hold administration write on every repository (OQ3).
 The owner also said that every admin account and app is the owner's own, so the residuals below are stated, not countered with more controls.
 
 The same consult found (its finding F5, High) that Wrangler 4 loads `.env`, `.env.local`, `.env.<environment>`, and `.env.<environment>.local` from its working directory for every command.
@@ -35,8 +35,13 @@ The second form is today's setting, kept until C19 removes the Epic C branch.
 
 **What replaces production's reviewer.**
 The gate's existing checks: the tag's commit is a first-parent commit of `main`, the tag equals `package.json`'s version, and it is the highest stable tag.
-A new gate check for production: an active tag ruleset whose `conditions.ref_name.include` holds `refs/tags/v*.*.*`, with nothing excluded, and whose rules include `creation`, `update`, and `deletion`; the gate logs only its name, enforcement, and rule types, and a production dry run reports it as a notice.
-A new job, with no environment and only `actions: read` and `contents: read`, that waits for `release.yml`'s push run of the tag's commit, polling once a minute for at most 120 minutes, and fails unless the latest such run has concluded `success`; the production job needs both the gate and this job, so a dispatch on the tag passes only once its Release run has passed.
+A new gate check for production: an active tag ruleset whose `conditions.ref_name.include` holds `refs/tags/v*.*.*`, with nothing excluded, and whose rules include `creation`, `update`, and `deletion`;
+where GitHub shows its bypass list, that list may name the repository admin role alone;
+the gate logs only its name, enforcement, and rule types, and a production dry run reports it as a notice.
+A new job, with no environment and only `actions: read` and `contents: read`, that waits for `release.yml`'s push run of the tag's commit, polling once a minute for at most 120 minutes, and fails unless the latest such run has concluded `success`, at once on a client error, and after 10 minutes when no such run exists;
+the production job needs both the gate and this job, so a dispatch on the tag passes only once its Release run has passed.
+The production job's first step checks again, before any Infisical login, that the tag is still the highest stable tag, so neither the wait, the queue, nor a re-run of failed jobs, which skips the gate, lets an older tag deploy over a newer one.
+The person who pushes the release tag is production's only human gate: the ruleset admits the repository admin role alone, so after C19, with the manager on a write role, release tags are the owner's to push.
 Each check runs its comparison on fixed documents first, so a broken comparison refuses every deploy.
 
 **No `.env` file reaches Wrangler.**
@@ -54,6 +59,7 @@ Each environment listed two reviewers, any one of whom could approve, and self-r
 - Two GitHub Apps with administration write on every repository can edit environments and rulesets.
 - A tag deploys production with no check for each deploy after the release cut's review.
 - The gate runs inside the workflow it guards, so it is defense in depth, not a barrier.
+- The run's read token is given no ruleset bypass list, so the gate cannot check who may bypass the tag ruleset and relies on its admin-only bypass ([ADR 0022](0022-release-without-approval.md)).
 
 **Hardening considered and not adopted**, kept as optional notes:
 two identities and two Infisical projects;
@@ -65,7 +71,7 @@ and a monthly reading of Cloudflare's audit log against GitHub's deployment hist
 
 ## Consequences
 
-- A release reaches production with no one at the keyboard, and only after its own Release run has passed; a failed release run stops the deploy, and re-running the deploy after the release's failed jobs pass deploys it.
+- A release reaches production with no one at the keyboard, and only after its own Release run has passed; a failed release run stops the deploy; once the release's failed jobs pass on a re-run, a fresh dispatch on the tag, or a re-run of all the deploy run's jobs, deploys it, never a re-run of its failed jobs alone.
 - A tag's deploy job holds its runner for up to 120 minutes while the Release run finishes.
 - Staging deploys at the owner's or the manager's dispatch from `main`, whose pull-request rule becomes what guards both deploy tokens.
 - A repository that tracks a `.env` file cannot deploy, and a `.env` file an earlier step writes is never read by Wrangler.
