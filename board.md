@@ -116,6 +116,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | C15 | [Hosted secrets in Infisical](../orcid-mock-plan/.context/plans/production/cards/C15.md) | - | worker | network | claude-worker | done | C14 | 168 | - | 2026-12-02T09:47-08:00 | 8h | merged #168 into Epic C; manager verified round 1 (use limit 2, revoke message, QI9, Cloudflare audit review) |
 | C16 | [Two deploy projects in the docs](../orcid-mock-plan/.context/plans/production/cards/C16.md) | - | worker-light | network | claude-worker | done | C15 | 170 | - | 2026-12-02T11:31-08:00 | 4h | merged #170 into Epic C; manager verified round 1 |
 | C17 | [One deploy project in the docs](../orcid-mock-plan/.context/plans/production/cards/C17.md) | - | worker-light | network | claude-worker | done | C16 | 172 | - | 2026-12-02T15:03-08:00 | 4h | merged #172 into Epic C; manager verified round 2 |
+| C18 | [Production deploys on its release tag](../orcid-mock-plan/.context/plans/production/cards/C18.md) | - | worker-hard | network | - | todo | C17 | - | - | - | 8h | waits on Q16 |
 
 ## Questions
 
@@ -151,6 +152,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | QI9 | C6 | Delete or narrow the org-Admin Infisical machine identity before a deploy token is stored? | Delete it (Recommended) / Narrow it and rotate / Keep it | Delete it (Recommended) | 2026-12-03T18:00 | answered | Delete the org-Admin machine identity before a deploy token is stored (owner, 2026-12-02T09:54-08:00) |
 | QI10 | C6 | With no Infisical audit log, keep the one-year token lifetime? | Keep one year (Recommended) / Back to 90 days / Upgrade Infisical | Keep one year (Recommended) | 2026-12-03T18:00 | answered | Keep the one-year lifetime; Cloudflare audit log reviewed at each rotation (owner, 2026-12-02T09:54-08:00) |
 | QI11 | C6 | Two new Infisical projects, one per hosted environment, holding only its deploy token and account id? | Yes, two deploy projects (Recommended) / Upgrade to Enterprise / Back to GitHub secrets | Yes, two deploy projects (Recommended) | 2026-12-03T18:00 | answered | Yes: two deploy projects, one per hosted environment; Worker keys stay in the NEMAR project (owner, 2026-12-02T11:31-08:00) |
+| Q16 | C18 | Which hosted deploys should run without your approval? | Production only, on its release tag (Recommended) / Both / Keep both approvals | Production only, on its release tag (Recommended) | 2026-12-04T18:00 | open |  |
 
 ## Proposals
 
