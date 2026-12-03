@@ -728,6 +728,52 @@ describe("kill switches and secrets, over one tenant's storage", () => {
     }
   });
 
+  test("an http PUBLIC_BASE_URL outside a test host is refused, and the pages with it", async () => {
+    // TEST_ONLY_OIDC_ISSUER is left out: with the new check reverted, the test-only refusal would
+    // still answer 500 for this host, so the status alone would not show that the check is gone.
+    const worker = await start(persistDir(), {
+      PUBLIC_BASE_URL: "http://hosted.example.com",
+      TEST_ONLY_OIDC_ISSUER: undefined,
+    });
+    try {
+      for (const path of ["/", "/policy"]) {
+        const page = await worker.fetch(path);
+        expect({ path, status: page.status }).toEqual({ path, status: 500 });
+        const body = (await page.json()) as { error: string; message: string };
+        expect(body.error).toBe("misconfigured");
+        expect(body.message).toContain("PUBLIC_BASE_URL");
+        expect(body.message).toContain("needs https");
+        expect(body.message).toContain("localhost, 127.0.0.1, [::1], or a name under .test");
+      }
+    } finally {
+      await worker.stop();
+    }
+  });
+
+  test("an http PUBLIC_BASE_URL on a .test host is served, as before", async () => {
+    const worker = await start(persistDir(), { PUBLIC_BASE_URL: "http://hosted.example.test" });
+    try {
+      for (const path of ["/", "/policy"]) {
+        const page = await worker.fetch(path);
+        expect({ path, status: page.status }).toEqual({ path, status: 200 });
+        await page.text();
+      }
+    } finally {
+      await worker.stop();
+    }
+  });
+
+  test("an http PUBLIC_BASE_URL on 127.0.0.1 is served, as before", async () => {
+    const worker = await start(persistDir(), { PUBLIC_BASE_URL: "http://127.0.0.1:8787" });
+    try {
+      const policy = await worker.fetch("/policy");
+      expect(policy.status).toBe(200);
+      await policy.text();
+    } finally {
+      await worker.stop();
+    }
+  });
+
   const missing: Array<[string, Record<string, Json | undefined>, string, string | null]> = [
     ["TENANT_ID_KEY missing", { TENANT_ID_KEY: undefined }, "TENANT_ID_KEY", null],
     [
@@ -801,7 +847,7 @@ describe("kill switches and secrets, over one tenant's storage", () => {
         expect(response.status).toBe(500);
         const { message } = (await response.json()) as { message: string };
         expect(message).toContain("TEST_ONLY_OIDC_ISSUER");
-        expect(message).toContain("loopback or .test");
+        expect(message).toContain("localhost, 127.0.0.1, [::1], or a name under .test");
       }
     } finally {
       await worker.stop();

@@ -1,7 +1,8 @@
 // The banner that says a page is a test mock and not the Open Researcher and Contributor ID (ORCID)
-// service (risk R13): the hosted policy page (src/hosted/policy.ts) and the sign-in page
-// (src/oauth/consent-page.ts), in every mode, show the same markup and wording. It lives apart from
-// the hosted modules so that paths 1 to 3 never load them.
+// service (risk R13): the hosted landing page (Architecture Decision Record (ADR) 0028,
+// src/hosted/landing.ts), the hosted policy page (src/hosted/policy.ts), and the sign-in page
+// (src/oauth/consent-page.ts), in every mode, show the same markup and wording.
+// It lives apart from the hosted modules so that paths 1 to 3 never load them.
 import { escapeHtml } from "./html";
 
 /** The banner's wording; the first use of ORCID on a page, so it spells the name out. */
