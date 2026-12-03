@@ -618,7 +618,11 @@ Gate: `SERVER_GATES`; the page's workerd and lifecycle cases; merged into `main`
 Goal: `readHostedSettings` treats an `http` `PUBLIC_BASE_URL` whose host is not loopback or `.test` as a settings error, so the Worker answers `500 misconfigured` rather than building `http` links on `/`, `/policy`, and the tenant URLs; paths 1 to 3 keep accepting `http` (PR #183's review; ruling lead-c21-2); and `src/banner.ts`'s header comment names the landing page (ruling lead-c22-1).
 Gate: `SERVER_GATES`; the workerd cases; merged into `main` before C8 starts.
 
-**C8 Release cut `1.2.0`** · host `claude` · tier worker-light · depends C7, C21, C22, A5.7, A5.9, A5.10 · [card](cards/C8.md)
+**C23 No required approval on `main` and no machine account (QM1), ADR 0029** · host `claude` · tier worker-light · depends QM1, C19 · [card](cards/C23.md)
+Goal: ADR 0029 records QM1 and amends ADR 0027 by its status line; `RELEASING.md` and `SECURITY.md` state staging on `main` alone with no reviewer since 2026-12-03, no required approval on `main`, and who pushes release tags (ruling lead-qm1-1).
+Gate: `SERVER_GATES`; merged into `main` before C8 starts.
+
+**C8 Release cut `1.2.0`** · host `claude` · tier worker-light · depends C7, C21, C22, C23, A5.7, A5.9, A5.10 · [card](cards/C8.md)
 Goal and gate as A3.1, for `1.2.0`.
 
 **C9 Owner: tag `v1.2.0`, production deploys without approval, go live** · host `owner` · depends C8, CP5's go (its machine-account condition dropped by QM1) · [card](cards/C9.md)
