@@ -445,3 +445,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-02T17:35-08:00 | lead-ad-2 merged: C18 re-planned (production on tag, staging without reviewer once main-only, .env fix, ADR 0027), C19 owner card, C9 depends on C19 step 1. C18 dispatched (#175) |
 | 2026-12-02T17:53-08:00 | C18 r1: both reviewers fix first (Important: older tag can deploy over newer); fix round 1 sent. Patch note for the lead: C9 step 5 still says approve the tag dispatch |
 | 2026-12-02T18:01-08:00 | C6 drill: tenant 503 with SERVING_ENABLED=false. C18 verified and #176 squash-merged |
+| 2026-12-02T20:18-08:00 | C6 done: acceptance checks pass (0 env secrets, admin bypass off, reviewers and policies as set, no switch variables at repo or org, identity and project the same in both, gate 404, HSTS header present); owner saved the billing alert |
