@@ -622,7 +622,11 @@ Gate: `SERVER_GATES`; the workerd cases; merged into `main` before C8 starts.
 Goal: ADR 0029 records QM1 and amends ADR 0027 by its status line; `RELEASING.md` and `SECURITY.md` state staging on `main` alone with no reviewer since 2026-12-03, no required approval on `main`, and who pushes release tags (ruling lead-qm1-1).
 Gate: `SERVER_GATES`; merged into `main` before C8 starts.
 
-**C8 Release cut `1.2.0`** · host `claude` · tier worker-light · depends C7, C21, C22, C23, A5.7, A5.9, A5.10 · [card](cards/C8.md)
+**C24 The deploy gate admits staging from `main` alone** · host `claude` · tier worker-light · depends C23 · [card](cards/C24.md)
+Goal: the gate refuses staging from any ref but `main` and any `hosted-staging` policy set but exactly `main`, its self-checks make the old two-branch form fail, and `RELEASING.md` and `SECURITY.md` drop the Epic C branch's transition; ruled before `1.2.0` because the transition ended with C19 on 2026-12-03, GitHub's policy and the identity already refuse that branch (so the path could only pass the gate and fail at the Infisical login), `1.2.0` is the first release whose gate the public reads, and C8 cannot start before 2026-12-05 anyway (ruling lead-c23-1).
+Gate: `SERVER_GATES`; `WORKFLOW_GATES`; a staging dry run passes; merged into `main` before C8 starts.
+
+**C8 Release cut `1.2.0`** · host `claude` · tier worker-light · depends C7, C21, C22, C23, C24, A5.7, A5.9, A5.10 · [card](cards/C8.md)
 Goal and gate as A3.1, for `1.2.0`.
 
 **C9 Owner: tag `v1.2.0`, production deploys without approval, go live** · host `owner` · depends C8, CP5's go (its machine-account condition dropped by QM1) · [card](cards/C9.md)
