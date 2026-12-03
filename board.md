@@ -47,7 +47,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 
 | Item | Limit | Used | Resets | Notes |
 |---|---|---|---|---|
-| Agents today | 100 | 12 | daily | owner raised to 100 for 2026-12-01 (in session, 13:5x); standing daily limit 60 |
+| Agents today | 100 | 13 | daily | owner raised to 100 for 2026-12-01 (in session, 13:5x); standing daily limit 60 |
 | Agents this wave | 15 | 0 | wave | template default; no named waves in this plan (D13); applies only if a checkpoint names one |
 | Advisor consults | 10 | 5 | never | whole plan; lead tier, or Fable on the plan's frontier triggers (section 0.6); each also spends Agents today |
 
@@ -92,7 +92,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | C5 | [Deploy workflows, staging, probe](../orcid-mock-plan/.context/plans/production/cards/C5.md) | - | worker-hard | network | claude-worker | done | C2 | 153 | r1 panel 2 + advisor 2; r2 fix first; last fixes verified by manager with two passing dry runs | 2026-12-01T09:08 | - | merged into epic 8c3145b (#153) |
 | C4 | [Security review, threat model, policy](../orcid-mock-plan/.context/plans/production/cards/C4.md) | - | lead | network | claude-opus | done | C3, C5 | 154 | r1 fix first; fix round verified by manager; policy approved by owner (Q10) | 2026-12-01T11:24 | - | merged into epic c7916a9 (#154); open findings tracked in C10-C13, A5.9; CP5 waits for them and a delta security review |
 | C6 | [Owner: Cloudflare, two environments, keys, DNS](../orcid-mock-plan/.context/plans/production/cards/C6.md) | - | - | owner | - | done | C5 | - | - | 2026-12-01T11:24 | - | done 2026-12-02: deploys via Infisical, Worker secrets, probe, drill (503), HSTS, rate rule, billing alert; acceptance checks pass; token-reach curl and full namespace-id listing left to the owner (local configs show no collision) |
-| C7 | [Epic C final PR: seam review](../orcid-mock-plan/.context/plans/production/cards/C7.md) | - | reviewer | network | - | todo | C4, C6, C10, C11, C12, C13, C14, C15, C16, C17 | - | - | - | 3h | issue #144 |
+| C7 | [Epic C final PR: seam review](../orcid-mock-plan/.context/plans/production/cards/C7.md) | - | reviewer | network | claude-opus | active | C4, C6, C10, C11, C12, C13, C14, C15, C16, C17 | 177 | - | 2026-12-02T20:19-08:00 | 3h | seam review of #177 dispatched |
 | C8 | [Release cut 1.2.0](../orcid-mock-plan/.context/plans/production/cards/C8.md) | - | worker-light | network | - | todo | C7, A5.7, A5.9, A5.10 | - | - | - | 2h | issue #145 |
 | C9 | [Owner: tag v1.2.0, production deploy](../orcid-mock-plan/.context/plans/production/cards/C9.md) | - | - | owner | - | todo | C8, C19 | - | - | - | - | issue #146 |
 | A1.4 | [Bounded fixture validation (ADR 0016)](../orcid-mock-plan/.context/plans/production/cards/A1.4.md) | - | worker-hard | network | claude-worker | done | P0 | 100 | r1 code+comments/tests/errors 7 fixed; r2 clean | 2026-11-28T19:11-08:00 | 1d | merged to main; synced into epic c30407c |

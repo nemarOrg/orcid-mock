@@ -446,3 +446,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-02T17:53-08:00 | C18 r1: both reviewers fix first (Important: older tag can deploy over newer); fix round 1 sent. Patch note for the lead: C9 step 5 still says approve the tag dispatch |
 | 2026-12-02T18:01-08:00 | C6 drill: tenant 503 with SERVING_ENABLED=false. C18 verified and #176 squash-merged |
 | 2026-12-02T20:18-08:00 | C6 done: acceptance checks pass (0 env secrets, admin bypass off, reviewers and policies as set, no switch variables at repo or org, identity and project the same in both, gate 404, HSTS header present); owner saved the billing alert |
+| 2026-12-02T20:19-08:00 | Epic C final PR #177 opened; C7 seam review dispatched |
