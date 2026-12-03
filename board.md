@@ -118,7 +118,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | C17 | [One deploy project in the docs](../orcid-mock-plan/.context/plans/production/cards/C17.md) | - | worker-light | network | claude-worker | done | C16 | 172 | - | 2026-12-02T15:03-08:00 | 4h | merged #172 into Epic C; manager verified round 2 |
 | C18 | [Production deploys on its release tag](../orcid-mock-plan/.context/plans/production/cards/C18.md) | - | worker-hard | network | claude-worker | done | C17 | 176 | - | 2026-12-02T17:35-08:00 | 8h | merged #176 into Epic C; manager verified round 1 (highest-tag re-check before deploy) |
 | C19 | [Owner: machine account, one approval, staging from main](../orcid-mock-plan/.context/plans/production/cards/C19.md) | - | none | owner | - | owner | C7 | - | - | - | - | steps 1-2 any time (machine account, one approval on main); steps 3-5 after C7 |
-| C20 | [Seam fixes before Epic C merges](../orcid-mock-plan/.context/plans/production/cards/C20.md) | - | worker-light | network | claude-worker | review | C18 | 179 | - | 2026-12-02T20:35-08:00 | 4h | PR #179 at 09309ed, 16/16; one reviewer |
+| C20 | [Seam fixes before Epic C merges](../orcid-mock-plan/.context/plans/production/cards/C20.md) | - | worker-light | network | claude-worker | active | C18 | 179 | - | 2026-12-02T20:35-08:00 | 4h | review merge with 2 Low; fix round sent (README:264 wording, README:933 MVP2 list) |
 
 ## Questions
 
