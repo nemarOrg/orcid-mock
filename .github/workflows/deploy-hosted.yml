@@ -364,8 +364,8 @@ jobs:
           [ -z "${problems}" ] || fail "wrangler.hosted.toml: ${problems}"
 
           # The environment's protection, read through the API and never written: a branch policy,
-          # custom deployment branch and tag policies whose names are exactly one of the environment's
-          # sets, admin bypass off, and a required reviewer where the set needs one (protection_ok).
+          # custom deployment branch and tag policies whose names are exactly the environment's set,
+          # with or without a required reviewer, and admin bypass off (protection_ok).
           # Only rule types, counts, and the policies' names, which are public refs, are logged.
           get() {
             curl -sS --max-time 30 -o "$2" -w '%{http_code}' \
