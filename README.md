@@ -262,6 +262,7 @@ curl -s "$URL/.well-known/openid-configuration" | jq -r .issuer    # prints $URL
 Path 4 gives a GitHub Actions job a tenant of its own, a mock with its own users, clients, tokens, signing key, and issuer, on a hostname that NEMAR runs, with no secret to keep and nothing to install.
 Only jobs of the GitHub owners, organizations or users, on the service's allowlist create tenants: a job of another owner gets `403 {"error":"owner_not_allowed"}`; to ask for an owner to be listed, open an issue in this repository (Architecture Decision Record (ADR) [0024](.context/decisions/0024-creation-allowlist.md)).
 The policy, its limits, and its operations are in Architecture Decision Records [0013](.context/decisions/0013-tenancy-and-issuer-urls.md) and [0015](.context/decisions/0015-hosted-policy.md); from 1.2.0 the service answers at `https://hosted.orcid-mock.dev`, the address the examples below hold in `$HOSTED`.
+The service's own address, `$HOSTED/`, answers a static page that says what the service is, shows the block below with its own address, and links to the policy and this repository ([ADR 0028](.context/decisions/0028-hosted-landing-page.md)).
 A job creates its tenant with a GitHub Actions OpenID Connect (OIDC) token whose audience is `orcid-mock-hosted`, which the job may request once it has `permissions: id-token: write`:
 
 ```bash
