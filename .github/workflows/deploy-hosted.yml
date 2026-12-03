@@ -131,10 +131,10 @@ jobs:
           case "${target}" in
             staging)
               worker=orcid-mock-hosted-staging wrangler_env=staging environment=hosted-staging
-              policy_sets="${staging_sets}" unreviewed_sets="${staging_sets}" ;;
+              policy_sets="${staging_sets}" ;;
             production)
               worker=orcid-mock-hosted wrangler_env="" environment=hosted-production
-              policy_sets="${production_sets}" unreviewed_sets="${production_sets}" ;;
+              policy_sets="${production_sets}" ;;
             *) fail "Unknown environment '${target}'." ;;
           esac
 
@@ -179,18 +179,14 @@ jobs:
           echo "The policy comparison passed its fixed answers."
 
           # Whether an environment ($1) with these policies ($2) may deploy: a branch policy, custom
-          # policies, and admin bypass off; then, with a required reviewer, one of the sets $3, and
-          # without one, one of the sets $4 (ADR 0027).
+          # policies, and admin bypass off, and the policies exactly the set $3, with or without a
+          # required reviewer (ADR 0027).
           protection_ok() {
             jq -e '
               any(.protection_rules[]?; .type == "branch_policy")
               and .deployment_branch_policy.custom_branch_policies == true
               and .can_admins_bypass == false' "$1" > /dev/null || return 1
-            if jq -e 'any(.protection_rules[]?; .type == "required_reviewers" and (.reviewers | length) > 0)' "$1" > /dev/null; then
-              policies_match "$2" "$3"
-            else
-              policies_match "$2" "$4"
-            fi
+            policies_match "$2" "$3"
           }
           # An environment as GitHub gives it: $1 its reviewer count, $2 its admin bypass, and $3
           # whether its policies are custom.
@@ -205,9 +201,9 @@ jobs:
             printf '%s' "$1" > "${RUNNER_TEMP}/fixture-environment.json"
             printf '%s' "$2" > "${RUNNER_TEMP}/fixture.json"
             if [ "$3" = staging ]; then
-              protection_ok "${RUNNER_TEMP}/fixture-environment.json" "${RUNNER_TEMP}/fixture.json" "${staging_sets}" "${staging_sets}"
+              protection_ok "${RUNNER_TEMP}/fixture-environment.json" "${RUNNER_TEMP}/fixture.json" "${staging_sets}"
             else
-              protection_ok "${RUNNER_TEMP}/fixture-environment.json" "${RUNNER_TEMP}/fixture.json" "${production_sets}" "${production_sets}"
+              protection_ok "${RUNNER_TEMP}/fixture-environment.json" "${RUNNER_TEMP}/fixture.json" "${production_sets}"
             fi
           }
           tags="$(answer "$(t 'v*.*.*')")" main="$(answer "$(b main)")"
@@ -400,7 +396,7 @@ jobs:
               + "; reviewers \([.protection_rules[]? | select(.type == "required_reviewers") | .reviewers | length] | add // 0)"
               + "; admin bypass \(if .can_admins_bypass == false then "off" else "on" end)"
               + "; policies \([$policies[0].branch_policies[]? | "\(.type // "branch"):\(.name)"] | sort | join(",") | if . == "" then "none" else . end)"' "${reply}"
-            protection_ok "${reply}" "${policies}" "${policy_sets}" "${unreviewed_sets}"
+            protection_ok "${reply}" "${policies}" "${policy_sets}"
           }
           # The tag ruleset, for production alone: the ruleset that guards the release tags, read
           # through the API; only its name, enforcement, and rule types are logged.
