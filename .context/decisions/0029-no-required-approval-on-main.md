@@ -27,7 +27,7 @@ Release tags are pushed by the owner, or by the manager at the owner's request.
 
 - A pull request into `main` merges once its required checks pass, with no one's approval.
 - Staging stays a hand dispatch from `main` with no reviewer, and nothing deploys it on a push to `main`, as ADR 0027 decided.
-- Release tags remain production's only human gate, because the tag ruleset admits the repository admin role alone.
+- The owner's decision to tag is production's only human gate, because the tag ruleset admits the repository admin role alone; the manager pushes a tag only at the owner's request.
 
 The accepted residuals are stated once here.
 
