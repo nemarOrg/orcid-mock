@@ -220,6 +220,8 @@ jobs:
             ! protection_fixture "$(environment_doc 2 false true)" "${both}" staging &&
             ! protection_fixture "$(environment_doc 0 false true)" "${both}" staging &&
             ! protection_fixture "$(environment_doc 1 true true)" "${main}" staging &&
+            ! protection_fixture "$(environment_doc 0 true true)" "${main}" staging &&
+            ! protection_fixture "$(environment_doc 0 false false)" "${main}" staging &&
             ! protection_fixture '{}' "${main}" staging; } ||
             fail "The gate's protection check misjudged a fixed environment."
           echo "The protection check passed its fixed environments."
