@@ -153,7 +153,7 @@ What staging runs is then guarded by `main`'s pull-request rule with 0 required 
   A dry run only reports what that check would find.
 - **Staging** is a hand dispatch from `main` only:
   `gh workflow run deploy-hosted.yml --repo nemarOrg/orcid-mock --ref main -f environment=staging`.
-  The run waits for the `hosted-staging` reviewer while staging has one, then deploys; nothing deploys staging on a push to `main`.
+  The run waits for the `hosted-staging` reviewer if one is ever added, then deploys; nothing deploys staging on a push to `main`.
 - **Production** deploys from a release tag `vX.Y.Z`, in digits only; a prerelease tag such as `v1.2.0-rc.1` starts nothing.
   Pushing the tag starts the Release workflow and, beside it, `deploy-hosted.yml`, whose gate requires that the run's commit is a first-parent commit of `main`, that the tag is `v` and `package.json`'s version, and that it is the highest such tag in the repository: production runs only the highest stable release, and a rollback is a new patch release.
   A second job, with no environment, then waits for the tag's Release run, polling once a minute for at most 120 minutes, and fails unless the latest push run of `release.yml` for the tag's commit has concluded `success`; the production job needs both, so a failed release never deploys, and a dispatch on the tag passes only once its Release run has passed.
