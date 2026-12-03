@@ -461,3 +461,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-03T00:34-08:00 | lead-qm1-1 merged into the plan (a9ebbde): QM1 recorded, C19 done, C9 updated, card C23; C23 dispatched, issue #186 |
 | 2026-12-03T00:50-08:00 | lead-c23-1 merged into the plan: card C24 removes the Epic C branch path from the deploy gate before 1.2.0; C8 depends on it |
 | 2026-12-03T00:56-08:00 | C23 done: #187 squash-merged as 412b33d; C24 dispatched, issue #188 |
+| 2026-12-03T01:18-08:00 | C24 done: #189 squash-merged as d091fea; staging redeployed from main to prove the new gate |
