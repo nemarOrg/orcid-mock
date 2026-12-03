@@ -607,7 +607,11 @@ Gate: `SERVER_GATES`; `WORKFLOW_GATES`; the workflow's diff touches the six mess
 **C7 Epic C final PR: seam review, then a regular merge** · host `claude` · tier reviewer · depends C4, C6, C10, C11, C12, C13, C14, C15, C16, C17, C18, C20 · [card](cards/C7.md)
 Goal: the epic branch merges into `main` after a seam review finds every Epic C goal met.
 
-**C8 Release cut `1.2.0`** · host `claude` · tier worker-light · depends C7, A5.7, A5.9, A5.10 · [card](cards/C8.md)
+**C21 A static landing page at `/` of the hosted service, ADR 0028** · host `claude` · tier worker · depends C7, QL1 · [card](cards/C21.md)
+Goal: `GET` and `HEAD /` answer a static page with `/policy`'s headers and no script or form, built from constants and `PUBLIC_BASE_URL` only, which says what the service is, shows the README's tenant snippet (kept word for word by a test), says how to be allowlisted, and links to the README, the policy, and the repository; it answers before the kill switches and any limiter, as `/policy` does; ADR 0028 amends ADR 0015's "no page for people" (the owner's answer QL1; ruling lead-c21-1).
+Gate: `SERVER_GATES`; the page's workerd and lifecycle cases; merged into `main` before C8 starts.
+
+**C8 Release cut `1.2.0`** · host `claude` · tier worker-light · depends C7, C21, A5.7, A5.9, A5.10 · [card](cards/C8.md)
 Goal and gate as A3.1, for `1.2.0`.
 
 **C9 Owner: tag `v1.2.0`, production deploys without approval, go live** · host `owner` · depends C8, CP5's go, C19 step 1 (the manager's machine account) · [card](cards/C9.md)
@@ -729,6 +733,7 @@ Recorded in the board log's Decisions; read by the lead at CP2 and CP4 (rulings 
 | QH2 | An interstitial with no script for every redirect target that is not loopback; loopback, `.localhost`, and `.test` redirect directly | C11 (ADR 0025) |
 | QI6, QI7 | Infisical's Free plan, with no audit log view (storage reported on); one user (Admin) and two organization machine identities, one with the organization Admin role, one with no access (read by the manager in the dashboard, counts only, 2026-12-02) | No Infisical audit review is claimed (a residual); QI9 and QI10 gate C6, step 3 (ruling lead-inf-4) |
 | OQ1 to OQ3 (advisor consult 5) | One Infisical project and identity stay, staging reading production's token accepted ("don't be too skeptical"); one required approval on every PR into `main`; the two apps with administration write on every repository stay; every admin account and app is the owner's own, so the plan stays lean | C18 and C19 (ruling lead-ad-2); ADR 0027 states the residuals once; the advisor's hardening items are optional notes |
+| QL1 | Yes, a small static page at `/` of the hosted service, in `1.2.0` (2026-12-02) | C21 (ruling lead-c21-1), before C8; ADR 0028 |
 | QI1 to QI5 | Self-hosted Infisical; the existing NEMAR project, environments `dev` and `prod`; an existing identity of another app (not reused, QI3b); readers the owner and NEMAR's project administrators; all actions allowed | C15 and C6 follow lead-inf-2 (advisor consult 4 applied); the trust base widens (ADR 0026) |
 | 2026-12-02 (a decision, not a question) | Deploy tokens expire after one year, not 90 days; the hosted secrets move to the owner's NEMAR project in Infisical | C15 (ADR 0026), C6 and C9 patched; advisor consult 4 reviews C15 before dispatch (ruling lead-inf-1) |
 
