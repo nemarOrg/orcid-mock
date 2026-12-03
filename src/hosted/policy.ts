@@ -83,8 +83,11 @@ ${items}
 `;
 }
 
-/** The page's headers: the sign-in page's strict Content Security Policy, and no framing. */
-const POLICY_HEADERS = {
+/**
+ * The headers of the hosted service's static pages, this one and the landing page
+ * (src/hosted/landing.ts): the sign-in page's strict Content Security Policy, and no framing.
+ */
+export const STATIC_PAGE_HEADERS = {
   "Content-Type": "text/html; charset=utf-8",
   "Content-Security-Policy": STRICT_PAGE_CSP,
   "X-Frame-Options": "DENY",
@@ -97,6 +100,6 @@ const POLICY_HEADERS = {
 export function policyResponse(method: "GET" | "HEAD"): Response {
   return new Response(method === "HEAD" ? null : renderPolicyPage(), {
     status: 200,
-    headers: POLICY_HEADERS,
+    headers: STATIC_PAGE_HEADERS,
   });
 }
