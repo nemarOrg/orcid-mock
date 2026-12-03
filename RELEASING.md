@@ -136,7 +136,7 @@ Viewer reads every environment and folder of its project, so a staging deploy jo
 | `TENANT_ID_KEY`, `ADMIN_TOKEN` | Each Worker's secrets, in Cloudflare, kept in the NEMAR project's `/orcid-mock-hosted/worker` in Infisical | Set by the owner in a terminal, never by a workflow (below). |
 
 Like the `release` environment ([ADR 0022](.context/decisions/0022-release-without-approval.md)), neither hosted environment needs a reviewer ([ADR 0027](.context/decisions/0027-hosted-deploys-without-approval.md)): production loses its reviewer in step C9, before `v1.2.0`'s tag, and staging lost its reviewer in step C19 on 2026-12-03, the same day the owner decided that `main` requires no approval ([ADR 0029](.context/decisions/0029-no-required-approval-on-main.md)).
-Both keep "Allow administrators to bypass configured protection rules" off, because a hosted deploy writes to an account that other projects share; the workflow refuses to deploy through either one otherwise, and refuses staging without a reviewer while it still admits the Epic C branch.
+Both keep "Allow administrators to bypass configured protection rules" off, because a hosted deploy writes to an account that other projects share; the workflow refuses to deploy through either one otherwise.
 What staging runs is then guarded by `main`'s pull-request rule with 0 required approvals and its required status checks, and what production runs by the tag ruleset and the tag's Release run; ADR 0027 states the residuals.
 
 ### How a deploy runs
@@ -144,8 +144,8 @@ What staging runs is then guarded by `main`'s pull-request rule with 0 required 
 - **The gate.** Every run starts with a `gate` job that has no environment and no secret and installs nothing, and that fails, rather than skips, on anything it refuses, so a refused run never reaches an environment.
   It checks the ref (below); that `wrangler.hosted.toml` names each environment's Worker; and that the file has no binding kind but Durable Objects of the Worker's own classes, migrations, `vars`, `observability`, and rate limits, because a deploy token can bind any key-value, object-storage, or database resource of the shared account.
   It refuses every run while the repository tracks a file whose name is `.env` or starts with `.env.`, because Wrangler 4 loads such files from its working directory, and one could send a deploy's token to another address; every Wrangler command of the workflow also names an empty file with `--env-file`, so no default `.env` file is read ([ADR 0027](.context/decisions/0027-hosted-deploys-without-approval.md)).
-  For a real deploy, it reads the environment through GitHub's interface and refuses unless the environment exists, keeps admin bypass off, and has custom deployment policies whose names are exactly one of the environment's forms:
-  for `hosted-staging`, the branch `main` alone, with or without a required reviewer (it has had none since 2026-12-03), or the branches `main` and `feature/issue-137-epic-hosted` with a required reviewer, which the gate still admits and staging no longer has;
+  For a real deploy, it reads the environment through GitHub's interface and refuses unless the environment exists, keeps admin bypass off, and has custom deployment policies whose names are exactly the environment's form:
+  for `hosted-staging`, the branch `main` alone, with or without a required reviewer (it has had none since 2026-12-03);
   for `hosted-production`, the tag pattern `v*.*.*` alone, with or without a required reviewer.
   For production, it also refuses unless an active tag ruleset covers `refs/tags/v*.*.*`, with nothing excluded, and restricts the creation, update, and deletion of those tags.
   It logs the rule types, the reviewer count, the policies' names, and the ruleset's name, enforcement, and rule types, and before any of this checks its own comparisons on fixed answers, so a broken comparison refuses every deploy.
@@ -227,7 +227,7 @@ The registry and the logs name owners by pseudonym only, never by id: once the o
 
 Each deploy token expires one year after its creation; a dated issue in this repository, opened when the token is created (steps C6 and C9), reminds the owner 30 days before.
 Rotate it then, and at once on any suspicion that it was exposed; a suspected compromise of either hosted deploy job rotates both tokens.
-Rotate both tokens whenever the identity's binding changes, because it reads both (removing the Epic C branch from its `ref` claim was such a change, and both tokens were rotated for it on 2026-12-03), and whenever the administrators of the Infisical instance, of its organization, or of the deploy project change, because each of them can read both:
+Rotate both tokens whenever the identity's binding changes, because it reads both (removing a ref from its `ref` claim was such a change, and both tokens were rotated for it on 2026-12-03), and whenever the administrators of the Infisical instance, of its organization, or of the deploy project change, because each of them can read both:
 
 1. Create its replacement in Cloudflare with the same policy: the `Editor` role on that one Worker, no zone permission, expiring one year after its creation.
 2. Store it as `CLOUDFLARE_API_TOKEN` in `orcid-mock-hosted`'s environment for it (`dev` for staging, `prod` for production), folder `/orcid-mock-hosted/deploy`, pasting the value into Infisical's dashboard, never into a command line.
