@@ -593,9 +593,12 @@ Gate: `SERVER_GATES`; `WORKFLOW_GATES`; the workflow's diff touches comments onl
 Goal: ADR 0026, `RELEASING.md`, `SECURITY.md`, and the deploy workflow's comments say that both hosted environments' deploy values live in the Infisical project `orcid-mock-hosted`, which one identity, `orcid-mock`, joins as a Viewer with the union of both environments' claims, that an approved staging run can read production's token and that GitHub's policies alone pair refs with environments (accepted residuals, risk R27), and that both tokens rotate whenever the identity's binding changes, with no behavior change (rulings lead-inf-8 and lead-inf-9).
 Gate: `SERVER_GATES`; `WORKFLOW_GATES`; the workflow's diff touches comments only.
 
-**C18 Production hosted deploys on the release tag without approval, ADR 0027** · host `claude` · tier worker-hard · depends C17, Q16 · [card](cards/C18.md)
-Goal: a pushed release tag deploys the hosted production Worker with no approval once the tag's Release run passes, as the release itself does (ADR 0022); the gate accepts `hosted-production` with or without a reviewer, reads the tag ruleset, and waits for the Release run; staging keeps its reviewer (decision D20, ruling lead-ad-1).
-Gate: `SERVER_GATES`; `WORKFLOW_GATES`; the gate's self-checks; a production dry run reports the protection check and the tag ruleset as passing.
+**C18 Hosted deploys without approval, the `.env` fix, and ADR 0027** · host `claude` · tier worker-hard · depends C17, Q16, OQ1 to OQ3 · [card](cards/C18.md)
+Goal: the gate accepts `hosted-production` with or without a reviewer, reads the tag ruleset, and waits for the tag's Release run, and accepts `hosted-staging` without a reviewer once its policy is `main` alone; no Wrangler run loads a `.env` file; ADR 0027 states the accepted residuals once (decision D20, rulings lead-ad-1 and lead-ad-2).
+Gate: `SERVER_GATES`; `WORKFLOW_GATES`; the gate's self-checks; production and staging dry runs report the protection check, and production's the tag ruleset, as passing.
+
+**C19 Owner: the manager's machine account, one approval on `main`, staging without approval** · host `owner` · depends none for steps 1 and 2, C7 for steps 3 to 5 · [card](cards/C19.md)
+Goal: the manager works through a write-role machine account and every PR into `main` needs one approval; after Epic C merges, staging's policy is `main` alone, the identity's `ref` claim drops the Epic C branch, both tokens are rotated, and staging deploys with no approval (decision D20).
 
 **C7 Epic C final PR: seam review, then a regular merge** · host `claude` · tier reviewer · depends C4, C6, C10, C11, C12, C13, C14, C15, C16, C17, C18 · [card](cards/C7.md)
 Goal: the epic branch merges into `main` after a seam review finds every Epic C goal met.
@@ -603,7 +606,7 @@ Goal: the epic branch merges into `main` after a seam review finds every Epic C 
 **C8 Release cut `1.2.0`** · host `claude` · tier worker-light · depends C7, A5.7, A5.9, A5.10 · [card](cards/C8.md)
 Goal and gate as A3.1, for `1.2.0`.
 
-**C9 Owner: tag `v1.2.0`, approve the production deploy, go live** · host `owner` · depends C8, CP5's go, the manager's machine account · [card](cards/C9.md)
+**C9 Owner: tag `v1.2.0`, production deploys without approval, go live** · host `owner` · depends C8, CP5's go, C19 step 1 (the manager's machine account) · [card](cards/C9.md)
 Goal: path 4's definition of done (section 1) holds in production: `1.2.0` public, the production deploy approved, its secrets set, the release notes applied, and the production probe green.
 Gate: the registry checks for `1.2.0`, the tag's Release and deploy runs, the production probe, `/policy`, and a made-up tenant's `404`.
 
