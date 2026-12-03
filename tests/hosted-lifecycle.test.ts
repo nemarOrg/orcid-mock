@@ -728,6 +728,38 @@ describe("kill switches and secrets, over one tenant's storage", () => {
     }
   });
 
+  test("an http PUBLIC_BASE_URL outside a test host is refused, and the pages with it", async () => {
+    // TEST_ONLY_OIDC_ISSUER is left out, since its refusal for a non-test host would answer first,
+    // and name no https.
+    const worker = await start(persistDir(), {
+      PUBLIC_BASE_URL: "http://hosted.example.com",
+      TEST_ONLY_OIDC_ISSUER: undefined,
+    });
+    try {
+      for (const path of ["/", "/policy"]) {
+        const page = await worker.fetch(path);
+        expect({ path, status: page.status }).toEqual({ path, status: 500 });
+        const body = (await page.json()) as { error: string; message: string };
+        expect(body.error).toBe("misconfigured");
+        expect(body.message).toContain("PUBLIC_BASE_URL");
+        expect(body.message).toContain("needs https");
+      }
+    } finally {
+      await worker.stop();
+    }
+  });
+
+  test("an http PUBLIC_BASE_URL on a .test host is served, as before", async () => {
+    const worker = await start(persistDir(), { PUBLIC_BASE_URL: "http://hosted.example.test" });
+    try {
+      const policy = await worker.fetch("/policy");
+      expect(policy.status).toBe(200);
+      await policy.text();
+    } finally {
+      await worker.stop();
+    }
+  });
+
   const missing: Array<[string, Record<string, Json | undefined>, string, string | null]> = [
     ["TENANT_ID_KEY missing", { TENANT_ID_KEY: undefined }, "TENANT_ID_KEY", null],
     [

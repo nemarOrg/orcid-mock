@@ -361,6 +361,17 @@ export function readHostedSettings(env: HostedEnv): SettingsResult {
     if (error instanceof ConfigError) return { ok: false, message: error.message };
     throw error;
   }
+  // Outside a test host, the hosted service serves only https: every absolute address it answers
+  // derives from this value (ADR 0013), and the deploy workflow always passes https.
+  // A loopback or .test address may keep http, for tests.
+  if (baseUrl.startsWith("http:") && !isTestHost(baseUrl)) {
+    return {
+      ok: false,
+      message:
+        "PUBLIC_BASE_URL: the hosted service needs https outside a loopback or .test address, " +
+        `got ${JSON.stringify(rawBaseUrl)}`,
+    };
+  }
 
   const audience = env.OIDC_AUDIENCE;
   if (typeof audience !== "string" || audience === "") {
