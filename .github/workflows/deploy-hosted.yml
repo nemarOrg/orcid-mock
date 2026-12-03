@@ -4,7 +4,7 @@ name: Deploy hosted
 # owner's creation of each hosted Worker, once (Architecture Decision Record (ADR) 0015;
 # RELEASING.md, "The hosted service").
 #
-#   staging      a hand dispatch with environment=staging, from main or the Epic C branch, through
+#   staging      a hand dispatch with environment=staging, from main, through
 #                the hosted-staging environment, to the Worker orcid-mock-hosted-staging
 #   production   a pushed release tag vX.Y.Z (digits only), or a hand dispatch with
 #                environment=production on such a tag, through the hosted-production environment,
@@ -22,8 +22,9 @@ name: Deploy hosted
 # A production deploy also waits, in a job of its own, until the tag's Release run has passed.
 #
 # Neither environment needs a reviewer (ADR 0027): a pushed release tag deploys production once its
-# Release run has passed, and a hand dispatch from main deploys staging; a reviewer the owner has
-# not yet removed still approves first, and staging keeps one while it admits the Epic C branch.
+# Release run has passed, and a hand dispatch from main deploys staging.
+# An environment that still has a required reviewer waits for that approval first;
+# the gate admits such an environment too.
 # Each environment has its own Cloudflare token, which can deploy only its own Worker, because the
 # account is shared with other projects. The token and the account id live in Infisical, not in
 # GitHub (ADR 0026): each deploy job logs in to Infisical with its OpenID Connect token as the one
@@ -120,18 +121,17 @@ jobs:
             fail "Unexpected event ${GITHUB_EVENT_NAME}."
           fi
           [ "${dry_run}" = true ] || [ "${dry_run}" = false ] || fail "dry-run must be true or false."
-          # Each environment's deployment branch and tag policies, exactly: staging admits main and
-          # the Epic C branch, or main alone once Epic C has merged; production the release tags
-          # alone (the lead's ruling lead-c4-2). Each set is a JSON array of sorted "type:name".
-          # Without a required reviewer, staging admits main alone and production the same tags,
-          # because only main's pull-request rule guards what staging runs (ADR 0027).
-          staging_sets='[["branch:feature/issue-137-epic-hosted","branch:main"],["branch:main"]]'
-          staging_unreviewed_sets='[["branch:main"]]'
+          # Each environment's deployment branch and tag policies, exactly, with or without a
+          # required reviewer: staging admits main alone, and production the release tags alone
+          # (the lead's ruling lead-c4-2). Each set is a JSON array of sorted "type:name". What
+          # merges into main, under its pull-request rule and required checks, is what staging runs
+          # (ADR 0027 and ADR 0029).
+          staging_sets='[["branch:main"]]'
           production_sets='[["tag:v*.*.*"]]'
           case "${target}" in
             staging)
               worker=orcid-mock-hosted-staging wrangler_env=staging environment=hosted-staging
-              policy_sets="${staging_sets}" unreviewed_sets="${staging_unreviewed_sets}" ;;
+              policy_sets="${staging_sets}" unreviewed_sets="${staging_sets}" ;;
             production)
               worker=orcid-mock-hosted wrangler_env="" environment=hosted-production
               policy_sets="${production_sets}" unreviewed_sets="${production_sets}" ;;
@@ -156,21 +156,21 @@ jobs:
           b() { printf '{"name":"%s","type":"branch"}' "$1"; }
           t() { printf '{"name":"%s","type":"tag"}' "$1"; }
           self_check() {
-            fixture "$(answer "$(b main)" "$(b feature/issue-137-epic-hosted)")" "${staging_sets}" &&
+            ! fixture "$(answer "$(b main)" "$(b other)")" "${staging_sets}" &&
               fixture "$(answer "$(b main)")" "${staging_sets}" &&
               fixture "$(answer '{"name":"main"}')" "${staging_sets}" &&
               fixture "$(answer "$(t 'v*.*.*')")" "${production_sets}" &&
               ! fixture "$(answer "$(b main)" "$(b '*')")" "${staging_sets}" &&
               ! fixture "$(answer "$(b main)" "$(b main)")" "${staging_sets}" &&
               ! fixture "$(answer "$(t main)")" "${staging_sets}" &&
-              ! fixture "$(answer "$(b feature/issue-137-epic-hosted)")" "${staging_sets}" &&
+              ! fixture "$(answer "$(b other)")" "${staging_sets}" &&
               ! fixture "$(answer)" "${staging_sets}" &&
               ! fixture '{}' "${staging_sets}" &&
               ! fixture "$(answer "$(t 'v*')")" "${production_sets}" &&
               ! fixture "$(answer "$(b 'v*.*.*')")" "${production_sets}" &&
               ! fixture "$(answer "$(t 'v*.*.*')" "$(b main)")" "${production_sets}" &&
               ! fixture "{\"total_count\":1,\"branch_policies\":{\"a\":$(b main)}}" "${staging_sets}" &&
-              ! fixture "{\"total_count\":2,\"branch_policies\":{\"a\":$(b main),\"b\":$(b feature/issue-137-epic-hosted)}}" "${staging_sets}" &&
+              ! fixture "{\"total_count\":2,\"branch_policies\":{\"a\":$(b main),\"b\":$(b other)}}" "${staging_sets}" &&
               ! fixture "{\"total_count\":2,\"branch_policies\":[$(b main)]}" "${staging_sets}" &&
               ! fixture "{\"branch_policies\":[$(t 'v*.*.*')]}" "${production_sets}"
           }
@@ -205,13 +205,13 @@ jobs:
             printf '%s' "$1" > "${RUNNER_TEMP}/fixture-environment.json"
             printf '%s' "$2" > "${RUNNER_TEMP}/fixture.json"
             if [ "$3" = staging ]; then
-              protection_ok "${RUNNER_TEMP}/fixture-environment.json" "${RUNNER_TEMP}/fixture.json" "${staging_sets}" "${staging_unreviewed_sets}"
+              protection_ok "${RUNNER_TEMP}/fixture-environment.json" "${RUNNER_TEMP}/fixture.json" "${staging_sets}" "${staging_sets}"
             else
               protection_ok "${RUNNER_TEMP}/fixture-environment.json" "${RUNNER_TEMP}/fixture.json" "${production_sets}" "${production_sets}"
             fi
           }
           tags="$(answer "$(t 'v*.*.*')")" main="$(answer "$(b main)")"
-          both="$(answer "$(b main)" "$(b feature/issue-137-epic-hosted)")"
+          both="$(answer "$(b main)" "$(b other)")"
           { protection_fixture "$(environment_doc 1 false true)" "${tags}" production &&
             protection_fixture "$(environment_doc 0 false true)" "${tags}" production &&
             ! protection_fixture "$(environment_doc 1 true true)" "${tags}" production &&
@@ -221,7 +221,7 @@ jobs:
             ! protection_fixture "$(environment_doc 0 false false)" "${tags}" production &&
             protection_fixture "$(environment_doc 1 false true)" "${main}" staging &&
             protection_fixture "$(environment_doc 0 false true)" "${main}" staging &&
-            protection_fixture "$(environment_doc 2 false true)" "${both}" staging &&
+            ! protection_fixture "$(environment_doc 2 false true)" "${both}" staging &&
             ! protection_fixture "$(environment_doc 0 false true)" "${both}" staging &&
             ! protection_fixture "$(environment_doc 1 true true)" "${main}" staging &&
             ! protection_fixture '{}' "${main}" staging; } ||
@@ -426,7 +426,7 @@ jobs:
             return 1
           }
           case "${target}" in
-            staging) needs="hosted-staging needs a branch policy with custom policies exactly branch:main, with or without a required reviewer, or exactly branch:main and branch:feature/issue-137-epic-hosted with a required reviewer, and admin bypass off" ;;
+            staging) needs="hosted-staging needs a branch policy with custom policies exactly branch:main, with or without a required reviewer, and admin bypass off" ;;
             production) needs="hosted-production needs a branch policy with custom policies exactly tag:v*.*.*, with or without a required reviewer, and admin bypass off" ;;
           esac
 
@@ -451,8 +451,8 @@ jobs:
           else
             [ "${GITHUB_REPOSITORY}" = nemarOrg/orcid-mock ] || fail "Deploys run only in nemarOrg/orcid-mock."
             if [ "${target}" = staging ]; then
-              [[ "${GITHUB_REF}" == refs/heads/main || "${GITHUB_REF}" =~ ^refs/heads/feature/issue-[0-9]+-epic-hosted$ ]] ||
-                fail "Staging deploys from main or the Epic C branch, not from ${GITHUB_REF}."
+              [[ "${GITHUB_REF}" == refs/heads/main ]] ||
+                fail "Staging deploys from main only, not from ${GITHUB_REF}."
             else
               # release.yml's version pattern without its prerelease part: a stable tag only.
               [[ "${GITHUB_REF}" =~ ^refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
