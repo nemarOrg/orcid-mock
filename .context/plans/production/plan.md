@@ -59,7 +59,7 @@ Nothing is dispatched before the owner approves this plan (question Q0) and the 
 The owner's rule of 2026-11-28 (board log, Decisions), which overrides the narrower table the owner approved with this plan (Q0):
 the manager may merge any PR in the rows below that name it, once the PR's `project:pr-review-toolkit` review has converged, every finding is addressed (fixed, rejected with a reason in the PR, or filed as an issue), and every check is green on the final head.
 Tags, publishing, deploys, account and secret settings, and the release freeze stay as written below.
-From C19's step 2 (the owner's answer OQ2), a PR into `main` also needs the owner's approving review before the manager merges it.
+The owner's answer OQ2 (2026-12-02) would have added the owner's approving review to every PR into `main` from C19's step 2; the owner's decision QM1 of 2026-12-03 superseded it: `main` requires no approval, and the merge gate above (CI and the review panels) stays the gate.
 
 | PR | Who merges | How |
 |---|---|---|
@@ -321,6 +321,9 @@ So C18 makes the gate accept both environments without a reviewer (staging only 
 C19 (owner) moves the manager to a write-role machine account, which OQ2 needs because GitHub forbids self-approval and which CP5 already made a condition of C9.
 It also sets one approval on `main`, and after C7 removes the Epic C branch from staging's policy and the identity's `ref` claim, rotates both tokens, and removes staging's reviewer.
 C9 removes production's reviewer before `v1.2.0`'s tag, and from C19's step 1 the owner pushes release tags.
+On 2026-12-03 the owner decided QM1 (ruling lead-qm1-1): no machine account and no required approval on `main`; the manager keeps working through the owner's admin credential, and CI and the review panels stay the gate.
+QM1 supersedes OQ2, QC2's write-role machine-account condition, and CP5's condition for C9, which are kept above and in section 6 as history; C19's steps 1 and 2 are dropped, its steps 3 to 5 were done that day, and release tags stay the owner's, or the manager's at the owner's request under runbook section 9's tag exception.
+The residual the owner accepts with QM1: staging runs whatever merges into `main` once the required checks pass, and its job can read production's token (OQ1); C23 records it in ADR 0029, which amends ADR 0027.
 The advisor's other findings: two identities and projects (F2), declined (OQ1); CODEOWNERS (F4), pinned checks (F9), organization settings (F11), narrower tag claims (F10), and a monthly audit-log reading, optional notes in ADR 0027, not gates (the owner, 2026-12-02). Staging stays a hand dispatch, with no deploy on push to `main`, as the advisor advised.
 
 ## 4. Steps
@@ -597,7 +600,7 @@ Gate: `SERVER_GATES`; `WORKFLOW_GATES`; the workflow's diff touches comments onl
 Goal: the gate accepts `hosted-production` with or without a reviewer, reads the tag ruleset, and waits for the tag's Release run, and accepts `hosted-staging` without a reviewer once its policy is `main` alone; no Wrangler run loads a `.env` file; ADR 0027 states the accepted residuals once (decision D20, rulings lead-ad-1 and lead-ad-2).
 Gate: `SERVER_GATES`; `WORKFLOW_GATES`; the gate's self-checks; production and staging dry runs report the protection check, and production's the tag ruleset, as passing.
 
-**C19 Owner: the manager's machine account, one approval on `main`, staging without approval** · host `owner` · depends none for steps 1 and 2, C7 for steps 3 to 5 · [card](cards/C19.md)
+**C19 Owner: the manager's machine account, one approval on `main`, staging without approval** · host `owner` · done 2026-12-03 (steps 3 to 5; steps 1 and 2 dropped by QM1) · [card](cards/C19.md)
 Goal: the manager works through a write-role machine account and every PR into `main` needs one approval; after Epic C merges, staging's policy is `main` alone, the identity's `ref` claim drops the Epic C branch, both tokens are rotated, and staging deploys with no approval (decision D20).
 
 **C20 Seam-review fixes before Epic C merges** · host `claude` · tier worker-light · depends C18 · [card](cards/C20.md)
@@ -618,7 +621,7 @@ Gate: `SERVER_GATES`; the workerd cases; merged into `main` before C8 starts.
 **C8 Release cut `1.2.0`** · host `claude` · tier worker-light · depends C7, C21, C22, A5.7, A5.9, A5.10 · [card](cards/C8.md)
 Goal and gate as A3.1, for `1.2.0`.
 
-**C9 Owner: tag `v1.2.0`, production deploys without approval, go live** · host `owner` · depends C8, CP5's go, C19 step 1 (the manager's machine account) · [card](cards/C9.md)
+**C9 Owner: tag `v1.2.0`, production deploys without approval, go live** · host `owner` · depends C8, CP5's go (its machine-account condition dropped by QM1) · [card](cards/C9.md)
 Goal: path 4's definition of done (section 1) holds in production: `1.2.0` public, the production deploy approved, its secrets set, the release notes applied, and the production probe green.
 Gate: the registry checks for `1.2.0`, the tag's Release and deploy runs, the production probe, `/policy`, and a made-up tenant's `404`.
 
@@ -736,7 +739,8 @@ Recorded in the board log's Decisions; read by the lead at CP2 and CP4 (rulings 
 | QH1 | Listed owners only: an allowlist of GitHub owners, `nemarOrg` at launch, others added on request by a GitHub issue; per-owner caps and a reserved probe pool | C10 (ADR 0024) |
 | QH2 | An interstitial with no script for every redirect target that is not loopback; loopback, `.localhost`, and `.test` redirect directly | C11 (ADR 0025) |
 | QI6, QI7 | Infisical's Free plan, with no audit log view (storage reported on); one user (Admin) and two organization machine identities, one with the organization Admin role, one with no access (read by the manager in the dashboard, counts only, 2026-12-02) | No Infisical audit review is claimed (a residual); QI9 and QI10 gate C6, step 3 (ruling lead-inf-4) |
-| OQ1 to OQ3 (advisor consult 5) | One Infisical project and identity stay, staging reading production's token accepted ("don't be too skeptical"); one required approval on every PR into `main`; the two apps with administration write on every repository stay; every admin account and app is the owner's own, so the plan stays lean | C18 and C19 (ruling lead-ad-2); ADR 0027 states the residuals once; the advisor's hardening items are optional notes |
+| OQ1 to OQ3 (advisor consult 5) | One Infisical project and identity stay, staging reading production's token accepted ("don't be too skeptical"); one required approval on every PR into `main` (OQ2, superseded by QM1 on 2026-12-03); the two apps with administration write on every repository stay; every admin account and app is the owner's own, so the plan stays lean | C18 and C19 (ruling lead-ad-2); ADR 0027 states the residuals once; the advisor's hardening items are optional notes |
+| QM1 | No machine account and no required approval on `main`; the manager keeps the owner's admin credential, and CI and the review panels stay the gate (2026-12-03) | Supersedes OQ2, QC2's write-role machine-account condition, and CP5's condition for C9; C19's steps 1 and 2 dropped; C9 patched; C23 writes ADR 0029 (ruling lead-qm1-1) |
 | QL1 | Yes, a small static page at `/` of the hosted service, in `1.2.0` (2026-12-02) | C21 (ruling lead-c21-1), before C8; ADR 0028 |
 | QI1 to QI5 | Self-hosted Infisical; the existing NEMAR project, environments `dev` and `prod`; an existing identity of another app (not reused, QI3b); readers the owner and NEMAR's project administrators; all actions allowed | C15 and C6 follow lead-inf-2 (advisor consult 4 applied); the trust base widens (ADR 0026) |
 | 2026-12-02 (a decision, not a question) | Deploy tokens expire after one year, not 90 days; the hosted secrets move to the owner's NEMAR project in Infisical | C15 (ADR 0026), C6 and C9 patched; advisor consult 4 reviews C15 before dispatch (ruling lead-inf-1) |
