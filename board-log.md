@@ -126,6 +126,7 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-02T15:17-08:00 | Exception to runbook section 9: the manager sets the C6 GitHub environment and repository variables (INFISICAL_IDENTITY_ID, INFISICAL_PROJECT_SLUG, HOSTED_ALLOWED_OWNER_IDS, HOSTED_HOSTNAME, HOSTED_HOSTNAME_STAGING); kill switches stay the owner's | owner | owner, 2026-12-02, in chat: run them yourself |
 | 2026-12-02T17:09-08:00 | Hosted deploys run without the owner's approval in both environments; per lead-ad-1 this needs advisor consult 5 and a re-plan first | owner | Q16, 2026-12-02 |
 | 2026-12-02T17:27-08:00 | Both environments deploy without approval; one Infisical project and identity kept (staging reads production's token, accepted); one required approval on every PR into main; the two admin-write apps kept as a residual | owner | OQ1-OQ3 after advisor consult 5 |
+| 2026-12-03T00:31-08:00 | QM1: no machine account and no required approval on main; the manager keeps working through the owner's admin credential; CI and review panels stay the gate (replaces OQ2 and QC2's machine-account condition and CP5's condition for C9) | owner | owner answer 2026-12-03 |
 
 ## Log
 
