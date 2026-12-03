@@ -729,8 +729,8 @@ describe("kill switches and secrets, over one tenant's storage", () => {
   });
 
   test("an http PUBLIC_BASE_URL outside a test host is refused, and the pages with it", async () => {
-    // TEST_ONLY_OIDC_ISSUER is left out, since its refusal for a non-test host would answer first,
-    // and name no https.
+    // TEST_ONLY_OIDC_ISSUER is left out: with the new check reverted, the test-only refusal would
+    // still answer 500 for this host, so the status alone would not show that the check is gone.
     const worker = await start(persistDir(), {
       PUBLIC_BASE_URL: "http://hosted.example.com",
       TEST_ONLY_OIDC_ISSUER: undefined,
