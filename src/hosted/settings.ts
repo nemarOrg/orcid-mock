@@ -363,13 +363,14 @@ export function readHostedSettings(env: HostedEnv): SettingsResult {
   }
   // Outside a test host, the hosted service serves only https: every absolute address it answers
   // derives from this value (ADR 0013), and the deploy workflow always passes https.
-  // A loopback or .test address may keep http, for tests.
+  // Only a test host may keep http, and isTestHost accepts exactly localhost, 127.0.0.1, [::1],
+  // and a name under .test.
   if (baseUrl.startsWith("http:") && !isTestHost(baseUrl)) {
     return {
       ok: false,
       message:
-        "PUBLIC_BASE_URL: the hosted service needs https outside a loopback or .test address, " +
-        `got ${JSON.stringify(rawBaseUrl)}`,
+        "PUBLIC_BASE_URL: the hosted service needs https unless its host is localhost, " +
+        `127.0.0.1, [::1], or a name under .test, got ${JSON.stringify(rawBaseUrl)}`,
     };
   }
 
@@ -398,7 +399,8 @@ export function readHostedSettings(env: HostedEnv): SettingsResult {
       ok: false,
       message:
         `${testOnly.join(", ")} ${testOnly.length === 1 ? "is" : "are"} set, but PUBLIC_BASE_URL ` +
-        "is not a loopback or .test address; test-only settings are refused outside tests.",
+        "is not localhost, 127.0.0.1, [::1], or a name under .test; " +
+        "test-only settings are refused outside tests.",
     };
   }
   let issuer = GITHUB_ACTIONS_ISSUER;
@@ -411,8 +413,8 @@ export function readHostedSettings(env: HostedEnv): SettingsResult {
       // create tenants.
       if (!isTestHost(issuer)) {
         throw new ConfigError(
-          "TEST_ONLY_OIDC_ISSUER: must be a loopback or .test address; test-only settings are " +
-            "refused outside tests",
+          "TEST_ONLY_OIDC_ISSUER: must be localhost, 127.0.0.1, [::1], or a name under .test; " +
+            "test-only settings are refused outside tests",
         );
       }
     } catch (error) {

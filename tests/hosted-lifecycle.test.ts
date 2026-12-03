@@ -743,6 +743,7 @@ describe("kill switches and secrets, over one tenant's storage", () => {
         expect(body.error).toBe("misconfigured");
         expect(body.message).toContain("PUBLIC_BASE_URL");
         expect(body.message).toContain("needs https");
+        expect(body.message).toContain("localhost, 127.0.0.1, [::1], or a name under .test");
       }
     } finally {
       await worker.stop();
@@ -833,7 +834,7 @@ describe("kill switches and secrets, over one tenant's storage", () => {
         expect(response.status).toBe(500);
         const { message } = (await response.json()) as { message: string };
         expect(message).toContain("TEST_ONLY_OIDC_ISSUER");
-        expect(message).toContain("loopback or .test");
+        expect(message).toContain("localhost, 127.0.0.1, [::1], or a name under .test");
       }
     } finally {
       await worker.stop();

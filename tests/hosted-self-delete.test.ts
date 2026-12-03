@@ -439,7 +439,7 @@ describe("a tenant that deletes itself", () => {
     };
     const checked = readHostedSettings(base);
     expect(checked.ok ? "" : checked.message).toContain(
-      "TEST_ONLY_FAIL_SELF_DELETE is set, but PUBLIC_BASE_URL is not a loopback or .test address",
+      "TEST_ONLY_FAIL_SELF_DELETE is set, but PUBLIC_BASE_URL is not localhost, 127.0.0.1, [::1], or a name under .test",
     );
     expect(selfDeleteFault(base)).toBeNull();
     expect(selfDeleteFault({ ...base, PUBLIC_BASE_URL })).toBe("tombstone");
