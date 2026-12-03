@@ -600,7 +600,11 @@ Gate: `SERVER_GATES`; `WORKFLOW_GATES`; the gate's self-checks; production and s
 **C19 Owner: the manager's machine account, one approval on `main`, staging without approval** · host `owner` · depends none for steps 1 and 2, C7 for steps 3 to 5 · [card](cards/C19.md)
 Goal: the manager works through a write-role machine account and every PR into `main` needs one approval; after Epic C merges, staging's policy is `main` alone, the identity's `ref` claim drops the Epic C branch, both tokens are rotated, and staging deploys with no approval (decision D20).
 
-**C7 Epic C final PR: seam review, then a regular merge** · host `claude` · tier reviewer · depends C4, C6, C10, C11, C12, C13, C14, C15, C16, C17, C18 · [card](cards/C7.md)
+**C20 Seam-review fixes before Epic C merges** · host `claude` · tier worker-light · depends C18 · [card](cards/C20.md)
+Goal: the README and `SECURITY.md` call path 4 available from `1.2.0` on production's hostname, the ADR 0026 index line and the deploy workflow's log messages name the one Infisical identity, and `SECURITY.md` dates `main`'s one-approval rule from C19 (C7's seam review, findings 3 to 5; ruling lead-c7-1).
+Gate: `SERVER_GATES`; `WORKFLOW_GATES`; the workflow's diff touches the six messages only.
+
+**C7 Epic C final PR: seam review, then a regular merge** · host `claude` · tier reviewer · depends C4, C6, C10, C11, C12, C13, C14, C15, C16, C17, C18, C20 · [card](cards/C7.md)
 Goal: the epic branch merges into `main` after a seam review finds every Epic C goal met.
 
 **C8 Release cut `1.2.0`** · host `claude` · tier worker-light · depends C7, A5.7, A5.9, A5.10 · [card](cards/C8.md)
