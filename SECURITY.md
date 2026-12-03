@@ -45,7 +45,7 @@ without a token of at least 32 visible American Standard Code for Information In
 
 ## Hosted service
 
-This is the threat model of the hosted service of this mock of the Open Researcher and Contributor ID (ORCID) service, which is not deployed yet;
+This is the threat model of the hosted service of this mock of the Open Researcher and Contributor ID (ORCID) service;
 [ADR 0015](.context/decisions/0015-hosted-policy.md) holds its policy and every limit named here.
 The hosted service gives each CI job a tenant of its own: a mock with its own users, clients, codes, tokens, sessions, signing key, and issuer, under its own base Uniform Resource Locator (URL), `/t/{id}` on a dedicated domain outside `nemar.org`, deleted 24 hours after it is created unless renewed, and never kept past 7 days.
 
@@ -71,7 +71,7 @@ The hosted service gives each CI job a tenant of its own: a mock with its own us
   The workflow's gate, a job with no environment and no secret, refuses a repository- or organization-level variable named `CREATION_ENABLED`, `SERVING_ENABLED`, `HOSTED_ALLOWED_OWNER_IDS`, `INFISICAL_IDENTITY_ID`, or `INFISICAL_PROJECT_SLUG`, which a deploy job would otherwise read where its environment has none, and checks that admin bypass is off, the exact deployment branch and tag policy names, a required reviewer while staging still admits the Epic C branch, and, for production, the release-tags ruleset.
   It also refuses a tracked file whose name is `.env` or starts with `.env.`, and every Wrangler command names an empty file in place of the default `.env` files, so no file of the checkout can send a deploy's token to another address.
   Production deploys only the highest stable release tag, `vX.Y.Z` on `main`'s first-parent history and equal to the package version; a rollback is a new patch release.
-  That gate runs inside the workflow it guards, so it is defense in depth: the real barriers are the release-tags ruleset, under which only the repository's admin role can create, update, or delete a `v*.*.*` tag; the tag's Release run, which a production deploy waits for and which must pass; and `main`'s pull-request rule, one approval and the required checks, which guards what staging runs.
+  That gate runs inside the workflow it guards, so it is defense in depth: the real barriers are the release-tags ruleset, under which only the repository's admin role can create, update, or delete a `v*.*.*` tag; the tag's Release run, which a production deploy waits for and which must pass; and, from step C19, when `main` requires one approval, `main`'s pull-request rule, that approval and the required checks, which guards what staging runs; until then staging keeps its required reviewer.
   The ruleset alone does not guard production's deploy token: a staging run, from `main`, can read it and deploy production ("Where the hosted secrets live", below).
 - A made-up or altered tenant id answers `404` and reaches no Durable Object; an expired id reaches its own object, which answers `404` and writes nothing ([ADR 0013](.context/decisions/0013-tenancy-and-issuer-urls.md)), and so does a valid id that was never provisioned.
 

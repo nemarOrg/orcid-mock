@@ -753,7 +753,7 @@ jobs:
           folder=/orcid-mock-hosted/deploy
           user_agent="orcid-mock-deploy (+https://github.com/nemarOrg/orcid-mock)"
           [[ "${INFISICAL_IDENTITY_ID}" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]] ||
-            fail "The ${ENVIRONMENT_NAME} environment's variable INFISICAL_IDENTITY_ID must be its machine identity's id."
+            fail "The ${ENVIRONMENT_NAME} environment's variable INFISICAL_IDENTITY_ID must be the id of the machine identity orcid-mock."
           [[ "${INFISICAL_PROJECT_SLUG}" =~ ^[a-z0-9][a-z0-9-]{0,63}$ ]] ||
             fail "The ${ENVIRONMENT_NAME} environment's variable INFISICAL_PROJECT_SLUG must be the Infisical project's slug."
           if [ -z "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ] || [ -z "${ACTIONS_ID_TOKEN_REQUEST_TOKEN:-}" ]; then
@@ -828,8 +828,8 @@ jobs:
           # The identity's token lifetimes must be at most 10 minutes, as ADR 0026 sets them; 0 is unlimited.
           body_of "${reply}" | jq -e '(.expiresIn | type == "number") and .expiresIn > 0 and .expiresIn <= 600
             and (.accessTokenMaxTTL | type == "number") and .accessTokenMaxTTL > 0 and .accessTokenMaxTTL <= 600' > /dev/null ||
-            fail "The ${ENVIRONMENT_NAME} machine identity's access token lives longer than 10 minutes; set its lifetime and maximum lifetime to 600 seconds."
-          echo "Logged in to Infisical as the ${ENVIRONMENT_NAME} machine identity."
+            fail "The machine identity orcid-mock's access token lives longer than 10 minutes; set its lifetime and maximum lifetime to 600 seconds."
+          echo "Logged in to Infisical as the machine identity orcid-mock for ${ENVIRONMENT_NAME}."
 
           # Exactly the two names, from this environment's deploy folder, with no import and no reference
           # expanded (Infisical's GET /api/v3/secrets/raw/{secretName}), each into a variable of this shell
@@ -1012,7 +1012,7 @@ jobs:
           folder=/orcid-mock-hosted/deploy
           user_agent="orcid-mock-deploy (+https://github.com/nemarOrg/orcid-mock)"
           [[ "${INFISICAL_IDENTITY_ID}" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]] ||
-            fail "The ${ENVIRONMENT_NAME} environment's variable INFISICAL_IDENTITY_ID must be its machine identity's id."
+            fail "The ${ENVIRONMENT_NAME} environment's variable INFISICAL_IDENTITY_ID must be the id of the machine identity orcid-mock."
           [[ "${INFISICAL_PROJECT_SLUG}" =~ ^[a-z0-9][a-z0-9-]{0,63}$ ]] ||
             fail "The ${ENVIRONMENT_NAME} environment's variable INFISICAL_PROJECT_SLUG must be the Infisical project's slug."
           if [ -z "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ] || [ -z "${ACTIONS_ID_TOKEN_REQUEST_TOKEN:-}" ]; then
@@ -1087,8 +1087,8 @@ jobs:
           # The identity's token lifetimes must be at most 10 minutes, as ADR 0026 sets them; 0 is unlimited.
           body_of "${reply}" | jq -e '(.expiresIn | type == "number") and .expiresIn > 0 and .expiresIn <= 600
             and (.accessTokenMaxTTL | type == "number") and .accessTokenMaxTTL > 0 and .accessTokenMaxTTL <= 600' > /dev/null ||
-            fail "The ${ENVIRONMENT_NAME} machine identity's access token lives longer than 10 minutes; set its lifetime and maximum lifetime to 600 seconds."
-          echo "Logged in to Infisical as the ${ENVIRONMENT_NAME} machine identity."
+            fail "The machine identity orcid-mock's access token lives longer than 10 minutes; set its lifetime and maximum lifetime to 600 seconds."
+          echo "Logged in to Infisical as the machine identity orcid-mock for ${ENVIRONMENT_NAME}."
 
           # Exactly the two names, from this environment's deploy folder, with no import and no reference
           # expanded (Infisical's GET /api/v3/secrets/raw/{secretName}), each into a variable of this shell
