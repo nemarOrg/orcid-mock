@@ -33,7 +33,10 @@ import type {
  * a number, a boolean, or an object, so every setting is `unknown` until checked.
  */
 export interface HostedEnv {
-  /** Absolute http(s) URL of the hosted Worker; a variable, passed at deploy (step C5). */
+  /**
+   * The https URL of the hosted Worker, a variable passed at deploy (step C5); http is allowed only
+   * on a test host: localhost, 127.0.0.1, [::1], or a name under `.test`.
+   */
   PUBLIC_BASE_URL?: unknown;
   /** The operator token (ADR 0015), at least 32 visible ASCII characters; a secret. */
   ADMIN_TOKEN?: unknown;
@@ -57,8 +60,9 @@ export interface HostedEnv {
   PROBE_REPOSITORY_ID?: unknown;
   /**
    * Test-only settings, which production never sets and which are refused unless
-   * `PUBLIC_BASE_URL` is a loopback or `.test` address: an issuer whose keys a test serves, at
-   * `{issuer}/.well-known/jwks` as GitHub's are, and a shorter lifetime and renewal cap.
+   * `PUBLIC_BASE_URL` is a test host (localhost, 127.0.0.1, [::1], or a name under `.test`): an
+   * issuer whose keys a test serves, at `{issuer}/.well-known/jwks` as GitHub's are, and a shorter
+   * lifetime and renewal cap.
    */
   TEST_ONLY_OIDC_ISSUER?: unknown;
   TEST_ONLY_TENANT_TTL_SECONDS?: unknown;
@@ -279,9 +283,9 @@ function isRateLimiter(value: unknown): value is RateLimiterLike {
 }
 
 /**
- * Whether a URL names a test host, which alone may go with test-only settings: loopback, or a name
- * under `.test`, a top-level domain reserved for testing (RFC 6761, section 6.2) that no production
- * hostname can have. A URL that does not parse names none.
+ * Whether a URL names a test host, which alone may go with test-only settings: exactly localhost,
+ * 127.0.0.1, or [::1], or a name under `.test`, a top-level domain reserved for testing (RFC 6761,
+ * section 6.2) that no production hostname can have. A URL that does not parse names none.
  */
 export function isTestHost(url: string): boolean {
   let hostname: string;
