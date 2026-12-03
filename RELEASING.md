@@ -119,7 +119,7 @@ One machine identity in Infisical, `orcid-mock`, serves both hosted environments
 the issuer and discovery address `https://token.actions.githubusercontent.com`;
 the audience `orcid-mock-hosted-deploy`;
 the subject that `gh api repos/nemarOrg/orcid-mock/actions/oidc/customization/sub` gives as `sub_claim_prefix`, copied from that answer, followed by `:environment:hosted-*`, a glob over the environment name only, never over the ids;
-the bound claims `repository_id`, `environment` exactly `hosted-staging` or `hosted-production`, with no glob, so this claim, not the subject, refuses any other `hosted-` environment, `job_workflow_ref` (`nemarOrg/orcid-mock/.github/workflows/deploy-hosted.yml@` and any ref), `event_name` (`workflow_dispatch` or `push`), `ref` (`refs/heads/main`, `refs/heads/feature/issue-137-epic-hosted`, or `refs/tags/v*`, without the Epic C branch once Epic C has merged), and `runner_environment` (`github-hosted`);
+the bound claims `repository_id`, `environment` exactly `hosted-staging` or `hosted-production`, with no glob, so this claim, not the subject, refuses any other `hosted-` environment, `job_workflow_ref` (`nemarOrg/orcid-mock/.github/workflows/deploy-hosted.yml@` and any ref), `event_name` (`workflow_dispatch` or `push`), `ref` (`refs/heads/main` or `refs/tags/v*` only), and `runner_environment` (`github-hosted`);
 an access token lifetime and maximum lifetime of 600 seconds, which the deploy checks, and a limit of 2 uses, the two reads, because the instance's revoke route needs no authorization and so uses none;
 and membership, with the built-in Viewer role, of the Infisical project `orcid-mock-hosted` only, and of no other project, the NEMAR project included, with the organization role No Access.
 Its claims are the union of both environments', so GitHub's deployment policies alone, with a required reviewer while an environment keeps one, decide which ref reaches which environment, and loosening either environment's policies would let its jobs log in with no change in Infisical.
@@ -137,7 +137,7 @@ Viewer reads every environment and folder of its project, so a staging deploy jo
 
 Like the `release` environment ([ADR 0022](.context/decisions/0022-release-without-approval.md)), neither hosted environment needs a reviewer ([ADR 0027](.context/decisions/0027-hosted-deploys-without-approval.md)): production loses its reviewer in step C9, before `v1.2.0`'s tag, and staging lost its reviewer in step C19 on 2026-12-03, the same day the owner decided that `main` requires no approval ([ADR 0029](.context/decisions/0029-no-required-approval-on-main.md)).
 Both keep "Allow administrators to bypass configured protection rules" off, because a hosted deploy writes to an account that other projects share; the workflow refuses to deploy through either one otherwise, and refuses staging without a reviewer while it still admits the Epic C branch.
-What staging runs is then guarded by `main`'s pull-request rule, and what production runs by the tag ruleset and the tag's Release run; ADR 0027 states the residuals.
+What staging runs is then guarded by `main`'s pull-request rule with 0 required approvals and its required status checks, and what production runs by the tag ruleset and the tag's Release run; ADR 0027 states the residuals.
 
 ### How a deploy runs
 
@@ -151,8 +151,8 @@ What staging runs is then guarded by `main`'s pull-request rule, and what produc
   It logs the rule types, the reviewer count, the policies' names, and the ruleset's name, enforcement, and rule types, and before any of this checks its own comparisons on fixed answers, so a broken comparison refuses every deploy.
   Every run, a dry run's included, also fails while a repository or organization variable named `CREATION_ENABLED`, `SERVING_ENABLED`, `HOSTED_ALLOWED_OWNER_IDS`, `INFISICAL_IDENTITY_ID`, or `INFISICAL_PROJECT_SLUG` exists, naming the variable and never its value, because a deploy job would read it where its environment has none.
   A dry run only reports what that check would find.
-- **Staging** is a hand dispatch from the Epic C branch until it merges, and from `main` after, once the staging policy is `main` alone and the Epic C branch is removed from the identity's `ref` claim, and both tokens rotated:
-  `gh workflow run deploy-hosted.yml --repo nemarOrg/orcid-mock --ref feature/issue-137-epic-hosted -f environment=staging`, or `--ref main`.
+- **Staging** is a hand dispatch from `main` only:
+  `gh workflow run deploy-hosted.yml --repo nemarOrg/orcid-mock --ref main -f environment=staging`.
   The run waits for the `hosted-staging` reviewer while staging has one, then deploys; nothing deploys staging on a push to `main`.
 - **Production** deploys from a release tag `vX.Y.Z`, in digits only; a prerelease tag such as `v1.2.0-rc.1` starts nothing.
   Pushing the tag starts the Release workflow and, beside it, `deploy-hosted.yml`, whose gate requires that the run's commit is a first-parent commit of `main`, that the tag is `v` and `package.json`'s version, and that it is the highest such tag in the repository: production runs only the highest stable release, and a rollback is a new patch release.
@@ -185,7 +185,7 @@ Real deploys to one environment queue behind each other in that environment's gr
 A tag's run that is still waiting for its Release run holds no place in the group, so it does not block a flip, and when it deploys it passes the switch as the owner set it; leave it running.
 For production, dispatch on the current release tag, the highest `vX.Y.Z`, whose Release run has already passed:
 `gh workflow run deploy-hosted.yml --repo nemarOrg/orcid-mock --ref vX.Y.Z -f environment=production`.
-For staging, set the variable with `--env hosted-staging` and dispatch with `-f environment=staging` and `--ref feature/issue-137-epic-hosted` until Epic C merges, then `--ref main`.
+For staging, set the variable with `--env hosted-staging` and dispatch with `-f environment=staging` and `--ref main`.
 The switch takes effect at once, because the immediate code update restarts every Durable Object on the new version.
 The deploy job logs the values it passed, `CREATION_ENABLED=... SERVING_ENABLED=...`, in its "Read the kill switches" step.
 
@@ -227,7 +227,7 @@ The registry and the logs name owners by pseudonym only, never by id: once the o
 
 Each deploy token expires one year after its creation; a dated issue in this repository, opened when the token is created (steps C6 and C9), reminds the owner 30 days before.
 Rotate it then, and at once on any suspicion that it was exposed; a suspected compromise of either hosted deploy job rotates both tokens.
-Rotate both tokens whenever the identity's binding changes, because it reads both (removing the Epic C branch from its `ref` claim after Epic C merges is such a change), and whenever the administrators of the Infisical instance, of its organization, or of the deploy project change, because each of them can read both:
+Rotate both tokens whenever the identity's binding changes, because it reads both (removing the Epic C branch from its `ref` claim was such a change, and both tokens were rotated for it on 2026-12-03), and whenever the administrators of the Infisical instance, of its organization, or of the deploy project change, because each of them can read both:
 
 1. Create its replacement in Cloudflare with the same policy: the `Editor` role on that one Worker, no zone permission, expiring one year after its creation.
 2. Store it as `CLOUDFLARE_API_TOKEN` in `orcid-mock-hosted`'s environment for it (`dev` for staging, `prod` for production), folder `/orcid-mock-hosted/deploy`, pasting the value into Infisical's dashboard, never into a command line.
@@ -247,7 +247,7 @@ Rotating `TENANT_ID_KEY` cuts off every tenant and resets every creator's quota 
 
 ### The probe
 
-[`probe-hosted.yml`](.github/workflows/probe-hosted.yml) runs [`scripts/probe-hosted.sh`](scripts/probe-hosted.sh) every 6 hours for each Worker whose repository variable is set, and by hand with `gh workflow run probe-hosted.yml --repo nemarOrg/orcid-mock -f environment=staging` (or `production`, the default; add `--ref feature/issue-137-epic-hosted` until Epic C merges).
+[`probe-hosted.yml`](.github/workflows/probe-hosted.yml) runs [`scripts/probe-hosted.sh`](scripts/probe-hosted.sh) every 6 hours for each Worker whose repository variable is set, and by hand with `gh workflow run probe-hosted.yml --repo nemarOrg/orcid-mock -f environment=staging` (or `production`, the default).
 It holds no secret: it creates a tenant with the job's GitHub Actions OpenID Connect token, whose audience is the Worker's name, loads the starter fixture, runs the conformance suite against the tenant with `CONFORMANCE_REQUIRE_ITEMS=1`, and checks that a made-up tenant id answers `404`.
 Its last step, [`scripts/probe-hosted-delete.sh`](scripts/probe-hosted-delete.sh), runs whether or not the probe passed (`if: always()`): it checks that `/policy` answers `200`, then deletes the tenant with `DELETE {base URL}/__admin/tenant` and its admin token, expecting `204` and retrying once after no answer or a server error, and fails the run otherwise; only when that deletion fails does the tenant hold its place until it expires.
 Run from `main`, the probe creates in a reserved pool of 2 live tenants and 8 creations a day that nothing else can use, with a burst guard of its own and without the hourly quota per repository, so no other creation, `nemarOrg`'s and this repository's included, can lock it out; a pool tenant lives 1 hour, which no renewal extends, so one scheduled run holds a place at a time and the other is for a dispatched run (ADR 0024).
