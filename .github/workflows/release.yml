@@ -536,7 +536,7 @@ jobs:
           no-cache: true
       # The Node 24 that ci.yml pins; no registry-url, so no .npmrc that expects a token, and no
       # cache, which a publishing job must not restore.
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24.22.3"
           package-manager-cache: false
