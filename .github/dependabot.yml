@@ -47,6 +47,10 @@ updates:
         versions: [">=4.117.0"]
       - dependency-name: miniflare
         versions: [">=5.0.0"]
+      # hono 5 removed `routePath` from the request, which src/app.ts uses. Lift this with the
+      # migration to hono 5.
+      - dependency-name: hono
+        versions: [">=5.0.0"]
 
   - package-ecosystem: bun
     directory: /clients/node
