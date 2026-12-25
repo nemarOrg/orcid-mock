@@ -127,6 +127,8 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-02T17:09-08:00 | Hosted deploys run without the owner's approval in both environments; per lead-ad-1 this needs advisor consult 5 and a re-plan first | owner | Q16, 2026-12-02 |
 | 2026-12-02T17:27-08:00 | Both environments deploy without approval; one Infisical project and identity kept (staging reads production's token, accepted); one required approval on every PR into main; the two admin-write apps kept as a residual | owner | OQ1-OQ3 after advisor consult 5 |
 | 2026-12-03T00:31-08:00 | QM1: no machine account and no required approval on main; the manager keeps working through the owner's admin credential; CI and review panels stay the gate (replaces OQ2 and QC2's machine-account condition and CP5's condition for C9) | owner | owner answer 2026-12-03 |
+| 2026-12-25T15:44-08:00 | Resume the track; prune the repository, leave no dependency PRs open, and add the #90 request to 1.2.0 | owner | owner, 2026-12-25 session |
+| 2026-12-25T15:44-08:00 | Hono 5 stays out of 1.2.0 (major version before a release); A5.10 runs at worker tier | manager | widened scope |
 
 ## Log
 
@@ -462,3 +464,5 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-03T00:50-08:00 | lead-c23-1 merged into the plan: card C24 removes the Epic C branch path from the deploy gate before 1.2.0; C8 depends on it |
 | 2026-12-03T00:56-08:00 | C23 done: #187 squash-merged as 412b33d; C24 dispatched, issue #188 |
 | 2026-12-03T01:18-08:00 | C24 done: #189 squash-merged as d091fea; staging redeployed from main to prove the new gate |
+| 2026-12-25T15:43-08:00 | budget reset (daily): Agents today was 26 |
+| 2026-12-25T15:44-08:00 | taken over on yahyas-mcm (no claude process on mba, lease expired); merged epic branches issue-85 (ba2c9a8) and issue-137 (9aaa6c8) deleted from the remote; #219 and #220 opened; A5.10 and C25 dispatched |

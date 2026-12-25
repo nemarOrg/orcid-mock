@@ -19,8 +19,8 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | Manager id | mba-claude-opus |
 | State | running |
 | Cadence | 30m with workers running, 60m waiting on people |
-| Last tick | 2026-12-02T21:52-08:00 |
-| Next tick | 2026-12-02T10:27-08:00 |
+| Last tick | 2026-12-25T15:43-08:00 |
+| Next tick | 2026-12-25T16:13-08:00 |
 | Stop when | every step done, or all remaining work waits on the owner |
 | Created | 2026-11-28T14:33-08:00 |
 
@@ -47,7 +47,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 
 | Item | Limit | Used | Resets | Notes |
 |---|---|---|---|---|
-| Agents today | 100 | 26 | daily | owner raised to 100 for 2026-12-01 (in session, 13:5x); standing daily limit 60 |
+| Agents today | 100 | 2 | daily | owner raised to 100 for 2026-12-01 (in session, 13:5x); standing daily limit 60 |
 | Agents this wave | 15 | 0 | wave | template default; no named waves in this plan (D13); applies only if a checkpoint names one |
 | Advisor consults | 10 | 5 | never | whole plan; lead tier, or Fable on the plan's frontier triggers (section 0.6); each also spends Agents today |
 
@@ -93,7 +93,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | C4 | [Security review, threat model, policy](../orcid-mock-plan/.context/plans/production/cards/C4.md) | - | lead | network | claude-opus | done | C3, C5 | 154 | r1 fix first; fix round verified by manager; policy approved by owner (Q10) | 2026-12-01T11:24 | - | merged into epic c7916a9 (#154); open findings tracked in C10-C13, A5.9; CP5 waits for them and a delta security review |
 | C6 | [Owner: Cloudflare, two environments, keys, DNS](../orcid-mock-plan/.context/plans/production/cards/C6.md) | - | - | owner | - | done | C5 | - | - | 2026-12-01T11:24 | - | done 2026-12-02: deploys via Infisical, Worker secrets, probe, drill (503), HSTS, rate rule, billing alert; token reach verified by manager (see log); namespace listing left to the owner |
 | C7 | [Epic C final PR: seam review](../orcid-mock-plan/.context/plans/production/cards/C7.md) | - | reviewer | network | claude-opus | done | C4, C6, C10, C11, C12, C13, C14, C15, C16, C17 | 177 | seam review ready-with-fixes; fixes in C20; token reach verified by manager | 2026-12-02T20:19-08:00 | 3h | merged #177 into main (3a2bcb9, regular merge); 18 child issues closed |
-| C8 | [Release cut 1.2.0](../orcid-mock-plan/.context/plans/production/cards/C8.md) | - | worker-light | network | - | todo | C7, C21, C22, C23, C24, A5.7, A5.9, A5.10 | - | - | - | 2h | issue #145; waits only on A5.10 (not before 2026-12-05) |
+| C8 | [Release cut 1.2.0](../orcid-mock-plan/.context/plans/production/cards/C8.md) | - | worker-light | network | - | todo | A5.10, C25 | - | - | - | 2h | issue #145; waits on A5.10 and C25 |
 | C9 | [Owner: tag v1.2.0, production deploy](../orcid-mock-plan/.context/plans/production/cards/C9.md) | - | - | owner | - | todo | C8 | - | - | - | - | issue #146; Worker secrets already set; owner removes production reviewer and pushes v1.2.0 (or asks the manager) |
 | A1.4 | [Bounded fixture validation (ADR 0016)](../orcid-mock-plan/.context/plans/production/cards/A1.4.md) | - | worker-hard | network | claude-worker | done | P0 | 100 | r1 code+comments/tests/errors 7 fixed; r2 clean | 2026-11-28T19:11-08:00 | 1d | merged to main; synced into epic c30407c |
 | B3.1 | [Both stores agree on the refresh-token index](../orcid-mock-plan/.context/plans/production/cards/B3.1.md) | - | worker | network | claude-worker | done | B3 | 104 | r1 dispatched 00:06, merged 00:07 before it returned (breach, lead-b6-1); rev-B3.1-post converged 2026-11-30 | 2026-11-28T23:07-08:00 | 4h | merged into epic branch |
@@ -111,7 +111,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | C12 | [A tenant deletes itself](../orcid-mock-plan/.context/plans/production/cards/C12.md) | - | worker-light | network | claude-worker | done | C10 | 164 | - | 2026-12-01T16:47-08:00 | 4h | merged #164 into Epic C (c3c3147, 1258 pass, 16/16); manager verified round 1 (deleted flag, QP3 text) |
 | C13 | [Hosted hardening](../orcid-mock-plan/.context/plans/production/cards/C13.md) | - | worker | network | claude-worker | done | C10, C11 | 163 | - | 2026-12-01T16:47-08:00 | 4h | merged #163 into Epic C (b142e6e, 1249 pass, 16/16); manager verified L1 gate refusal of repo/org vars |
 | A5.9 | [Dependency round](../orcid-mock-plan/.context/plans/production/cards/A5.9.md) | - | worker-light | network | claude-worker | done | - | 161 | r1 merge, 4 follow-ups | 2026-12-01T11:55 | 2h | merged a8e523e (#161) |
-| A5.10 | [Dependency follow-ups after A5.9](../orcid-mock-plan/.context/plans/production/cards/A5.10.md) | - | worker-light | network | - | todo | - | - | - | - | 4h | not before 2026-12-05 (cross-spawn 7.1.0 cooldown); then create its issue and dispatch; C8 depends on it |
+| A5.10 | [Dependency follow-ups after A5.9](../orcid-mock-plan/.context/plans/production/cards/A5.10.md) | - | worker | network | claude-worker | active | - | - | - | 2026-12-25T15:44 | 4h | issue #219; widened to the 14 Dependabot PRs; hono 5 stays out of 1.2.0 |
 | C14 | [Self-delete ordering and the delisting note](../orcid-mock-plan/.context/plans/production/cards/C14.md) | - | worker-light | network | claude-worker | done | C12 | 166 | - | 2026-12-01T18:41-08:00 | 4h | merged #166 into Epic C (e10db99, 1261 pass); lead-c14-1 residual recorded |
 | C15 | [Hosted secrets in Infisical](../orcid-mock-plan/.context/plans/production/cards/C15.md) | - | worker | network | claude-worker | done | C14 | 168 | - | 2026-12-02T09:47-08:00 | 8h | merged #168 into Epic C; manager verified round 1 (use limit 2, revoke message, QI9, Cloudflare audit review) |
 | C16 | [Two deploy projects in the docs](../orcid-mock-plan/.context/plans/production/cards/C16.md) | - | worker-light | network | claude-worker | done | C15 | 170 | - | 2026-12-02T11:31-08:00 | 4h | merged #170 into Epic C; manager verified round 1 |
@@ -123,6 +123,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | C22 | [Hosted service refuses an http base URL](../orcid-mock-plan/.context/plans/production/cards/C22.md) | - | worker-light | network | claude-worker | done | C21 | 185 | r1 panel 2: no defect; lows and nits fixed; manager verified round 1 | 2026-12-02T23:28-08:00 | 4h | merged #185 into main (0814802, 1274 pass, checks green); patch note: router.ts:870 and tests/helpers/oidc-issuer.ts:7 comments still say loopback |
 | C23 | [ADR 0029: no required approval, no machine account](../orcid-mock-plan/.context/plans/production/cards/C23.md) | - | worker-light | network | claude-worker | done | C19 | 187 | r1 one reviewer: 4 medium, 6 low fixed; manager verified | 2026-12-03T00:34-08:00 | 4h | merged #187 into main (412b33d) |
 | C24 | [Gate admits staging from main only](../orcid-mock-plan/.context/plans/production/cards/C24.md) | - | worker-light | network | claude-worker | done | C23 | 189 | r1 panel 2: nothing blocking; helper collapsed, comments, 2 staging fixtures; manager verified | 2026-12-03T00:56-08:00 | 4h | merged #189 into main (d091fea); staging redeploy from main dispatched |
+| C25 | Deploy-time BASELINE_JSON and ./worker export | - | worker-hard | network | claude-worker | active | - | - | - | 2026-12-25T15:44 | 1.5d | issue #220; ships in 1.2.0 |
 
 ## Questions
 
@@ -226,3 +227,5 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | a24-review-fix | reviewer | - | Opus medium | A2.4 | 2026-11-30T08:32 | done |
 | a42-worker | implementer | claude-worker | Haiku max | A4.2 | 2026-11-30T08:39 | done |
 | a42-review | reviewer | - | Opus medium | A4.2 | 2026-11-30T08:48 | done |
+| impl-A5-10 | implementer | claude-worker | Opus medium | A5.10 | 2026-12-25T15:44 | active |
+| impl-baseline | implementer | claude-worker | Opus xhigh | C25 | 2026-12-25T15:44 | active |
