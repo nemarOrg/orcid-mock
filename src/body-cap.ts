@@ -18,8 +18,7 @@ export interface BodyCapOptions {
 }
 
 type Capped =
-  | { ok: true; bytes: Uint8Array<ArrayBuffer> }
-  | { ok: false; reason: "too_large" | "unreadable" };
+  { ok: true; bytes: Uint8Array<ArrayBuffer> } | { ok: false; reason: "too_large" | "unreadable" };
 
 /**
  * The body read to its end, or a refusal: `too_large` as soon as it passes `maxBytes`, which
