@@ -5,7 +5,7 @@
 // turns each method into one request to that object, where the real store runs on real storage.
 // Nothing here implements Store in Bun. Each case gets a fresh object, named at random.
 //
-// Miniflare 4 is used on purpose, as in tests/worker.test.ts: the Miniflare 5 alpha's
+// Miniflare 4 is used on purpose, as in tests/worker.test.ts: Miniflare 5's
 // `dispatchFetch` fails under Bun (.memory/miniflare5-dispatchfetch-under-bun.md).
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
