@@ -485,3 +485,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-25T17:11-08:00 | real staging deploy from main ff732b3: success (51875518159), token works with Wrangler 4.176.0; / and /policy 200, unknown tenant 404; probe 51875623629 |
 | 2026-12-25T17:27-08:00 | C8 PR #229 at 1cd3ebc, both dry runs green; r1 dispatched; patch note: tests/hosted-quotas.test.ts:584 can hit SQLITE_IOERR_VNODE on macOS under load |
 | 2026-12-25T17:34-08:00 | C8 r1 in: all accepted |
+| 2026-12-25T17:44-08:00 | C8 done: #229 squash-merged as 7947b8d94ebf82930ac86e0d8dd19678823d2ebc; release dry run 51878401255 green on its head; the tag waits for the owner |
