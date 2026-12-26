@@ -94,6 +94,10 @@ const BASELINE_COUNTERS_KEY = "baseline/counters";
 const BASELINE_USER_PREFIX = "baseline/user/";
 const BASELINE_CLIENT_PREFIX = "baseline/client/";
 const BASELINE_INDEX_WIDTH = 8;
+// The SHA-256 digest of the deploy-time baseline last loaded (ADR 0030). It is outside
+// BASELINE_PREFIX, so `setBaseline`, the admin upload, replaces the baseline and keeps it. A store
+// without it is one no deploy-time baseline was ever loaded into, so it needs no migration.
+const DEPLOY_BASELINE_KEY = "deploy_baseline_sha256";
 
 /** The most expired codes, or sessions, that one putCode, or putSession, deletes. */
 const SWEEP_LIMIT = 100;
@@ -635,34 +639,53 @@ export class DurableObjectStore implements Store {
   }
 
   async setBaseline(snapshot: Snapshot): Promise<void> {
-    this.#storage.transactionSync(() => {
-      this.#all("DELETE FROM meta WHERE key >= ? AND key < ?", ...prefixRange(BASELINE_PREFIX));
-      this.#setMeta(BASELINE_COUNTERS_KEY, {
-        next_put_code: snapshot.next_put_code,
-        next_mint_seq: snapshot.next_mint_seq,
-      });
-      snapshot.users.forEach((user, index) => {
-        this.#write(
-          `baseline user ${user.orcid}`,
-          JSON.stringify(user),
-          "INSERT INTO meta (key, value) VALUES (?, ?)",
-          baselineKey(BASELINE_USER_PREFIX, index),
-        );
-      });
-      snapshot.clients.forEach((client, index) => {
-        this.#write(
-          `baseline client ${client.client_id}`,
-          JSON.stringify(client),
-          "INSERT INTO meta (key, value) VALUES (?, ?)",
-          baselineKey(BASELINE_CLIENT_PREFIX, index),
-        );
-      });
-      this.#restoreBaseline();
+    this.#storage.transactionSync(() => this.#replaceBaseline(snapshot));
+  }
+
+  /**
+   * Loads the baseline a deploy configured, as `setBaseline` does, unless `digest`, the digest of
+   * its text, is the one stored by the last such load: then it changes nothing and returns false.
+   * The comparison, the baseline, the reset, and the new digest are one transaction, so storage
+   * never holds the digest of one baseline with the users of another (ADR 0030).
+   * Not part of `Store`: only the self-hosted Worker has a deploy-time baseline.
+   */
+  loadDeployBaseline(snapshot: Snapshot, digest: string): boolean {
+    return this.#storage.transactionSync(() => {
+      if (this.#getMetaText(DEPLOY_BASELINE_KEY) === JSON.stringify(digest)) return false;
+      this.#setMeta(DEPLOY_BASELINE_KEY, digest);
+      this.#replaceBaseline(snapshot);
+      return true;
     });
   }
 
   async reset(): Promise<void> {
     this.#storage.transactionSync(() => this.#restoreBaseline());
+  }
+
+  /** Stores the snapshot as the baseline and resets to it. Runs inside the caller's transaction. */
+  #replaceBaseline(snapshot: Snapshot): void {
+    this.#all("DELETE FROM meta WHERE key >= ? AND key < ?", ...prefixRange(BASELINE_PREFIX));
+    this.#setMeta(BASELINE_COUNTERS_KEY, {
+      next_put_code: snapshot.next_put_code,
+      next_mint_seq: snapshot.next_mint_seq,
+    });
+    snapshot.users.forEach((user, index) => {
+      this.#write(
+        `baseline user ${user.orcid}`,
+        JSON.stringify(user),
+        "INSERT INTO meta (key, value) VALUES (?, ?)",
+        baselineKey(BASELINE_USER_PREFIX, index),
+      );
+    });
+    snapshot.clients.forEach((client, index) => {
+      this.#write(
+        `baseline client ${client.client_id}`,
+        JSON.stringify(client),
+        "INSERT INTO meta (key, value) VALUES (?, ?)",
+        baselineKey(BASELINE_CLIENT_PREFIX, index),
+      );
+    });
+    this.#restoreBaseline();
   }
 
   /**
