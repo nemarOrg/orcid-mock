@@ -226,7 +226,14 @@ describe("BASELINE_JSON is the baseline", () => {
       }
       const loads = await loggedLines(worker, isLoadLine);
       expect(loads).toHaveLength(1);
-      expect(JSON.parse(loads[0] ?? "")).toMatchObject({ level: "info", users: 2, clients: 1 });
+      // The whole line: a field added to it would have to be shown here to hold nothing secret.
+      expect(JSON.parse(loads[0] ?? "")).toEqual({
+        ts: expect.any(String),
+        level: "info",
+        event: "deploy_baseline_loaded",
+        users: 2,
+        clients: 1,
+      });
 
       // Its users and its client, and none of the starter's.
       expect(await names(worker)).toEqual(namesOf(FIRST));
@@ -238,6 +245,16 @@ describe("BASELINE_JSON is the baseline", () => {
       await admin(worker, "POST", "/__admin/users", user("Created"));
       expect(await admin(worker, "POST", "/__admin/reset")).toMatchObject({ users: 2, clients: 1 });
       expect(await names(worker)).toEqual(namesOf(FIRST));
+
+      // Nothing the load or the requests above logged holds a client secret or a user's name.
+      const logs = worker.logs.join("\n");
+      expect(logs).toContain('"path":"/oauth/token"');
+      for (const secret of [
+        ...FIRST.clients.map((item) => item.client_secret),
+        ...namesOf(FIRST),
+      ]) {
+        expect(logs).not.toContain(secret);
+      }
     });
     expect(await storedDigest(persistDir)).toBe(sha256(JSON.stringify(FIRST)));
   });
@@ -318,6 +335,19 @@ describe("a baseline the operator uploads while BASELINE_JSON is set", () => {
     await withWorker(persistDir, JSON.stringify(SECOND), async (worker) => {
       expect(await names(worker)).toEqual(namesOf(SECOND));
     });
+  });
+
+  test("gives way to the same users with other whitespace, which is another value", async () => {
+    const persistDir = await newStorage();
+    await withWorker(persistDir, JSON.stringify(FIRST), async (worker) => {
+      await admin(worker, "PUT", "/__admin/baseline", UPLOADED);
+    });
+    const spaced = JSON.stringify(FIRST, null, 2);
+    await withWorker(persistDir, spaced, async (worker) => {
+      expect(await names(worker)).toEqual(namesOf(FIRST));
+      expect(await clientIds(worker)).toEqual(["APP-FIRST"]);
+    });
+    expect(await storedDigest(persistDir)).toBe(sha256(spaced));
   });
 });
 
@@ -436,6 +466,19 @@ describe("a BASELINE_JSON the Worker refuses", () => {
       withClient({ ...marked, name: "x".repeat(WORKER_CAP) }),
       /is larger than 2097152 bytes/,
     ],
+    [
+      "is over the size limit in bytes, though not in characters",
+      withClient({ ...marked, name: "\u00e9".repeat(WORKER_CAP / 2) }),
+      /is larger than 2097152 bytes/,
+    ],
+    [
+      "has a put-code with no room above it",
+      withUser({
+        ...user(MARKER),
+        keywords: [{ put_code: Number.MAX_SAFE_INTEGER, content: MARKER, visibility: "public" }],
+      }),
+      /wrong at users\[2\]\.keywords\[0\]\.put_code,/,
+    ],
     ["is an object, not text", { clients: [marked], users: [] }, /is an object, not text/],
     ["is an array, not text", [MARKER], /is an array, not text/],
     ["is a number, not text", MARKED_NUMBER, /is a number, not text/],
@@ -514,27 +557,44 @@ describe("a BASELINE_JSON that fails while it is loaded", () => {
     return file("x".repeat(WORKER_CAP - file("").length));
   }
 
-  test("too large for a row: a 500 that shows none of it, and new storage is left empty", async () => {
-    const persistDir = await newStorage();
-    await withWorker(persistDir, tooLargeToStore(), async (worker) => {
-      const response = await worker.fetch("/__admin/health");
-      expect(response.status).toBe(500);
-      const text = await response.text();
-      expect(text).toContain("The BASELINE_JSON binding holds a user or client too large");
-      await loggedLines(worker, (line) => line.includes('"event":"misconfigured"'));
-      for (const shown of [text, ...worker.logs]) {
-        expect(shown).not.toContain(MARKER);
-        expect(shown).not.toContain("0000-0002-1825-0097");
-      }
+  /**
+   * A valid file whose one client fits its baseline row and not its own, which holds the client_id
+   * twice, as a column and in the record: over half of that same limit.
+   */
+  const tooLargeToRestore = () =>
+    JSON.stringify({
+      clients: [{ ...marked, client_id: `${MARKER}${"x".repeat(1_200_000)}`, name: "Long" }],
+      users: [{ ...user(MARKER), orcid: "0000-0002-1825-0097" }],
     });
-    // A store with a schema and no baseline would skip the starter users.
-    await withWorker(persistDir, undefined, async (worker) => {
-      expect(await names(worker)).toEqual(namesOf(STARTER_USERS_FILE));
-    });
-  });
+
+  test.each([
+    ["a user, in the baseline", tooLargeToStore],
+    ["a client, on the reset to it", tooLargeToRestore],
+  ])(
+    "too large for a row (%s): a 500 that shows none of it, and new storage is left empty",
+    async (_label, value) => {
+      const persistDir = await newStorage();
+      await withWorker(persistDir, value(), async (worker) => {
+        const response = await worker.fetch("/__admin/health");
+        expect(response.status).toBe(500);
+        const text = await response.text();
+        expect(text).toContain("The BASELINE_JSON binding holds a user or client too large");
+        await loggedLines(worker, (line) => line.includes('"event":"misconfigured"'));
+        for (const shown of [text, ...worker.logs]) {
+          expect(shown).not.toContain(MARKER);
+          expect(shown).not.toContain("0000-0002-1825-0097");
+        }
+      });
+      // A store with a schema and no baseline would skip the starter users.
+      await withWorker(persistDir, undefined, async (worker) => {
+        expect(await names(worker)).toEqual(namesOf(STARTER_USERS_FILE));
+      });
+    },
+  );
 
   // SQLite itself refuses the write, at the digest and then at the last of the users, so each half
-  // is seen to fail after the other could have been written.
+  // is seen to fail after the other could have been written. Its message carries the marker, as one
+  // that quoted the value would.
   test.each([
     ["the digest", `INSERT ON meta WHEN NEW.key = '${DIGEST_KEY}'`],
     ["the digest", `UPDATE ON meta WHEN NEW.key = '${DIGEST_KEY}'`],
@@ -544,15 +604,30 @@ describe("a BASELINE_JSON that fails while it is loaded", () => {
     const { persistDir } = await storageWithLiveState();
     const before = await storedRows(persistDir);
     await withDatabase(persistDir, (db) =>
-      db.run(`CREATE TRIGGER refuse BEFORE ${event} BEGIN SELECT RAISE(ABORT, 'refused'); END`),
+      db.run(`CREATE TRIGGER refuse BEFORE ${event} BEGIN SELECT RAISE(ABORT, '${MARKER}'); END`),
     );
-    const status = await withWorker(persistDir, JSON.stringify(SECOND), async (worker) => {
+    await withWorker(persistDir, JSON.stringify(SECOND), async (worker) => {
       const response = await worker.fetch("/__admin/health");
-      await response.text();
-      return response.status;
+      // An upsert of a key that exists fires the insert trigger too, so every case fails.
+      expect(response.status).toBe(500);
+      const text = await response.text();
+      expect(JSON.parse(text)).toEqual({
+        error: "misconfigured",
+        message:
+          "The BASELINE_JSON binding could not be loaded into Durable Object storage (the value " +
+          "is not shown), so what was stored is unchanged. The next request tries again.",
+      });
+      const failures = await loggedLines(worker, (line) => line.includes("deploy_baseline_failed"));
+      expect(failures.map((line) => JSON.parse(line))).toEqual([
+        {
+          ts: expect.any(String),
+          level: "error",
+          event: "deploy_baseline_failed",
+          error_class: "Error",
+        },
+      ]);
+      expect([text, ...worker.logs].join("\n")).not.toContain(MARKER);
     });
-    // An upsert of a key that exists fires the insert trigger too, so every case fails.
-    expect(status).toBe(500);
     expect(await storedRows(persistDir)).toEqual(before);
 
     // With the fault gone, the next start loads what this one could not.

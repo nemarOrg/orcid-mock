@@ -417,14 +417,19 @@ export class OrcidMockTenant {
       }
     } catch (error) {
       if (isNew) await this.#emptyStorage();
-      // The error names the user or client, which is part of the value, so it is not passed on.
-      if (deploy !== null && error instanceof RecordTooLargeError) {
-        throw new ConfigError(
-          "The BASELINE_JSON binding holds a user or client too large for one row of Durable " +
-            "Object storage (the value is not shown). Make it smaller.",
-        );
-      }
-      throw error;
+      if (deploy === null) throw error;
+      // The error's message can name a user or client, which is part of the value, so only its
+      // class is logged and none of it is passed on.
+      log.error("deploy_baseline_failed", {
+        error_class: error instanceof Error ? error.name : typeof error,
+      });
+      throw new ConfigError(
+        error instanceof RecordTooLargeError
+          ? "The BASELINE_JSON binding holds a user or client too large for one row of Durable " +
+              "Object storage (the value is not shown). Make it smaller."
+          : "The BASELINE_JSON binding could not be loaded into Durable Object storage (the value " +
+              "is not shown), so what was stored is unchanged. The next request tries again.",
+      );
     }
     return store;
   }
