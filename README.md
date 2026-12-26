@@ -998,17 +998,20 @@ orcid-mock follows semantic versioning from `1.0.0`.
 - the public interfaces of the two helpers, `orcid-mock-testing` on npm and on PyPI ([Test helpers](#test-helpers));
 - from `1.1.0` on, the self-hosted Worker's binding `TENANT`, its Durable Object class `OrcidMockTenant`, and the SQLite-backed storage it writes ([ADR 0011](.context/decisions/0011-cloudflare-durable-objects-hosting.md), [ADR 0012](.context/decisions/0012-durable-object-store.md)), and from `1.2.0` on, its optional binding `BASELINE_JSON` ([ADR 0030](.context/decisions/0030-deploy-time-baseline.md)).
 
-The [hosted service](#hosted-service) is not part of that surface: its limits, who may create tenants, and whether it runs at all follow its own policy, which may change without notice ([ADR 0015](.context/decisions/0015-hosted-policy.md)).
+The [hosted service](#hosted-service) is not part of that surface: its limits, who may create tenants, and whether it runs at all follow its own policy, which may change without notice ([ADR 0015](.context/decisions/0015-hosted-policy.md); [`SECURITY.md`, "Hosted service"](SECURITY.md#hosted-service)).
+What the runtime answers to a malformed request, before orcid-mock sees it, is not part of that surface.
 
 An additive change to that surface is a minor version.
 A fidelity correction, which makes the mock answer more like ORCID does, is also a minor version, and the release notes call it out, because a test that relied on the old answer may need a change.
+Refusing a value that an earlier version accepted but could not serve safely is a defect fix: it may come in a minor version, and the release notes call it out ([ADR 0031](.context/decisions/0031-put-code-maximum.md)).
 Anything that breaks the named surface is a major version.
 [`SECURITY.md`](SECURITY.md) says which versions get security fixes, and [`RELEASING.md`](RELEASING.md) how a release is cut.
 
 ### Upgrading to 1.2.0
 
 1.2.0 adds the hosted service (path 4), users at deploy time for the self-hosted Worker (path 3), and that Worker as a package export; the binaries and the image are smaller.
-It has no fidelity correction: apart from the refusal of very large put-codes, the OAuth, OpenID Connect, and record answers to a well-formed request are those of 1.1.0.
+It has no fidelity correction.
+The OAuth, OpenID Connect, and record answers to a well-formed request are those of 1.1.0, apart from the sign-in page and the `HEAD` and `Connection` headers below; the admin API and the users file also refuse very large put-codes.
 The image tag `1` and the Action's `@v1` move to it on their own.
 
 What is new:
@@ -1021,18 +1024,19 @@ What is new:
 - **`orcid-mock/worker`** exports that Worker for a Wrangler project of your own.
   A TypeScript project needs `"moduleResolution": "bundler"` and must leave three stricter options off ([From your own Wrangler project](#from-your-own-wrangler-project)).
 - `createMockApp` from `orcid-mock/bootstrap` takes two more options, both off by default: `fixtureLimits`, the most users and clients the store may hold, and `redirectInterstitial`, the page of [ADR 0025](.context/decisions/0025-hosted-redirect-interstitial.md) in place of a redirect to another machine.
+  It also exports `FixtureLimitError`, which the store throws when a write would pass one of those limits.
 
 What can change for you:
 
 - **A put-code above 2^52** (4503599627370496) is refused, in a users file and in the admin API, as any other invalid field is.
-  1.1.0 accepted one up to 2^53 - 1, and near that end it could run out of numbers for the put-codes it assigns.
-  ORCID's own are far smaller, so this is an orcid-mock choice.
+  1.1.0 accepted one up to 2^53 - 1, but near the end of that range it assigned the same put-code twice, and adding a user could hang the server, so this is a defect fix ([ADR 0031](.context/decisions/0031-put-code-maximum.md)).
+  ORCID's own are far smaller.
 - **The sign-in page** opens with a banner that says it is a test service and not ORCID, and is sent with `Referrer-Policy: no-referrer` and `X-Content-Type-Options: nosniff`.
   Its buttons and form are unchanged, so only a test that compares the whole page needs a change.
 - **The binaries and the image run on Bun 1.5.0**, and so does the package if your Bun is 1.5.0; under Bun 1.4, which it still supports, the package answers these as 1.1.0 did:
   - a request with two `Host` headers is a bare `400` with no body on every route, where the admin API answered `403 {"error":"forbidden_host"}` and other routes, `GET /__admin/health` included, served it;
   - an unknown request method, such as `FOO` or a lowercase `get`, is a `501`, where the connection closed with no answer;
-  - `HEAD /__admin/health` no longer carries a wrong `Content-Length: 0`, and an answer to a `HEAD` carries a `Date`;
+  - a `HEAD` answer no longer carries a wrong `Content-Length: 0`, on any route that sent one, and carries a `Date`;
   - a request with `Connection: close` gets that header back.
 - **Smaller downloads:** a binary is 72 to 94 MB, where it was 89 to 116 MB, and the image is about 52 MB compressed, where it was 62 MB.
   They no longer contain Bun's own command line, so `BUN_BE_BUN=1` does not turn a binary into `bun`.
