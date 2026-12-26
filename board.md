@@ -17,10 +17,10 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | Repo | nemarOrg/orcid-mock |
 | Integration branch | main for Track A; feature/issue-N-epic-worker (Epic B); feature/issue-N-epic-hosted (Epic C) |
 | Manager id | mba-claude-opus |
-| State | running |
+| State | done |
 | Cadence | 30m with workers running, 60m waiting on people |
-| Last tick | 2026-12-25T20:26-08:00 |
-| Next tick | 2026-12-25T21:26-08:00 |
+| Last tick | 2026-12-25T20:55-08:00 |
+| Next tick | - |
 | Stop when | every step done, or all remaining work waits on the owner |
 | Created | 2026-11-28T14:33-08:00 |
 
@@ -94,7 +94,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | C6 | [Owner: Cloudflare, two environments, keys, DNS](../orcid-mock-plan/.context/plans/production/cards/C6.md) | - | - | owner | - | done | C5 | - | - | 2026-12-01T11:24 | - | done 2026-12-02: deploys via Infisical, Worker secrets, probe, drill (503), HSTS, rate rule, billing alert; token reach verified by manager (see log); namespace listing left to the owner |
 | C7 | [Epic C final PR: seam review](../orcid-mock-plan/.context/plans/production/cards/C7.md) | - | reviewer | network | claude-opus | done | C4, C6, C10, C11, C12, C13, C14, C15, C16, C17 | 177 | seam review ready-with-fixes; fixes in C20; token reach verified by manager | 2026-12-02T20:19-08:00 | 3h | merged #177 into main (3a2bcb9, regular merge); 18 child issues closed |
 | C8 | [Release cut 1.2.0](../orcid-mock-plan/.context/plans/production/cards/C8.md) | - | worker | network | claude-worker | done | A5.10, A5.11, C25 | 229 | r1 comments: 2 Important, 5 Suggestions, all fixed; final text read by manager | 2026-12-25T17:10 | 2h | merged 7947b8d94ebf82930ac86e0d8dd19678823d2ebc |
-| C9 | [Owner: tag v1.2.0, production deploy](../orcid-mock-plan/.context/plans/production/cards/C9.md) | - | - | owner | - | owner | C8 | - | - | 2026-12-25T20:28-08:00 | - | deployed (run 51896761661); owner sets HOSTED_HOSTNAME_PRODUCTION, then the production probe; then close #146, #70 |
+| C9 | [Owner: tag v1.2.0, production deploy](../orcid-mock-plan/.context/plans/production/cards/C9.md) | - | - | owner | - | done | C8 | - | - | 2026-12-25T20:28-08:00 | - | 1.2.0 released, hosted production live, probe 51899484659 green |
 | A1.4 | [Bounded fixture validation (ADR 0016)](../orcid-mock-plan/.context/plans/production/cards/A1.4.md) | - | worker-hard | network | claude-worker | done | P0 | 100 | r1 code+comments/tests/errors 7 fixed; r2 clean | 2026-11-28T19:11-08:00 | 1d | merged to main; synced into epic c30407c |
 | B3.1 | [Both stores agree on the refresh-token index](../orcid-mock-plan/.context/plans/production/cards/B3.1.md) | - | worker | network | claude-worker | done | B3 | 104 | r1 dispatched 00:06, merged 00:07 before it returned (breach, lead-b6-1); rev-B3.1-post converged 2026-11-30 | 2026-11-28T23:07-08:00 | 4h | merged into epic branch |
 | A1.5 | [npm scope @nemar-org (ADR 0017)](../orcid-mock-plan/.context/plans/production/cards/A1.5.md) | - | worker | network | claude-worker | done | A4.1 | 109 | r1 code+tests clean, comments 1 Imp+5 Sugg fixed; r2 comments 2 Sugg fixed; manager-verified final 2-line nits | 2026-11-29T17:15-08:00 | 4h | merged 275c8ad; post-merge scope grep shows only ADRs 0005/0008/0010 |

@@ -491,3 +491,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-25T20:28-08:00 | v1.2.0 pushed on 7947b8d at the owner's word |
 | 2026-12-25T20:37-08:00 | Release 51896761800 success: npm (both), PyPI, ghcr 1.2.0/1/latest, 9 release assets; notes applied; ADR 0031 acceptance PR opened |
 | 2026-12-25T20:51-08:00 | hosted production live from v1.2.0; the variable for its probe waits on the owner (QC2) |
+| 2026-12-25T20:55-08:00 | C9 done: first production probe green; #146 and #70 closed; the plan is complete |
