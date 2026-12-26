@@ -466,3 +466,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-03T01:18-08:00 | C24 done: #189 squash-merged as d091fea; staging redeployed from main to prove the new gate |
 | 2026-12-25T15:43-08:00 | budget reset (daily): Agents today was 26 |
 | 2026-12-25T15:44-08:00 | taken over on yahyas-mcm (no claude process on mba, lease expired); merged epic branches issue-85 (ba2c9a8) and issue-137 (9aaa6c8) deleted from the remote; #219 and #220 opened; A5.10 and C25 dispatched |
+| 2026-12-25T16:01-08:00 | A5.10 PR #221 verified at fe58f3c: scope, 16 checks, action pins equal their tags; local suite differs only under Bun 1.5.0 (duplicate Host answered 400 by Bun itself); r1 review dispatched (code, comments) |
