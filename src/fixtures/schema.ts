@@ -24,6 +24,13 @@ export const MAX_RECORD_VALUES = 5000;
  */
 export const MAX_ISSUES = 100;
 
+/**
+ * The largest put-code a fixture or an admin request may give: 2^52, half of the safe integers.
+ * The put-codes the mock assigns count up from the largest in the baseline, so this leaves more
+ * than any mock can draw before two of them would be the same number. ORCID's own are far smaller.
+ */
+export const MAX_PUT_CODE = 2 ** 52;
+
 /** A count as written in a message, such as `5,000`. */
 export function formatCount(count: number): string {
   return count.toLocaleString("en-US");
@@ -78,6 +85,7 @@ export type Visibility = z.output<typeof Visibility>;
 const PutCode = z
   .int()
   .positive()
+  .max(MAX_PUT_CODE)
   .meta({
     id: "PutCode",
     description: "Assigned at load from a counter when omitted; unique within its section",

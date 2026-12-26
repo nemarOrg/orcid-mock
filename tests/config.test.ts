@@ -3,6 +3,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ConfigError, parsePublicBaseUrl, resolveConfig } from "../src/config";
+import { MAX_PUT_CODE } from "../src/fixtures/schema";
 import { type ServerProcess, spawnCli, spawnServerProcess } from "./harness";
 
 setDefaultTimeout(30_000);
@@ -207,7 +208,7 @@ describe("an invalid users file exits 2 and lists every issue path", () => {
     expect(typoResult.stderr).toContain("familyname");
   });
 
-  test("a put-code with no room above it for the next one", async () => {
+  test("a put-code over the largest allowed", async () => {
     const path = await tempFile(
       "users.json",
       JSON.stringify({
@@ -215,7 +216,7 @@ describe("an invalid users file exits 2 and lists every issue path", () => {
         users: [
           {
             name: { given_names: "A", visibility: "public" },
-            keywords: [{ put_code: Number.MAX_SAFE_INTEGER, content: "k", visibility: "public" }],
+            keywords: [{ put_code: MAX_PUT_CODE + 1, content: "k", visibility: "public" }],
           },
         ],
       }),
@@ -223,7 +224,7 @@ describe("an invalid users file exits 2 and lists every issue path", () => {
     const result = await spawnCli(["serve", "--users", path]);
     expect(result.exitCode).toBe(2);
     expect(result.stdout).toBe("");
-    expect(result.stderr).toContain("users[0].keywords[0].put_code: Too large: ");
+    expect(result.stderr).toContain("users[0].keywords[0].put_code: Too big: ");
   });
 
   test("a file that is not JSON", async () => {

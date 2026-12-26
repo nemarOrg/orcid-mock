@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { parseUsersFile } from "../src/fixtures/load";
-import { usersFileJsonSchema, usersFileJsonSchemaText } from "../src/fixtures/schema";
+import { MAX_PUT_CODE, usersFileJsonSchema, usersFileJsonSchemaText } from "../src/fixtures/schema";
 import { STARTER_USERS_FILE, starterFixtureJson } from "../src/fixtures/starter";
 import { isValidOrcidId } from "../src/orcid-id";
 
@@ -208,24 +208,21 @@ describe("rejections", () => {
     return result.ok ? [] : result.issues.map((issue) => issue.path);
   };
 
-  test("a put-code is refused when the ones assigned above it would leave the safe integers", () => {
-    const keywords = (...put_codes: Array<number | undefined>) =>
-      put_codes.map((put_code) => ({ put_code, content: "k", visibility: "public" }));
-    const file = (...items: ReturnType<typeof keywords>[]) => ({
+  test("a put-code is at most MAX_PUT_CODE, and the ones assigned above it are safe integers", () => {
+    const file = (put_code: number) => ({
       clients: [],
-      users: items.map((item, i) => userNamed(`U${i}`, { keywords: item })),
+      users: [
+        userNamed("A", { keywords: [{ content: "k", visibility: "public" }] }),
+        userNamed("B", { keywords: [{ put_code, content: "k", visibility: "public" }] }),
+      ],
     });
-    const max = Number.MAX_SAFE_INTEGER;
-    // The counter that follows the last put-code needs a safe integer too.
-    expect(paths(file(keywords(max)))).toEqual(["users[0].keywords[0].put_code"]);
-    expect(load(file(keywords(max - 1))).next_put_code).toBe(max);
-    // One put-code to assign, in another user: one less to start from.
-    expect(paths(file(keywords(undefined), keywords(5, max - 1)))).toEqual([
-      "users[1].keywords[1].put_code",
-    ]);
-    const last = load(file(keywords(undefined), keywords(5, max - 2)));
-    expect(last.users[0]?.keywords?.[0]?.put_code).toBe(max - 1);
-    expect(last.next_put_code).toBe(max);
+    const last = load(file(MAX_PUT_CODE));
+    expect(last.users[0]?.keywords?.[0]?.put_code).toBe(MAX_PUT_CODE + 1);
+    expect(last.next_put_code).toBe(MAX_PUT_CODE + 2);
+    expect(Number.isSafeInteger(last.next_put_code)).toBe(true);
+    for (const put_code of [MAX_PUT_CODE + 1, Number.MAX_SAFE_INTEGER]) {
+      expect(paths(file(put_code))).toEqual(["users[1].keywords[0].put_code"]);
+    }
   });
 
   test("a bad checksum and a duplicate iD name the offending user", () => {

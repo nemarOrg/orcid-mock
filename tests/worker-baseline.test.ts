@@ -9,10 +9,11 @@ import { cp, mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Json } from "miniflare";
-import { MAX_RECORD_VALUES } from "../src/fixtures/schema";
+import { MAX_PUT_CODE, MAX_RECORD_VALUES } from "../src/fixtures/schema";
 import { STARTER_USERS_FILE } from "../src/fixtures/starter";
 import { REDIRECT_URI } from "./helpers/oauth";
 import { startTestIssuer, TEST_OWNER_ID } from "./helpers/oidc-issuer";
+import { createAfterPutCode } from "./helpers/put-codes";
 import {
   bundleWorker,
   loggedLines,
@@ -472,10 +473,10 @@ describe("a BASELINE_JSON the Worker refuses", () => {
       /is larger than 2097152 bytes/,
     ],
     [
-      "has a put-code with no room above it",
+      "has a put-code over the largest allowed",
       withUser({
         ...user(MARKER),
-        keywords: [{ put_code: Number.MAX_SAFE_INTEGER, content: MARKER, visibility: "public" }],
+        keywords: [{ put_code: MAX_PUT_CODE + 1, content: MARKER, visibility: "public" }],
       }),
       /wrong at users\[2\]\.keywords\[0\]\.put_code,/,
     ],
@@ -636,6 +637,30 @@ describe("a BASELINE_JSON that fails while it is loaded", () => {
       expect(await names(worker)).toEqual(namesOf(SECOND));
     });
   });
+});
+
+describe("creates after a baseline with a very large put-code", () => {
+  test.each([
+    ["the largest allowed", MAX_PUT_CODE, 200],
+    ["one more", MAX_PUT_CODE + 1, 400],
+    ["one below the last safe integer", Number.MAX_SAFE_INTEGER - 1, 400],
+  ])(
+    "%s: each create gets a put-code of its own, and the Worker still answers",
+    async (_label, largest, status) => {
+      await withWorker(await newStorage(), undefined, async (worker) => {
+        const { upload, created } = await createAfterPutCode(async (method, path, body) => {
+          const response = await worker.fetch(path, {
+            method,
+            headers: { ...AUTH, "content-type": "application/json" },
+            ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+          });
+          return { status: response.status, json: await response.json() };
+        }, largest);
+        expect(upload).toBe(status);
+        if (status === 200) expect(created).toEqual([1, 2, 3].map((n) => largest + n));
+      });
+    },
+  );
 });
 
 describe("the hosted entry", () => {

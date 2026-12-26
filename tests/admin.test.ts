@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
+import { MAX_PUT_CODE } from "../src/fixtures/schema";
 import { isValidOrcidId } from "../src/orcid-id";
 import { startTestServer, type TestServer } from "./harness";
 import { userIds } from "./helpers/oauth";
@@ -151,6 +152,36 @@ describe("creating users", () => {
     const codes = created.body.keywords?.map((keyword) => keyword.put_code);
     expect(codes?.[0]).toBe(1017);
     expect(codes?.[1]).toBeGreaterThan(1017);
+  });
+
+  test("an explicit put-code is at most MAX_PUT_CODE, and never moves the counter", async () => {
+    const withCode = (name: string, put_code?: number) =>
+      person(name, { keywords: [{ put_code, content: "k", visibility: "public" }] });
+    const create = async (name: string, put_code?: number) => {
+      const created = await server.admin<FixtureUserBody>(
+        "POST",
+        "/users",
+        withCode(name, put_code),
+      );
+      expect(created.status).toBe(201);
+      return { user: created.body, code: created.body.keywords?.[0]?.put_code as number };
+    };
+    const before = await create("Before");
+    expect((await create("Largest", MAX_PUT_CODE)).code).toBe(MAX_PUT_CODE);
+    const after = await create("After");
+    expect(after.code).toBe(before.code + 1);
+
+    // One more is refused by a create and by a replace, which leaves the user as it was.
+    const path = `/users/${after.user.orcid}`;
+    for (const put_code of [MAX_PUT_CODE + 1, Number.MAX_SAFE_INTEGER]) {
+      for (const issues of [
+        await invalid(withCode("Over", put_code)),
+        await invalid(withCode("Over", put_code), "PUT", path),
+      ]) {
+        expect(issues.map((issue) => issue.path)).toEqual(["keywords[0].put_code"]);
+      }
+    }
+    expect((await server.admin<FixtureUserBody>("GET", path)).body).toEqual(after.user);
   });
 
   test("a created user is listed and readable", async () => {
