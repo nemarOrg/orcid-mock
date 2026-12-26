@@ -238,7 +238,8 @@ curl -s "$URL/.well-known/openid-configuration" | jq -r .issuer    # prints $URL
   ```
   - It is loaded when it changes, and only then: a new value replaces the baseline and resets the mock to it, as `PUT /__admin/baseline` does, and the same value keeps every user, token, and session across restarts and deploys.
     The first value replaces whatever baseline the mock has.
-  - A baseline you upload with `PUT /__admin/baseline` stays until `BASELINE_JSON` changes; removing the secret changes nothing.
+  - A baseline you upload with `PUT /__admin/baseline` stays until `BASELINE_JSON` changes.
+    Removing the secret changes nothing, and neither does setting the same value again, also after removing it; to return to that value after an upload, upload it.
   - Cloudflare allows [5 kilobytes for each secret or variable](https://developers.cloudflare.com/workers/platform/limits/#environment-variables) (read 2026-12-25), about 20 users with a name, an iD, and an email, so send it without whitespace when it is close (`jq -c . users.json | bun x wrangler@4 secret put BASELINE_JSON`), and upload a larger file instead.
     The file otherwise follows [the users file's rules and limits](#the-users-file).
   - A value that is empty, not text, or not a valid users file answers every request `500 {"error":"misconfigured"}`, and leaves what is stored as it was.

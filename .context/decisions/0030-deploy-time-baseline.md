@@ -22,14 +22,14 @@ Only `src/worker.ts` reads it: the hosted entry ignores it, and `ADMIN_TOKEN` st
 The object keeps the Secure Hash Algorithm 256 (SHA-256) digest of the value it last loaded.
 When it starts and the binding's digest is another one, or none is stored, it replaces the baseline and resets to it, exactly as `PUT /__admin/baseline` does; with the same digest it changes nothing, so live state survives a restart.
 So the starter users, and any baseline uploaded before the binding first appeared, are replaced the first time it does.
-The digest covers the text, so a change of whitespace is a change.
+The digest covers the text, so a change of the whitespace inside it is a change; Wrangler trims the end of a value it reads from a pipe, so a trailing newline is not.
 
 **An uploaded baseline stays until the binding changes.**
 `PUT /__admin/baseline` keeps the stored digest, so the upload survives every restart and every deploy with the same `BASELINE_JSON`, and the next different value replaces it.
 
 **Removing the binding changes nothing.**
 The baseline, the live state, and the digest stay, so setting the same value again also changes nothing.
-To return to that value after an upload, upload it, or change its whitespace.
+To return to that value after an upload, upload it.
 
 **The baseline, the reset, and the digest are one transaction.**
 `DurableObjectStore.loadDeployBaseline` compares the digest and writes all three in one `transactionSync`, so a crash leaves either the old baseline with the old digest or the new with the new, and a second concurrent load finds the digest and does nothing.
@@ -38,6 +38,7 @@ The method is the store's own and not part of the `Store` interface, and the dig
 **A refused value stops the Worker and is never shown.**
 A value that is empty, not text, too large, not JSON, or not a valid users file answers every request `500 {"error":"misconfigured"}` with a message that names `BASELINE_JSON`, as a refused `PUBLIC_BASE_URL` does, before the store is opened, so what is stored does not change.
 A user or client too large for one row of storage, which a local runtime allows and Cloudflare's own limit does not, is found only when it is written; it is answered the same way, and the transaction rolls back.
+So is any other failure of a load, with a fixed text and a log line, `deploy_baseline_failed`, that holds only the error's class, because an error's message could quote the value.
 Empty is refused, not unset: a secret that was meant to hold a baseline must not leave the starter users, whose client secret is public.
 The message says what kind of problem it is and, for a file the schema refuses, the paths of the first ten places, such as `clients[0].redirect_uris`.
 A path holds only the schema's field names and list positions; the loader's own messages and the JSON parser's can quote the file, so neither reaches an answer or a log line.
@@ -47,6 +48,7 @@ A load writes one log line, `deploy_baseline_loaded`, with the counts of users a
 **The package exports the entry as `orcid-mock/worker`.**
 It is `./src/worker.ts`, whose default export and class `OrcidMockTenant` a Wrangler project re-exports.
 That entry imports no runtime module, unlike the hosted one ([ADR 0023](0023-hosted-entry-runtime-import.md)), so it needs no compatibility flag.
+The package ships TypeScript, so a project's own `tsc` checks these sources; they compile under the types that `wrangler types` generates as well as under the portable check's, on TypeScript 5.9 and 7, with `strict` and `moduleResolution: "bundler"`.
 
 ## Consequences
 
