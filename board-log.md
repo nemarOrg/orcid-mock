@@ -130,6 +130,7 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-25T15:44-08:00 | Resume the track; prune the repository, leave no dependency PRs open, and add the #90 request to 1.2.0 | owner | owner, 2026-12-25 session |
 | 2026-12-25T15:44-08:00 | Hono 5 stays out of 1.2.0 (major version before a release); A5.10 runs at worker tier | manager | widened scope |
 | 2026-12-25T16:21-08:00 | Bun 1.5.0 goes in before 1.2.0, as one PR | manager | owner wants no dependency PRs left open; CI runs all eight binaries and the image |
+| 2026-12-25T16:58-08:00 | Bun 1.5 goes into 1.2.0 | owner | owner, in session, after the size figures |
 
 ## Log
 
