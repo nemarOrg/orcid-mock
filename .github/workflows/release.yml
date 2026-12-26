@@ -434,7 +434,9 @@ jobs:
             fi
             sleep 1
           done
-          docker logs smoke 2>&1 | grep -q '"event":"listening"'
+          # Read whole first: under pipefail, `grep -q` can end a pipe early and fail the step.
+          logs="$(docker logs smoke 2>&1)"
+          grep -q '"event":"listening"' <<< "${logs}"
           curl --fail --silent http://localhost:9700/__admin/health | jq -e '.status == "ok"'
           docker rm --force smoke
       - name: Build the arm64 image and run it once under emulation

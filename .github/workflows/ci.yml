@@ -159,6 +159,53 @@ jobs:
             docker logs "${container}" 2>&1 | tail -n 50 || true
           done
 
+  # `engines.bun` still admits Bun 1.4, which nothing else here runs: the packed package is
+  # installed and started with the newest 1.4 release, as a user on it would.
+  bun-1-4:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Pinned by hand (RELEASING.md lists the pins).
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.4.5"
+      - name: Pack the package and install it in an empty project
+        run: |
+          set -euo pipefail
+          [[ "$(bun --version)" == 1.4.* ]] || { echo "this is Bun $(bun --version), not 1.4"; exit 1; }
+          bun pm pack --destination "${RUNNER_TEMP}/packed"
+          mkdir "${RUNNER_TEMP}/consumer"
+          cd "${RUNNER_TEMP}/consumer"
+          echo '{ "name": "consumer", "private": true }' > package.json
+          bun add "${RUNNER_TEMP}"/packed/orcid-mock-*.tgz
+      - name: It serves health and refuses a foreign Host
+        run: |
+          set -euo pipefail
+          cd "${RUNNER_TEMP}/consumer"
+          ./node_modules/.bin/orcid-mock serve --port 0 > ready.json 2> server.log &
+          pid=$!
+          for _ in $(seq 1 50); do
+            [ -s ready.json ] && break
+            sleep 0.2
+          done
+          url="$(jq -er .url ready.json)"
+          curl --fail --silent "${url}/__admin/health" | jq -e '.status == "ok"'
+          status="$(curl --silent --output refused.json --write-out '%{http_code}' \
+            --header 'Host: evil.example' "${url}/__admin/users")"
+          echo "${status} $(cat refused.json)"
+          test "${status}" = 403
+          jq -e '. == {"error": "forbidden_host"}' refused.json
+          kill -TERM "${pid}"
+          wait "${pid}"
+      - name: Server log
+        if: failure()
+        run: cat "${RUNNER_TEMP}/consumer/server.log" || true
+
   # The slower packaging checks (every platform's binary, a multi-arch image build) run only when
   # a file that can change them changed.
   changes:
