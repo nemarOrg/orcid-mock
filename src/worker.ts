@@ -8,6 +8,10 @@
 // `ADMIN_TOKEN`, and the object serves the app behind the admin gate and a 2 MiB body cap, never
 // `app.fetch`, which skips both (ADR 0014).
 //
+// `BASELINE_JSON`, optional, configures the users and clients at deploy time (ADR 0030): the object
+// loads it in place of the bundled starter users, and again only when the binding changes. It can
+// hold a client secret, so no answer and no log line shows any of it.
+//
 // `PUBLIC_BASE_URL` comes from its binding and nowhere else; deriving it from the request would
 // trust the `Host` header, which the architecture forbids. A path in it is removed from each
 // request before the object sees it, because a Cloudflare route never strips one (ADR 0013).
@@ -18,12 +22,14 @@
 import { createMockApp, digestAdminToken, type FetchHandler } from "./bootstrap";
 import { ConfigError, parseAdminToken, parsePublicBaseUrl } from "./config";
 import { FixtureError, parseUsersFile } from "./fixtures/load";
+import { type Issue, MAX_ISSUES } from "./fixtures/schema";
 import { STARTER_USERS_FILE } from "./fixtures/starter";
 import { createLogger } from "./log";
 import { requestTarget } from "./request-target";
 import {
   type DurableObjectSqlStorage,
   DurableObjectStore,
+  RecordTooLargeError,
   StoreVersionError,
 } from "./store/durable-object";
 import type { Snapshot } from "./store/types";
@@ -45,13 +51,18 @@ interface TenantState {
 
 /**
  * The bindings. A text binding is a string, but a `[vars]` entry written without quotes arrives as
- * a number, a boolean, or an object, so the two settings are `unknown` until checked.
+ * a number, a boolean, or an object, so the three settings are `unknown` until checked.
  */
 export interface WorkerEnv {
   /** Absolute http(s) URL of this Worker as callers reach it; a variable, not a secret. */
   PUBLIC_BASE_URL?: unknown;
   /** The admin API's bearer token, which this entry requires (ADR 0014); a secret. */
   ADMIN_TOKEN?: unknown;
+  /**
+   * A users file as JSON text, the baseline in place of the starter users (ADR 0030); optional, and
+   * a secret whenever it holds a client secret.
+   */
+  BASELINE_JSON?: unknown;
   /** The Durable Object namespace of `OrcidMockTenant`, bound in wrangler.toml. */
   TENANT?: DurableObjectNamespaceLike;
 }
@@ -65,11 +76,20 @@ const TENANT_NAME = "default";
  */
 const MAX_REQUEST_BODY_BYTES = 2 * 1024 * 1024;
 
+/** A valid `BASELINE_JSON`. */
+interface DeployBaseline {
+  /** The binding's text, whose digest says whether it was loaded before. */
+  text: string;
+  snapshot: Snapshot;
+}
+
 interface Settings {
   /** `PUBLIC_BASE_URL`, validated, without trailing slashes. */
   baseUrl: string;
   /** `ADMIN_TOKEN`, validated; never echoed. */
   adminToken: string;
+  /** `BASELINE_JSON`, validated, or null when it is not set; never echoed. */
+  baseline: DeployBaseline | null;
 }
 
 type Checked = { ok: true; settings: Settings } | { ok: false; response: Response };
@@ -80,7 +100,7 @@ const log = createLogger("info");
 /**
  * The misconfiguration messages this isolate has logged, so that each is logged once and not on
  * every request. ADR 0002 keeps module state out of the portable layer proper; this entry is the
- * isolate's boundary, and the set holds only messages, which never show the token.
+ * isolate's boundary, and the set holds only messages, which never show the token or a baseline.
  */
 const loggedMisconfigurations = new Set<string>();
 
@@ -117,9 +137,86 @@ function kindOf(value: unknown): string {
   return typeof value === "object" ? "an object" : `a ${typeof value}`;
 }
 
+/** The most places at which a refused `BASELINE_JSON` is said to be wrong. */
+const MAX_PLACES_SHOWN = 10;
+
+/**
+ * Where a users file is wrong, for a message that shows none of it. An issue's message can quote
+ * the file (a duplicate email, an unknown key), so it is left out. Its path cannot: it is made of
+ * the schema's own field names and of list positions, and an unknown key is reported at the object
+ * that holds it.
+ */
+function placesOf(issues: ReadonlyArray<Issue>): string {
+  // What follows the first MAX_ISSUES only says that validation stopped (ADR 0016).
+  const paths = issues.slice(0, MAX_ISSUES).map(({ path }) => path || "the top level");
+  const places = [...new Set(paths)];
+  const shown = places.slice(0, MAX_PLACES_SHOWN).join(", ");
+  return places.length > MAX_PLACES_SHOWN ? `${shown}, and more` : shown;
+}
+
+/**
+ * Validates a `BASELINE_JSON` as `PUT /__admin/baseline` validates its body: the same loader, the
+ * same record and issue limits (ADR 0016), and the same size (ADR 0014). Throws a ConfigError that
+ * says what is wrong and shows none of the value, which can hold a client secret.
+ */
+function parseBaselineJson(raw: unknown, nowMs: number): DeployBaseline {
+  const refused = (problem: string) =>
+    new ConfigError(
+      `The BASELINE_JSON binding ${problem} (the value is not shown). Set it to a users file with ` +
+        "`bun x wrangler@4 secret put BASELINE_JSON < users.json`, or delete the binding.",
+    );
+  if (typeof raw !== "string") throw refused(`is ${kindOf(raw)}, not text`);
+  if (raw === "") throw refused("is empty");
+  if (new TextEncoder().encode(raw).byteLength > MAX_REQUEST_BODY_BYTES) {
+    throw refused(`is larger than ${MAX_REQUEST_BODY_BYTES} bytes`);
+  }
+  let file: unknown;
+  try {
+    file = JSON.parse(raw);
+  } catch {
+    // The parser's own message quotes the text, so it is dropped, and not kept as a cause.
+    throw refused("is not valid JSON");
+  }
+  const loaded = parseUsersFile(file, nowMs);
+  if (!loaded.ok) {
+    throw refused(
+      `is not a valid users file; it is wrong at ${placesOf(loaded.issues)}, and ` +
+        "`bunx orcid-mock --users users.json` prints each problem",
+    );
+  }
+  return { text: raw, snapshot: loaded.snapshot };
+}
+
+/**
+ * The last `BASELINE_JSON` this isolate checked and what came of it, so that a request does not
+ * parse it again: an isolate's bindings are fixed, so there is one. Like the set above, this is the
+ * isolate's own and holds no state of the mock.
+ */
+let checkedBaseline: { raw: unknown; result: DeployBaseline | ConfigError } | undefined;
+
+/** `BASELINE_JSON`, validated, or null when it is not set; throws a ConfigError when refused. */
+function readBaseline(raw: unknown): DeployBaseline | null {
+  // Only a missing binding is unset. An empty one is refused: a secret that was meant to hold a
+  // baseline must not leave the starter users, whose client secret is public, in its place.
+  if (raw === undefined) return null;
+  if (checkedBaseline === undefined || checkedBaseline.raw !== raw) {
+    let result: DeployBaseline | ConfigError;
+    try {
+      result = parseBaselineJson(raw, Date.now());
+    } catch (error) {
+      if (!(error instanceof ConfigError)) throw error;
+      result = error;
+    }
+    checkedBaseline = { raw, result };
+  }
+  const { result } = checkedBaseline;
+  if (result instanceof ConfigError) throw result;
+  return result;
+}
+
 /**
  * The bindings, validated, or the 500 that names the first one missing or refused. Each message
- * comes from here or from `ConfigError`, and none shows the token.
+ * comes from here or from `ConfigError`, and none shows the token or the baseline.
  */
 function readSettings(env: WorkerEnv): Checked {
   const rawBaseUrl = env.PUBLIC_BASE_URL;
@@ -167,7 +264,11 @@ function readSettings(env: WorkerEnv): Checked {
         ),
       };
     }
-    return { ok: true, settings: { baseUrl, adminToken: parseAdminToken(rawToken) } };
+    const adminToken = parseAdminToken(rawToken);
+    return {
+      ok: true,
+      settings: { baseUrl, adminToken, baseline: readBaseline(env.BASELINE_JSON) },
+    };
   } catch (error) {
     if (error instanceof ConfigError) return { ok: false, response: misconfigured(error.message) };
     throw error;
@@ -223,6 +324,12 @@ function starterSnapshot(nowMs: number): Snapshot {
   return loaded.snapshot;
 }
 
+/** The SHA-256 digest of a text, as hexadecimal. */
+async function sha256Hex(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
 /**
  * The Durable Object that holds the self-hosted mock: the store on the object's SQLite storage,
  * and the app around it.
@@ -258,39 +365,22 @@ export class OrcidMockTenant {
     } catch (error) {
       // The next request tries again.
       if (this.#handler === building) this.#handler = undefined;
-      // Storage that a later release migrated: the deploy is what is wrong, and the message says
-      // how to put it right.
-      if (error instanceof StoreVersionError) return misconfigured(error.message);
+      // Storage that a later release migrated, or a baseline that storage refuses: the deploy is
+      // what is wrong, and the message says how to put it right.
+      if (error instanceof StoreVersionError || error instanceof ConfigError) {
+        return misconfigured(error.message);
+      }
       return failed("tenant_build_failed", error);
     }
     return handler(request);
   }
 
-  async #build({ baseUrl, adminToken }: Settings): Promise<FetchHandler> {
-    // Opening the store creates its schema, so whether the storage is empty is asked first.
-    // Nothing awaits between that question, the opening, and the seed (the store runs every
-    // statement synchronously, ADR 0012), so no other request to this object can find a store
-    // without a baseline.
-    const starter = DurableObjectStore.exists(this.#storage) ? null : starterSnapshot(Date.now());
-    const store = new DurableObjectStore(this.#storage);
-    if (starter !== null) {
-      try {
-        await store.setBaseline(starter);
-      } catch (error) {
-        // The schema is committed in a transaction of its own, so a seed that fails would leave
-        // a store that exists but was never seeded, and every later build would skip the seed
-        // and serve an empty mock. The storage held nothing before this build, so it goes back to
-        // empty, and the next build seeds it again.
-        // No test: the starter's seed cannot be made to fail without a mock (PR #122, round 1).
-        try {
-          await this.#storage.deleteAll();
-        } catch (cleanup) {
-          // The seed's failure is the one the request reports; this one is only logged.
-          logFailure("tenant_seed_cleanup_failed", cleanup);
-        }
-        throw error;
-      }
-    }
+  async #build({ baseUrl, adminToken, baseline }: Settings): Promise<FetchHandler> {
+    const deploy = baseline && {
+      snapshot: baseline.snapshot,
+      digest: await sha256Hex(baseline.text),
+    };
+    const store = await this.#openStore(deploy);
     const mock = await createMockApp({
       store,
       config: { publicBaseUrl: baseUrl, logLevel: "info" },
@@ -298,5 +388,59 @@ export class OrcidMockTenant {
       maxRequestBodyBytes: MAX_REQUEST_BODY_BYTES,
     });
     return mock.fetch;
+  }
+
+  /**
+   * Opens the store with the baseline it should have. With a deploy-time baseline, that one, unless
+   * it was loaded before (ADR 0030). Without one, the starter users in empty storage, and whatever
+   * a store that exists already has.
+   */
+  async #openStore(
+    deploy: { snapshot: Snapshot; digest: string } | null,
+  ): Promise<DurableObjectStore> {
+    // Opening the store creates its schema, so whether the storage is empty is asked first.
+    // Nothing awaits between that question, the opening, and the load (the store runs every
+    // statement synchronously, ADR 0012), so no other request to this object can find a store
+    // without a baseline.
+    const isNew = !DurableObjectStore.exists(this.#storage);
+    const starter = isNew && deploy === null ? starterSnapshot(Date.now()) : null;
+    const store = new DurableObjectStore(this.#storage);
+    try {
+      if (starter !== null) await store.setBaseline(starter);
+      if (deploy !== null && store.loadDeployBaseline(deploy.snapshot, deploy.digest)) {
+        // The reset ends every session and token, so it leaves a trace; the counts are the ones
+        // `GET /__admin/health` gives anyone.
+        log.info("deploy_baseline_loaded", {
+          users: deploy.snapshot.users.length,
+          clients: deploy.snapshot.clients.length,
+        });
+      }
+    } catch (error) {
+      if (isNew) await this.#emptyStorage();
+      // The error names the user or client, which is part of the value, so it is not passed on.
+      if (deploy !== null && error instanceof RecordTooLargeError) {
+        throw new ConfigError(
+          "The BASELINE_JSON binding holds a user or client too large for one row of Durable " +
+            "Object storage (the value is not shown). Make it smaller.",
+        );
+      }
+      throw error;
+    }
+    return store;
+  }
+
+  /**
+   * Takes storage that held nothing before this build back to empty, after a baseline failed to
+   * load. The schema is committed in a transaction of its own, so without this the store would
+   * exist but have no baseline, and every later build would skip the starter users and serve an
+   * empty mock.
+   */
+  async #emptyStorage(): Promise<void> {
+    try {
+      await this.#storage.deleteAll();
+    } catch (cleanup) {
+      // The load's failure is the one the request reports; this one is only logged.
+      logFailure("tenant_seed_cleanup_failed", cleanup);
+    }
   }
 }
