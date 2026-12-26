@@ -133,6 +133,7 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-25T16:58-08:00 | Bun 1.5 goes into 1.2.0 | owner | owner, in session, after the size figures |
 | 2026-12-25T16:58-08:00 | Bun 1.5 with --trim is the way forward; nemar-cli moves to it as well | owner | owner, in session |
 | 2026-12-25T17:34-08:00 | The put-code maximum ships in 1.2.0 as a defect fix, with a proposed ADR that amends 0016; the owner accepts it with the tag | manager | 1.1.0 repeated put-codes and could hang near 2^53 |
+| 2026-12-25T20:28-08:00 | Tag v1.2.0 on 7947b8d and accept ADR 0031 | owner | owner, in session: yes to both |
 
 ## Log
 
@@ -486,3 +487,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-25T17:27-08:00 | C8 PR #229 at 1cd3ebc, both dry runs green; r1 dispatched; patch note: tests/hosted-quotas.test.ts:584 can hit SQLITE_IOERR_VNODE on macOS under load |
 | 2026-12-25T17:34-08:00 | C8 r1 in: all accepted |
 | 2026-12-25T17:44-08:00 | C8 done: #229 squash-merged as 7947b8d94ebf82930ac86e0d8dd19678823d2ebc; release dry run 51878401255 green on its head; the tag waits for the owner |
+| 2026-12-25T20:28-08:00 | v1.2.0 pushed on 7947b8d at the owner's word |
