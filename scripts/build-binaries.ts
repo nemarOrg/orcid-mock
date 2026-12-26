@@ -52,6 +52,11 @@ async function compile(target: Target, outDir: string): Promise<string> {
       "src/main.ts",
       "--compile",
       "--minify",
+      // Leaves out Bun's own command line (the package manager, bundler, and test runner), which
+      // nearly halves the file. Without ahead-of-time compilation it removes only that, not the
+      // runtime APIs (https://bun.com/docs/compiler/size, read 2026-12-25). Bun calls the flag
+      // experimental, so recheck a compiled binary at every Bun bump (RELEASING.md, "Pins").
+      "--trim",
       `--target=${target.bun}`,
       // A binary run from an arbitrary directory must not pick up that directory's .env or
       // bunfig.toml: the server is configured by flags and PUBLIC_BASE_URL and friends only.
@@ -75,7 +80,7 @@ async function strayTemporaries(): Promise<Set<string>> {
   return new Set((await readdir(ROOT)).filter((name) => name.endsWith(".bun-build")));
 }
 
-/** Streams the file through the hash, so a 160 MB binary is never held in memory whole. */
+/** Streams the file through the hash, so a binary of up to 94 MB is never held in memory whole. */
 async function sha256(path: string): Promise<string> {
   const hasher = new Bun.CryptoHasher("sha256");
   for await (const chunk of Bun.file(path).stream()) hasher.update(chunk);
