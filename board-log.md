@@ -480,3 +480,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-25T16:55-08:00 | C25 done: #223 squash-merged as 6d538b07ec44c81cef6fc18d96056472aea7099d; r2's Minor closed by one maximum put-code (2^52) |
 | 2026-12-25T16:57-08:00 | A5.11 r1 in: no guard bypass; 3 Suggestions accepted, plus the release.yml pipefail race; sent in one round |
 | 2026-12-25T17:09-08:00 | A5.11 done: #228 squash-merged as ff732b3869c706431e4b5d661943ff1bf000345b; trimmed binaries 72 to 94 MB (were 89 to 116); real staging deploy from main next |
+| 2026-12-25T17:10-08:00 | C8 dispatched (scope widened to README, release notes drafted beside the board) |
