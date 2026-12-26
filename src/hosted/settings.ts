@@ -154,8 +154,7 @@ export interface HostedSettings {
 }
 
 export type SettingsResult =
-  | { ok: true; settings: HostedSettings }
-  | { ok: false; message: string };
+  { ok: true; settings: HostedSettings } | { ok: false; message: string };
 
 /** What a binding that is set but not text holds, for a message that never shows its value. */
 function kindOf(value: unknown): string {

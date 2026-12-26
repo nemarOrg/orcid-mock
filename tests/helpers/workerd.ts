@@ -6,8 +6,8 @@
 // request goes to the real workerd process; nothing here imports a handler or stands in for the
 // runtime.
 //
-// Miniflare 4 is used on purpose: wrangler 4.117 and later pin Miniflare 5, a beta with a new
-// options shape whose `dispatchFetch` does not work under Bun
+// Miniflare 4 is used on purpose: wrangler 4.117 and later pin Miniflare 5, with a new
+// options shape, whose `dispatchFetch` does not work under Bun
 // (.memory/miniflare5-dispatchfetch-under-bun.md). wrangler 4.116.0 pins the stable Miniflare 4
 // line, and the version of each is exact in package.json.
 import { readFile } from "node:fs/promises";

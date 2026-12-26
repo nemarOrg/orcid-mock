@@ -26,7 +26,7 @@ The hosted mode (path 4) puts the same object class behind the tenant router of 
 **A deployer uses the current Wrangler 4; the repository's pin serves its tests.**
 `bun x wrangler@4 deploy` is the documented deploy.
 The exact pin in `package.json` (Wrangler 4.116.0 with Miniflare 4.20260730.0) runs the test harness only,
-because later Wrangler 4 releases depend on a Miniflare 5 prerelease whose `dispatchFetch` fails under Bun (`.memory/miniflare5-dispatchfetch-under-bun.md`).
+because later Wrangler 4 releases depend on Miniflare 5, whose `dispatchFetch` fails under Bun (`.memory/miniflare5-dispatchfetch-under-bun.md`).
 So the Wrangler configuration may use only keys that the pinned version also accepts.
 
 **Revisit trigger.**

@@ -55,12 +55,7 @@ export interface RateLimiterLike {
 
 /** A refusal's scope, which `GET /tenants/metrics` counts it by. */
 export type CreationCapScope =
-  | "daily"
-  | "live"
-  | "owner_daily"
-  | "owner_live"
-  | "pool_daily"
-  | "pool_live";
+  "daily" | "live" | "owner_daily" | "owner_live" | "pool_daily" | "pool_live";
 
 /**
  * Whole seconds from `nowMs` until `untilMs`, rounded up and at least 1, as `Retry-After` takes
