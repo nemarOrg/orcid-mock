@@ -111,7 +111,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | C12 | [A tenant deletes itself](../orcid-mock-plan/.context/plans/production/cards/C12.md) | - | worker-light | network | claude-worker | done | C10 | 164 | - | 2026-12-01T16:47-08:00 | 4h | merged #164 into Epic C (c3c3147, 1258 pass, 16/16); manager verified round 1 (deleted flag, QP3 text) |
 | C13 | [Hosted hardening](../orcid-mock-plan/.context/plans/production/cards/C13.md) | - | worker | network | claude-worker | done | C10, C11 | 163 | - | 2026-12-01T16:47-08:00 | 4h | merged #163 into Epic C (b142e6e, 1249 pass, 16/16); manager verified L1 gate refusal of repo/org vars |
 | A5.9 | [Dependency round](../orcid-mock-plan/.context/plans/production/cards/A5.9.md) | - | worker-light | network | claude-worker | done | - | 161 | r1 merge, 4 follow-ups | 2026-12-01T11:55 | 2h | merged a8e523e (#161) |
-| A5.10 | [Dependency follow-ups after A5.9](../orcid-mock-plan/.context/plans/production/cards/A5.10.md) | - | worker | network | claude-worker | active | - | 221 | - | 2026-12-25T15:44 | 4h | r1: 2 Important, 5 Suggestions, all accepted; fix round running; dry runs passed |
+| A5.10 | [Dependency follow-ups after A5.9](../orcid-mock-plan/.context/plans/production/cards/A5.10.md) | - | worker | network | claude-worker | done | - | 221 | r1 code+comments: 2 Important, 5 Suggestions, all fixed; fix diff read by manager | 2026-12-25T15:44 | 4h | merged f13525a4d6c2924f11c4a6de48e64596de3050ee |
 | C14 | [Self-delete ordering and the delisting note](../orcid-mock-plan/.context/plans/production/cards/C14.md) | - | worker-light | network | claude-worker | done | C12 | 166 | - | 2026-12-01T18:41-08:00 | 4h | merged #166 into Epic C (e10db99, 1261 pass); lead-c14-1 residual recorded |
 | C15 | [Hosted secrets in Infisical](../orcid-mock-plan/.context/plans/production/cards/C15.md) | - | worker | network | claude-worker | done | C14 | 168 | - | 2026-12-02T09:47-08:00 | 8h | merged #168 into Epic C; manager verified round 1 (use limit 2, revoke message, QI9, Cloudflare audit review) |
 | C16 | [Two deploy projects in the docs](../orcid-mock-plan/.context/plans/production/cards/C16.md) | - | worker-light | network | claude-worker | done | C15 | 170 | - | 2026-12-02T11:31-08:00 | 4h | merged #170 into Epic C; manager verified round 1 |
@@ -227,5 +227,5 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | a24-review-fix | reviewer | - | Opus medium | A2.4 | 2026-11-30T08:32 | done |
 | a42-worker | implementer | claude-worker | Haiku max | A4.2 | 2026-11-30T08:39 | done |
 | a42-review | reviewer | - | Opus medium | A4.2 | 2026-11-30T08:48 | done |
-| impl-A5-10 | implementer | claude-worker | Opus medium | A5.10 | 2026-12-25T15:44 | active |
+| impl-A5-10 | implementer | claude-worker | Opus medium | A5.10 | 2026-12-25T15:44 | done |
 | impl-baseline | implementer | claude-worker | Opus xhigh | C25 | 2026-12-25T15:44 | active |

@@ -468,3 +468,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-25T15:44-08:00 | taken over on yahyas-mcm (no claude process on mba, lease expired); merged epic branches issue-85 (ba2c9a8) and issue-137 (9aaa6c8) deleted from the remote; #219 and #220 opened; A5.10 and C25 dispatched |
 | 2026-12-25T16:01-08:00 | A5.10 PR #221 verified at fe58f3c: scope, 16 checks, action pins equal their tags; local suite differs only under Bun 1.5.0 (duplicate Host answered 400 by Bun itself); r1 review dispatched (code, comments) |
 | 2026-12-25T16:04-08:00 | A5.10 r1 in: code 3 Suggestions, comments 2 Important 3 Suggestions (README finding shared); all accepted; hono 5 migration filed as 222; both hosted dry runs passed on fe58f3c |
+| 2026-12-25T16:11-08:00 | A5.10 done: #221 squash-merged as f13525a4d6c2924f11c4a6de48e64596de3050ee |
