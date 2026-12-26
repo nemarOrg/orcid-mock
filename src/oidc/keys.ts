@@ -10,7 +10,7 @@ const RSA_ALGORITHM = {
   ...RSA_IMPORT,
   modulusLength: 2048,
   publicExponent: new Uint8Array([1, 0, 1]),
-} as const satisfies RsaHashedKeyGenParams;
+} as const;
 
 const KID_PREFIX = "orcid-mock-";
 const KID_ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyz";
@@ -25,16 +25,27 @@ function newKeyId(): string {
   return KID_PREFIX + randomString(KID_ALPHABET, KID_RANDOM_LENGTH);
 }
 
+/** A key as a JSON Web Key, which is what the format `jwk` exports. */
+async function exportJwk(key: CryptoKey): Promise<JsonWebKey> {
+  // The Workers types give one result type for every format, so the format's own is said here.
+  return (await crypto.subtle.exportKey("jwk", key)) as JsonWebKey;
+}
+
 /**
  * A new RSA 2048-bit key pair for RS256, the only algorithm ORCID's discovery document
  * advertises (`id_token_signing_alg_values_supported`) and that its production key uses (a 2048-bit
  * modulus with exponent `AQAB`, observed on orcid.org on 2026-10-01).
  */
 async function generateSigningKey(): Promise<SigningKey> {
-  const pair = await crypto.subtle.generateKey(RSA_ALGORITHM, true, ["sign", "verify"]);
+  // An RSA algorithm generates a pair; the Workers types also allow the single key of a symmetric
+  // algorithm.
+  const pair = (await crypto.subtle.generateKey(RSA_ALGORITHM, true, [
+    "sign",
+    "verify",
+  ])) as CryptoKeyPair;
   const [privateJwk, publicJwk] = await Promise.all([
-    crypto.subtle.exportKey("jwk", pair.privateKey),
-    crypto.subtle.exportKey("jwk", pair.publicKey),
+    exportJwk(pair.privateKey),
+    exportJwk(pair.publicKey),
   ]);
   return {
     kid: newKeyId(),

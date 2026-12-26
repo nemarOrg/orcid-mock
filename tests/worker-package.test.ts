@@ -1,7 +1,8 @@
 // The self-hosted Worker as a dependency (Architecture Decision Record (ADR) 0030): a project of
-// its own installs the packed package, re-exports the entry from `orcid-mock/worker`, and bundles
-// with `wrangler deploy --dry-run`. The tarball is the one `bun pm pack` makes, the install is a
-// real one, and the bundle then serves in workerd.
+// its own installs the packed package, re-exports the entry from `orcid-mock/worker`, type-checks
+// with the types that `wrangler types` generates, and bundles with `wrangler deploy --dry-run`. The
+// tarball is the one `bun pm pack` makes, the install is a real one, and the bundle then serves in
+// workerd.
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -35,6 +36,13 @@ async function run(cwd: string, command: string[]): Promise<string> {
   return stdout;
 }
 
+/** The repository's pinned Wrangler, run in the project, which has none of its own. */
+const WRANGLER = [
+  process.execPath,
+  "--bun",
+  join(ROOT, "node_modules", "wrangler", "bin", "wrangler.js"),
+];
+
 let project: string;
 let compatibilityDate: string;
 
@@ -49,6 +57,26 @@ beforeAll(async () => {
       name: "consumer",
       private: true,
       dependencies: { "orcid-mock": `file:./${tarball}` },
+      // The last TypeScript 5, whose libraries differ from the repository's TypeScript 7.
+      devDependencies: { typescript: "5.9.3" },
+    }),
+  );
+  // The usual project of a Worker, as the README says: the package ships TypeScript, so `tsc`
+  // checks its sources with these options, and `skipLibCheck` skips only declaration files.
+  await writeFile(
+    join(project, "tsconfig.json"),
+    JSON.stringify({
+      compilerOptions: {
+        target: "ES2022",
+        lib: ["ES2023"],
+        module: "ESNext",
+        moduleResolution: "bundler",
+        types: ["./worker-configuration.d.ts"],
+        strict: true,
+        skipLibCheck: true,
+        noEmit: true,
+      },
+      include: ["index.ts"],
     }),
   );
   await writeFile(
@@ -82,18 +110,19 @@ afterAll(async () => {
 });
 
 describe("a project that depends on the packed package", () => {
+  test("type-checks with the generated Workers types, on TypeScript 5 and the repository's", async () => {
+    await run(project, [...WRANGLER, "types"]);
+    for (const root of [project, ROOT]) {
+      const tsc = join(root, "node_modules", "typescript", "bin", "tsc");
+      const files = await run(project, [process.execPath, "--bun", tsc, "--listFiles"]);
+      // The check covered the package's sources and the generated types.
+      expect(files).toContain("node_modules/orcid-mock/src/store/durable-object.ts");
+      expect(files).toContain("worker-configuration.d.ts");
+    }
+  });
+
   test("re-exports the Worker and its class, bundles, and serves its own baseline", async () => {
-    // The repository's pinned Wrangler, run in the project, which has none of its own.
-    const wrangler = join(ROOT, "node_modules", "wrangler", "bin", "wrangler.js");
-    const output = await run(project, [
-      process.execPath,
-      "--bun",
-      wrangler,
-      "deploy",
-      "--dry-run",
-      "--outdir",
-      "dist",
-    ]);
+    const output = await run(project, [...WRANGLER, "deploy", "--dry-run", "--outdir", "dist"]);
     expect(output).toMatch(/env\.TENANT \(OrcidMockTenant\)/);
 
     const bundle = await readFile(join(project, "dist", "index.js"), "utf8");

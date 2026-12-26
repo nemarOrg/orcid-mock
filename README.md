@@ -299,6 +299,9 @@ tag = "v1"
 new_sqlite_classes = ["OrcidMockTenant"]
 ```
 
+A TypeScript project needs `"moduleResolution": "bundler"`, because the package ships its TypeScript sources with imports that have no file extension.
+Your `tsc` checks those sources with your options, which `skipLibCheck` does not change: they pass with `strict` and the types that `wrangler types` generates, on TypeScript 5.9 and 7, but not with `noImplicitReturns`, `noPropertyAccessFromIndexSignature`, or `erasableSyntaxOnly`.
+
 Everything above holds for it: set `ADMIN_TOKEN`, and `BASELINE_JSON` if you want your own users, as secrets.
 The Worker needs no compatibility flag, and [`tests/worker-package.test.ts`](tests/worker-package.test.ts) bundles such a project from the packed package.
 

@@ -183,6 +183,8 @@ const isSafeInteger = (value: unknown): value is number => Number.isSafeInteger(
 const isBoolean = (value: unknown): value is boolean => typeof value === "boolean";
 const isObject = (value: unknown): value is JsonObject =>
   typeof value === "object" && value !== null && !Array.isArray(value);
+/** Only that it is an object: the import that uses the key checks its material. */
+const isJsonWebKey = (value: unknown): value is JsonWebKey => isObject(value);
 const isStringArray = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every(isString);
 const isScopeList = (value: unknown): value is ScopeName[] =>
@@ -332,9 +334,8 @@ function readSigningKey(text: string): SigningKey {
   const r = new RecordReader<SigningKey>(text, "signing key");
   return {
     kid: r.required("kid", isString, "a string"),
-    // The key material is checked by the JSON Web Key import that uses it.
-    private_jwk: r.required("private_jwk", isObject, "an object") as JsonWebKey,
-    public_jwk: r.required("public_jwk", isObject, "an object") as JsonWebKey,
+    private_jwk: r.required("private_jwk", isJsonWebKey, "an object"),
+    public_jwk: r.required("public_jwk", isJsonWebKey, "an object"),
     created_ms: r.required("created_ms", isFiniteNumber, "a finite number"),
   };
 }
