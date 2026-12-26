@@ -420,7 +420,7 @@ They are separate packages in this repository, [`clients/node`](clients/node) (`
 - **Proxies.**
   A proxy named by `HTTP_PROXY` or `ALL_PROXY` must not capture the traffic to a mock on this machine, so the clients ignore those variables:
   the Python client sets `trust_env=False`,
-  and the Node client talks through `node:http` with an agent of its own, because Bun's `fetch` sends even a request to localhost through `HTTP_PROXY` (checked on Bun 1.4.5) and Node's does when `NODE_USE_ENV_PROXY` is set.
+  and the Node client talks through `node:http` with an agent of its own, because Bun's `fetch` sends even a request to localhost through `HTTP_PROXY` (checked on Bun 1.5.0) and Node's does when `NODE_USE_ENV_PROXY` is set.
   Your own code is not covered: an application under test that reaches the mock through a proxy needs `NO_PROXY=localhost`.
 - **Reset.**
   `reset()` restores the loaded file: users, clients, counters, and the clock, and clears codes, tokens, and sessions.
