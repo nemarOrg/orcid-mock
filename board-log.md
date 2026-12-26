@@ -472,3 +472,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-25T16:11-08:00 | A5.10 done: #221 squash-merged as f13525a4d6c2924f11c4a6de48e64596de3050ee |
 | 2026-12-25T16:20-08:00 | C25 PR #223 at a20b82f, #221 merged in; r1 dispatched; the 5 KB Cloudflare limit fits the downstream file (4 entries at most) |
 | 2026-12-25T16:25-08:00 | C25 r1 tests+comments in: 4 Suggestions accepted (way back after an upload, load log line, whitespace digest test, byte limit test) |
+| 2026-12-25T16:26-08:00 | C25 r1 security+code in: no leak found; 1 Important, 2 Suggestions; all seven findings of r1 sent in one round |

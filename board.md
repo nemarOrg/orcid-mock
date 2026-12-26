@@ -123,7 +123,7 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | C22 | [Hosted service refuses an http base URL](../orcid-mock-plan/.context/plans/production/cards/C22.md) | - | worker-light | network | claude-worker | done | C21 | 185 | r1 panel 2: no defect; lows and nits fixed; manager verified round 1 | 2026-12-02T23:28-08:00 | 4h | merged #185 into main (0814802, 1274 pass, checks green); patch note: router.ts:870 and tests/helpers/oidc-issuer.ts:7 comments still say loopback |
 | C23 | [ADR 0029: no required approval, no machine account](../orcid-mock-plan/.context/plans/production/cards/C23.md) | - | worker-light | network | claude-worker | done | C19 | 187 | r1 one reviewer: 4 medium, 6 low fixed; manager verified | 2026-12-03T00:34-08:00 | 4h | merged #187 into main (412b33d) |
 | C24 | [Gate admits staging from main only](../orcid-mock-plan/.context/plans/production/cards/C24.md) | - | worker-light | network | claude-worker | done | C23 | 189 | r1 panel 2: nothing blocking; helper collapsed, comments, 2 staging fixtures; manager verified | 2026-12-03T00:56-08:00 | 4h | merged #189 into main (d091fea); staging redeploy from main dispatched |
-| C25 | Deploy-time BASELINE_JSON and ./worker export | - | worker-hard | network | claude-worker | review | - | 223 | - | 2026-12-25T15:44 | 1.5d | r1 tests+comments: 4 Suggestions, all accepted; waits on the security review, then one fix round |
+| C25 | Deploy-time BASELINE_JSON and ./worker export | - | worker-hard | network | claude-worker | active | - | 223 | - | 2026-12-25T15:44 | 1.5d | r1 fix round running: 1 Important (./worker does not typecheck in a Wrangler project), 6 Suggestions, all accepted |
 | A5.11 | Pinned Bun to 1.5.0, all parts together | - | worker | network | claude-worker | active | A5.10 | - | - | 2026-12-25T16:21 | 4h | issue #227; replaces Dependabot #224 to #226 |
 
 ## Questions
@@ -229,5 +229,5 @@ In Steps and Questions, the first column holds each row's identifier (ID); in St
 | a42-worker | implementer | claude-worker | Haiku max | A4.2 | 2026-11-30T08:39 | done |
 | a42-review | reviewer | - | Opus medium | A4.2 | 2026-11-30T08:48 | done |
 | impl-A5-10 | implementer | claude-worker | Opus medium | A5.10 | 2026-12-25T15:44 | done |
-| impl-baseline | implementer | claude-worker | Opus xhigh | C25 | 2026-12-25T15:44 | done |
+| impl-baseline | implementer | claude-worker | Opus xhigh | C25 | 2026-12-25T15:44 | active |
 | impl-A5-11 | implementer | claude-worker | Opus medium | A5.11 | 2026-12-25T16:21 | active |
