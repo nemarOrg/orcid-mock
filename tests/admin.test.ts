@@ -887,13 +887,16 @@ describe("DNS-rebinding protection", () => {
     }
   });
 
-  test("two Host headers are refused whichever comes first", async () => {
+  test("two Host headers are refused by Bun itself, whichever comes first", async () => {
     const own = new URL(server.baseUrl).host;
+    // One own `Host` through the same helper is served, so it is the second one that is refused.
+    expect((await get("/users", own)).status).toBe(200);
     // The helper writes its own `Host` line first, then any header given, so each order is a
     // request with two `Host` headers.
     for (const [first, second] of [
       [own, "evil.example"],
       ["evil.example", own],
+      [own, own],
       ["evil.example", "evil.example"],
     ] as const) {
       const reply = await rawRequest(
@@ -903,13 +906,30 @@ describe("DNS-rebinding protection", () => {
         { Accept: "application/json", Host: second },
         first,
       );
-      // Bun joins the two values with a comma, which is not a valid hostname.
-      expect([first, second, reply.status, reply.json]).toEqual([
+      // Since 1.5.0 Bun's HTTP parser answers a bare 400, as RFC 9112, section 3.2, requires, and
+      // the app never sees the request: the guard's own refusal is typed JSON with a body.
+      expect([first, second, reply.status, reply.headers.get("content-type"), reply.text]).toEqual([
         first,
         second,
-        403,
-        { error: "forbidden_host" },
+        400,
+        null,
+        "",
       ]);
+    }
+  });
+
+  test("a Host that lists two names is refused by the guard, whichever comes first", async () => {
+    // Bun before 1.5.0, which the package still supports, joins two `Host` headers with a comma, so
+    // this value is what the guard sees there; one header with a comma still reaches it today.
+    const own = new URL(server.baseUrl).host;
+    for (const host of [
+      `${own}, evil.example`,
+      `evil.example, ${own}`,
+      `${own}, ${own}`,
+      "evil.example, evil.example",
+    ]) {
+      const reply = await get("/users", host);
+      expect([host, reply.status, reply.json]).toEqual([host, 403, { error: "forbidden_host" }]);
     }
   });
 
