@@ -474,3 +474,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-25T16:25-08:00 | C25 r1 tests+comments in: 4 Suggestions accepted (way back after an upload, load log line, whitespace digest test, byte limit test) |
 | 2026-12-25T16:26-08:00 | C25 r1 security+code in: no leak found; 1 Important, 2 Suggestions; all seven findings of r1 sent in one round |
 | 2026-12-25T16:37-08:00 | A5.11 PR #228 verified at a86c792: 16 checks, Dockerfile digest equals the registry's, 63 admin tests pass; r1 dispatched |
+| 2026-12-25T16:45-08:00 | C25 r2 delta in: 7 of 7 confirmed; 1 Minor, older than the PR, sent back rather than filed |
