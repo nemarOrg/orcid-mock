@@ -475,3 +475,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-25T16:26-08:00 | C25 r1 security+code in: no leak found; 1 Important, 2 Suggestions; all seven findings of r1 sent in one round |
 | 2026-12-25T16:37-08:00 | A5.11 PR #228 verified at a86c792: 16 checks, Dockerfile digest equals the registry's, 63 admin tests pass; r1 dispatched |
 | 2026-12-25T16:45-08:00 | C25 r2 delta in: 7 of 7 confirmed; 1 Minor, older than the PR, sent back rather than filed |
+| 2026-12-25T16:55-08:00 | C25 done: #223 squash-merged as 6d538b07ec44c81cef6fc18d96056472aea7099d; r2's Minor closed by one maximum put-code (2^52) |
