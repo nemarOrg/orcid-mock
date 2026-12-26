@@ -3,6 +3,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ConfigError, parsePublicBaseUrl, resolveConfig } from "../src/config";
+import { MAX_PUT_CODE } from "../src/fixtures/schema";
 import { type ServerProcess, spawnCli, spawnServerProcess } from "./harness";
 
 setDefaultTimeout(30_000);
@@ -205,6 +206,25 @@ describe("an invalid users file exits 2 and lists every issue path", () => {
     expect(typoResult.exitCode).toBe(2);
     expect(typoResult.stderr).toContain("users[0].name");
     expect(typoResult.stderr).toContain("familyname");
+  });
+
+  test("a put-code over the largest allowed", async () => {
+    const path = await tempFile(
+      "users.json",
+      JSON.stringify({
+        clients: [],
+        users: [
+          {
+            name: { given_names: "A", visibility: "public" },
+            keywords: [{ put_code: MAX_PUT_CODE + 1, content: "k", visibility: "public" }],
+          },
+        ],
+      }),
+    );
+    const result = await spawnCli(["serve", "--users", path]);
+    expect(result.exitCode).toBe(2);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toContain("users[0].keywords[0].put_code: Too big: ");
   });
 
   test("a file that is not JSON", async () => {

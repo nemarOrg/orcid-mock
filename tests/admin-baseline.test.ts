@@ -10,10 +10,10 @@ import {
   setDefaultTimeout,
   test,
 } from "bun:test";
-import { MAX_ISSUES, MAX_RECORD_VALUES } from "../src/fixtures/schema";
+import { MAX_ISSUES, MAX_PUT_CODE, MAX_RECORD_VALUES } from "../src/fixtures/schema";
 import { STARTER_USERS_FILE } from "../src/fixtures/starter";
 import { MAX_REQUEST_BODY_BYTES } from "../src/server";
-import { startTestServer, type TestServer } from "./harness";
+import { spawnServerProcess, startTestServer, type TestServer } from "./harness";
 import {
   authorizeAs,
   authorizeUrl,
@@ -22,6 +22,7 @@ import {
   exchangeCode,
   REDIRECT_URI,
 } from "./helpers/oauth";
+import { createAfterPutCode } from "./helpers/put-codes";
 
 // Two cases send bodies of several megabytes; each must still answer within five seconds.
 setDefaultTimeout(60_000);
@@ -236,6 +237,19 @@ describe("an invalid users file changes nothing", () => {
     expect((await server.admin("GET", "/health")).body).toEqual(UPLOADED_COUNTS);
   });
 
+  test("a put-code over the largest allowed is an invalid fixture", async () => {
+    const keywords = [{ put_code: MAX_PUT_CODE + 1, content: "k", visibility: "public" }];
+    const answer = await upload({
+      clients: [],
+      users: [{ name: { given_names: "Last", visibility: "public" }, keywords }],
+    });
+    expect([answer.status, answer.body.error]).toEqual([400, "invalid_fixture"]);
+    expect(answer.body.issues?.map((issue) => issue.path)).toEqual([
+      "users[0].keywords[0].put_code",
+    ]);
+    expect((await server.admin("GET", "/health")).body).toEqual(UPLOADED_COUNTS);
+  });
+
   test("a file that is not an object, or has an unknown key, is an invalid fixture", async () => {
     for (const body of [[], "users", { clients: [], users: [], extra: true }]) {
       const answer = await upload(body);
@@ -277,4 +291,37 @@ describe("an invalid users file changes nothing", () => {
     expect(answer.ms).toBeLessThan(FIVE_SECONDS);
     expect(await server.admin("GET", "/health")).toEqual({ status: 200, body: UPLOADED_COUNTS });
   });
+});
+
+describe("creates after a baseline with a very large put-code", () => {
+  // A server of its own process and a limit on each request: a server that stops answering fails
+  // the test instead of hanging the run.
+  test.each([
+    ["the largest allowed", MAX_PUT_CODE, 200],
+    ["one more", MAX_PUT_CODE + 1, 400],
+    ["one below the last safe integer", Number.MAX_SAFE_INTEGER - 1, 400],
+  ])(
+    "%s: each create gets a put-code of its own, and the server still answers",
+    async (_label, largest, status) => {
+      const child = await spawnServerProcess(["serve", "--port", "0"]);
+      try {
+        const { upload: answered, created } = await createAfterPutCode(
+          async (method, path, body) => {
+            const response = await fetch(`${child.url}${path}`, {
+              method,
+              headers: { "content-type": "application/json" },
+              ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+              signal: AbortSignal.timeout(FIVE_SECONDS),
+            });
+            return { status: response.status, json: await response.json() };
+          },
+          largest,
+        );
+        expect(answered).toBe(status);
+        if (status === 200) expect(created).toEqual([1, 2, 3].map((n) => largest + n));
+      } finally {
+        child.kill("SIGKILL");
+      }
+    },
+  );
 });

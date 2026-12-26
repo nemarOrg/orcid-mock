@@ -16,6 +16,7 @@
     ".": "./src/app.ts",
     "./bootstrap": "./src/bootstrap.ts",
     "./server": "./src/server.ts",
+    "./worker": "./src/worker.ts",
     "./fixtures/users.schema.json": "./fixtures/users.schema.json",
     "./fixtures/users.example.json": "./fixtures/users.example.json"
   },

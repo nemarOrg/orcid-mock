@@ -105,7 +105,7 @@ bunx orcid-mock --users users.json           # serve your own file
 ```
 
 The package also exports `createApp` from `orcid-mock` and `createMockApp` (a users file in, an app and its store out) from `orcid-mock/bootstrap`, both portable (Web APIs only, for a Worker or any `fetch` host),
-`startServer` from `orcid-mock/server` (Bun only), and the users-file JSON Schema and example as `orcid-mock/fixtures/users.schema.json` and `.../users.example.json`.
+`startServer` from `orcid-mock/server` (Bun only), the self-hosted Worker from `orcid-mock/worker` ([From your own Wrangler project](#from-your-own-wrangler-project)), and the users-file JSON Schema and example as `orcid-mock/fixtures/users.schema.json` and `.../users.example.json`.
 
 ### As a container
 
@@ -231,6 +231,20 @@ curl -s "$URL/.well-known/openid-configuration" | jq -r .issuer    # prints $URL
   curl -s -X PUT "$URL/__admin/baseline" -H "Authorization: Bearer $ADMIN_TOKEN" \
     -H 'Content-Type: application/json' --data-binary @users.json
   ```
+- **Users at deploy time**, from 1.2.0, are the optional secret `BASELINE_JSON`: a users file, clients included, that the mock starts with in place of the starter users, for a Worker whose admin API you cannot or do not want to call ([ADR 0030](.context/decisions/0030-deploy-time-baseline.md)).
+  `ADMIN_TOKEN` stays required.
+  ```bash
+  bun x wrangler@4 secret put BASELINE_JSON < users.json
+  ```
+  - It is loaded when it changes, and only then: a new value replaces the baseline and resets the mock to it, as `PUT /__admin/baseline` does, and the same value keeps every user, token, and session across restarts and deploys.
+    The first value replaces whatever baseline the mock has.
+  - A baseline you upload with `PUT /__admin/baseline` stays until `BASELINE_JSON` changes.
+    Removing the secret changes nothing, and neither does setting the same value again, also after removing it; to return to that value after an upload, upload it.
+  - Cloudflare allows [5 kilobytes for each secret or variable](https://developers.cloudflare.com/workers/platform/limits/#environment-variables) (read 2026-12-25), about 20 users with a name, an iD, and an email, so send it without whitespace when it is close (`jq -c . users.json | bun x wrangler@4 secret put BASELINE_JSON`), and upload a larger file instead.
+    The file otherwise follows [the users file's rules and limits](#the-users-file).
+  - A value that is empty, not text, or not a valid users file answers every request `500 {"error":"misconfigured"}`, and leaves what is stored as it was.
+    The message names `BASELINE_JSON` and the fields that are wrong and quotes none of the value; `bunx orcid-mock --users users.json` prints each problem on your machine.
+  - As with the token below, an active object can keep the old value for up to 300 seconds.
 - **Rotating the token** takes a deploy after the new secret: an active Durable Object can keep its old version, and so accept the old admin token, for up to 300 seconds after a deploy, which is Cloudflare's default ([Durable Objects code updates](https://developers.cloudflare.com/durable-objects/deployments/durable-objects-code-updates/), read 2026-11-30).
   An immediate code update restarts it on the new token at once:
   ```bash
@@ -256,6 +270,41 @@ curl -s "$URL/.well-known/openid-configuration" | jq -r .issuer    # prints $URL
   `bun x wrangler deploy --dry-run --outdir dist/worker` bundles the Worker with that pin, and [`tests/worker.test.ts`](tests/worker.test.ts) and [`tests/worker-persistence.test.ts`](tests/worker-persistence.test.ts) run the bundle in workerd, the runtime Cloudflare uses.
 
 [`SECURITY.md`](SECURITY.md) has what to keep in mind for a mock on the internet.
+
+#### From your own Wrangler project
+
+From 1.2.0 the package exports the Worker as `orcid-mock/worker`, so a project of your own can depend on it instead of deploying from a checkout, for example to pin its version or to reach it from another of your Workers through a service binding.
+Add the package (`bun add orcid-mock`), re-export the Worker and its Durable Object class from the project's entry, and declare the binding and the class as this repository's [`wrangler.toml`](wrangler.toml) does:
+
+```ts
+// index.ts
+export { default, OrcidMockTenant } from "orcid-mock/worker";
+```
+
+```toml
+# wrangler.toml
+name = "my-orcid-mock"
+main = "index.ts"
+compatibility_date = "2026-07-01"
+workers_dev = false
+
+[vars]
+PUBLIC_BASE_URL = "https://orcid-mock.example.com"
+
+[[durable_objects.bindings]]
+name = "TENANT"
+class_name = "OrcidMockTenant"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["OrcidMockTenant"]
+```
+
+A TypeScript project needs `"moduleResolution": "bundler"`, because the package ships its TypeScript sources with imports that have no file extension.
+Your `tsc` checks those sources with your options, which `skipLibCheck` does not change: they pass with `strict` and the types that `wrangler types` generates, on TypeScript 5.9 and 7, but not with `noImplicitReturns`, `noPropertyAccessFromIndexSignature`, or `erasableSyntaxOnly`.
+
+Everything above holds for it: set `ADMIN_TOKEN`, and `BASELINE_JSON` if you want your own users, as secrets.
+The Worker needs no compatibility flag, and [`tests/worker-package.test.ts`](tests/worker-package.test.ts) bundles such a project from the packed package.
 
 ### Hosted service
 
@@ -340,7 +389,7 @@ The other commands are `orcid-mock schema [--out FILE]` (the JSON Schema for the
 Field names are ORCID's own in snake_case, and a typo fails with its path.
 Leave `orcid` empty and the mock mints a checksum-valid iD in the `0009-9...` block, the same one on every load, and one that does not change when you add other users.
 An iD from any block is accepted if its checksum is right, for example `0000-0002-1825-0097`, ORCID's own fictional demo record.
-Put-codes you leave out are assigned above the largest one in the file.
+Put-codes you leave out are assigned above the largest one in the file, and one you give is at most 2^52 (4503599627370496), here and in the admin API.
 The rules a schema cannot express (checksums, duplicate iDs and emails, one primary email, a public or limited email being verified) are checked when the file loads.
 A user or client holds at most 5,000 JSON values (every object, array, string, number, boolean, and null in it), and validation reports at most 100 issues, both orcid-mock's own limits (ADR [0016](.context/decisions/0016-fixture-size-limits.md)).
 [ADR 0003](.context/decisions/0003-fixture-schema-and-id-minting.md) records the reasoning, including the small risk that a minted iD belongs to someone.
@@ -941,11 +990,11 @@ orcid-mock follows semantic versioning from `1.0.0`.
 - the command-line commands, flags, and environment variables ([Run it from a checkout](#run-it-from-a-checkout));
 - the admin API ([The admin API](#the-admin-api));
 - the users-file schema, [`fixtures/users.schema.json`](fixtures/users.schema.json), with its limits;
-- the package exports in [`package.json`](package.json) (`orcid-mock`, `orcid-mock/bootstrap`, `orcid-mock/server`, and the two fixture files);
+- the package exports in [`package.json`](package.json) (`orcid-mock`, `orcid-mock/bootstrap`, `orcid-mock/server`, the two fixture files, and, from `1.2.0` on, `orcid-mock/worker`);
 - the image tags ([As a container](#as-a-container));
 - the GitHub Action's inputs and outputs ([`action.yml`](action.yml));
 - the public interfaces of the two helpers, `orcid-mock-testing` on npm and on PyPI ([Test helpers](#test-helpers));
-- from `1.1.0` on, the self-hosted Worker's binding `TENANT`, its Durable Object class `OrcidMockTenant`, and the SQLite-backed storage it writes ([ADR 0011](.context/decisions/0011-cloudflare-durable-objects-hosting.md), [ADR 0012](.context/decisions/0012-durable-object-store.md)).
+- from `1.1.0` on, the self-hosted Worker's binding `TENANT`, its Durable Object class `OrcidMockTenant`, and the SQLite-backed storage it writes ([ADR 0011](.context/decisions/0011-cloudflare-durable-objects-hosting.md), [ADR 0012](.context/decisions/0012-durable-object-store.md)), and from `1.2.0` on, its optional binding `BASELINE_JSON` ([ADR 0030](.context/decisions/0030-deploy-time-baseline.md)).
 
 An additive change to that surface is a minor version.
 A fidelity correction, which makes the mock answer more like ORCID does, is also a minor version, and the release notes call it out, because a test that relied on the old answer may need a change.

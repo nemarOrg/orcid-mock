@@ -15,7 +15,8 @@ function parseBasic(header: string): { id: string; secret: string } | null {
   let decoded: string;
   try {
     const bytes = Uint8Array.from(atob(match[1]), (char) => char.charCodeAt(0));
-    decoded = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    // `ignoreBOM: false` is the default; the Workers types require it to be said.
+    decoded = new TextDecoder("utf-8", { fatal: true, ignoreBOM: false }).decode(bytes);
   } catch {
     return null;
   }

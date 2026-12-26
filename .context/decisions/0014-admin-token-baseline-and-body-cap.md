@@ -1,6 +1,6 @@
 # Architecture Decision Record (ADR) 0014: An optional admin token enforced before the router, a baseline upload, and a body cap
 
-**Status:** accepted; amends [ADR 0008](0008-client-helpers.md) and [ADR 0009](0009-admin-changes-and-live-state.md)
+**Status:** accepted; amends [ADR 0008](0008-client-helpers.md) and [ADR 0009](0009-admin-changes-and-live-state.md); amended by [ADR 0030](0030-deploy-time-baseline.md), which adds a baseline configured at deploy time, `BASELINE_JSON`, to the self-hosted Worker
 **Date:** 2026-11-28
 **Owner:** Seyed Yahya Shirazi
 

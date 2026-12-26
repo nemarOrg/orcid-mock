@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { parseUsersFile } from "../src/fixtures/load";
-import { usersFileJsonSchema, usersFileJsonSchemaText } from "../src/fixtures/schema";
+import { MAX_PUT_CODE, usersFileJsonSchema, usersFileJsonSchemaText } from "../src/fixtures/schema";
 import { STARTER_USERS_FILE, starterFixtureJson } from "../src/fixtures/starter";
 import { isValidOrcidId } from "../src/orcid-id";
 
@@ -207,6 +207,23 @@ describe("rejections", () => {
     const result = parseUsersFile(input, 0);
     return result.ok ? [] : result.issues.map((issue) => issue.path);
   };
+
+  test("a put-code is at most MAX_PUT_CODE, and the ones assigned above it are safe integers", () => {
+    const file = (put_code: number) => ({
+      clients: [],
+      users: [
+        userNamed("A", { keywords: [{ content: "k", visibility: "public" }] }),
+        userNamed("B", { keywords: [{ put_code, content: "k", visibility: "public" }] }),
+      ],
+    });
+    const last = load(file(MAX_PUT_CODE));
+    expect(last.users[0]?.keywords?.[0]?.put_code).toBe(MAX_PUT_CODE + 1);
+    expect(last.next_put_code).toBe(MAX_PUT_CODE + 2);
+    expect(Number.isSafeInteger(last.next_put_code)).toBe(true);
+    for (const put_code of [MAX_PUT_CODE + 1, Number.MAX_SAFE_INTEGER]) {
+      expect(paths(file(put_code))).toEqual(["users[1].keywords[0].put_code"]);
+    }
+  });
 
   test("a bad checksum and a duplicate iD name the offending user", () => {
     expect(
