@@ -12,7 +12,7 @@ See [`.context/plan.md`](.context/plan.md) for the roadmap and [`.context/resear
 - [Which way to run it](#which-way-to-run-it): the four distribution paths
 - [Quick start](#quick-start)
 - [What it does](#what-it-does) and [Why](#why)
-- [Install and run](#install-and-run): `bunx`, a container, a binary, a GitHub Action, a `services:` container, a self-hosted Worker on Cloudflare, and the hosted service (available from 1.2.0)
+- [Install and run](#install-and-run): `bunx`, a container, a binary, a GitHub Action, a `services:` container, a self-hosted Worker on Cloudflare, and the hosted service (from 1.2.0)
 - [Run it from a checkout](#run-it-from-a-checkout): the settings, the users file, and the admin API
 - [Test helpers](#test-helpers) for Node and Python
 - [OAuth](#oauth), [OpenID Connect](#openid-connect), and the [Record API](#record-api)
@@ -28,7 +28,7 @@ One codebase, four ways to run it, in order of how much you control:
 | 1. A local process | a developer or a test suite on one machine | [`bunx orcid-mock`](#with-bunx), [a container](#as-a-container), or [a binary](#as-a-binary) | available from 1.0.0 |
 | 2. A CI service container | a GitHub Actions job that needs a fresh instance | [the GitHub Action](#as-a-github-action) or [a `services:` container](#as-a-services-container) | available from 1.0.0 |
 | 3. A self-hosted Worker | a team that wants a private instance on its own Cloudflare account | [`bun x wrangler@4 deploy`](#self-hosted-on-cloudflare) from a checkout | available from 1.1.0 |
-| 4. Hosted by the Neuroelectromagnetic Data Archive and Tools Resource (NEMAR) | anyone who only wants to point a staging system somewhere, with nothing to install | [one `POST /tenants`](#hosted-service) from the CI job | available from 1.2.0 |
+| 4. Hosted by the Neuroelectromagnetic Data Archive and Tools Resource (NEMAR) | anyone who only wants to point a staging system somewhere, with nothing to install | [one `POST /tenants`](#hosted-service) from the CI job | opens with the production deploy that follows the 1.2.0 release |
 
 Every path is controlled the same way: the users file, `PUBLIC_BASE_URL`, and the admin API; the hosted path adds a tenant token and a time-to-live.
 Path 3 keeps its state in a Durable Object on your Cloudflare account, so it outlives requests and deploys; see [Self-hosted on Cloudflare](#self-hosted-on-cloudflare).
@@ -206,7 +206,7 @@ From 1.1.0, path 3 is one private orcid-mock on your own Cloudflare account that
 You need a Cloudflare account (the Free plan is enough to try it), Bun, and a checkout of a release tag from `v1.1.0` on.
 
 ```bash
-git clone --branch v1.1.0 https://github.com/nemarOrg/orcid-mock && cd orcid-mock
+git clone --branch v1.2.0 https://github.com/nemarOrg/orcid-mock && cd orcid-mock
 bun install
 bun x wrangler@4 login
 # In wrangler.toml, set PUBLIC_BASE_URL under [vars] to the URL callers will use, then:
@@ -310,7 +310,9 @@ The Worker needs no compatibility flag, and [`tests/worker-package.test.ts`](tes
 
 Path 4 gives a GitHub Actions job a tenant of its own, a mock with its own users, clients, tokens, signing key, and issuer, on a hostname that NEMAR runs, with no secret to keep and nothing to install.
 Only jobs of the GitHub owners, organizations or users, on the service's allowlist create tenants: a job of another owner gets `403 {"error":"owner_not_allowed"}`; to ask for an owner to be listed, open an issue in this repository (Architecture Decision Record (ADR) [0024](.context/decisions/0024-creation-allowlist.md)).
-The policy, its limits, and its operations are in Architecture Decision Records [0013](.context/decisions/0013-tenancy-and-issuer-urls.md) and [0015](.context/decisions/0015-hosted-policy.md); from 1.2.0 the service answers at `https://hosted.orcid-mock.dev`, the address the examples below hold in `$HOSTED`.
+The policy, its limits, and its operations are in Architecture Decision Records [0013](.context/decisions/0013-tenancy-and-issuer-urls.md) and [0015](.context/decisions/0015-hosted-policy.md).
+Its address is `https://hosted.orcid-mock.dev`, which the examples below hold in `$HOSTED`.
+It opens with the production deploy that follows the 1.2.0 release, and it is open once `$HOSTED/policy` shows the policy.
 The service's own address, `$HOSTED/`, answers a static page that says what the service is, shows the block below with its own address, and links to the policy and this repository ([ADR 0028](.context/decisions/0028-hosted-landing-page.md)).
 A job creates its tenant with a GitHub Actions OpenID Connect (OIDC) token whose audience is `orcid-mock-hosted`, which the job may request once it has `permissions: id-token: write`:
 
@@ -980,12 +982,12 @@ It runs only on a manual dispatch (input `job` set to `services-smoke` or `both`
 
 ## What comes after MVP1
 
-The second minimum viable product (MVP2) is planned to add member-API writes for works and employments, XML and other representations, webhooks, and rate-limit emulation; the hosted multi-tenant service, also first planned for MVP2, shipped in 1.2.0 as [path 4](#hosted-service).
+The second minimum viable product (MVP2) is planned to add member-API writes for works and employments, XML and other representations, webhooks, and rate-limit emulation; the hosted multi-tenant service, also first planned for MVP2, is part of 1.2.0 as [path 4](#hosted-service).
 
 ## Versioning
 
 orcid-mock follows semantic versioning from `1.0.0`.
-`1.0.0` froze this public surface, and `1.1.0` added its last item:
+`1.0.0` froze this public surface, and an item that a later version added says since when:
 
 - the command-line commands, flags, and environment variables ([Run it from a checkout](#run-it-from-a-checkout));
 - the admin API ([The admin API](#the-admin-api));
@@ -996,10 +998,46 @@ orcid-mock follows semantic versioning from `1.0.0`.
 - the public interfaces of the two helpers, `orcid-mock-testing` on npm and on PyPI ([Test helpers](#test-helpers));
 - from `1.1.0` on, the self-hosted Worker's binding `TENANT`, its Durable Object class `OrcidMockTenant`, and the SQLite-backed storage it writes ([ADR 0011](.context/decisions/0011-cloudflare-durable-objects-hosting.md), [ADR 0012](.context/decisions/0012-durable-object-store.md)), and from `1.2.0` on, its optional binding `BASELINE_JSON` ([ADR 0030](.context/decisions/0030-deploy-time-baseline.md)).
 
+The [hosted service](#hosted-service) is not part of that surface: its limits, who may create tenants, and whether it runs at all follow its own policy, which may change without notice ([ADR 0015](.context/decisions/0015-hosted-policy.md)).
+
 An additive change to that surface is a minor version.
 A fidelity correction, which makes the mock answer more like ORCID does, is also a minor version, and the release notes call it out, because a test that relied on the old answer may need a change.
 Anything that breaks the named surface is a major version.
 [`SECURITY.md`](SECURITY.md) says which versions get security fixes, and [`RELEASING.md`](RELEASING.md) how a release is cut.
+
+### Upgrading to 1.2.0
+
+1.2.0 adds the hosted service (path 4), users at deploy time for the self-hosted Worker (path 3), and that Worker as a package export; the binaries and the image are smaller.
+It has no fidelity correction: apart from the refusal of very large put-codes, the OAuth, OpenID Connect, and record answers to a well-formed request are those of 1.1.0.
+The image tag `1` and the Action's `@v1` move to it on their own.
+
+What is new:
+
+- **The hosted service** gives a GitHub Actions job a tenant of its own with nothing to install ([Hosted service](#hosted-service)).
+  It opens with the production deploy that follows this release, only GitHub owners on its allowlist create tenants, and its policy governs it ([ADR 0015](.context/decisions/0015-hosted-policy.md)).
+- **`BASELINE_JSON`**, an optional secret, gives the self-hosted Worker its users and clients at deploy time ([Self-hosted on Cloudflare](#self-hosted-on-cloudflare)).
+  An earlier Worker ignores it without a word, so deploy from `v1.2.0` or later.
+  Without it the Worker keeps the users it has, and 1.2.0 does not migrate its storage.
+- **`orcid-mock/worker`** exports that Worker for a Wrangler project of your own.
+  A TypeScript project needs `"moduleResolution": "bundler"` and must leave three stricter options off ([From your own Wrangler project](#from-your-own-wrangler-project)).
+- `createMockApp` from `orcid-mock/bootstrap` takes two more options, both off by default: `fixtureLimits`, the most users and clients the store may hold, and `redirectInterstitial`, the page of [ADR 0025](.context/decisions/0025-hosted-redirect-interstitial.md) in place of a redirect to another machine.
+
+What can change for you:
+
+- **A put-code above 2^52** (4503599627370496) is refused, in a users file and in the admin API, as any other invalid field is.
+  1.1.0 accepted one up to 2^53 - 1, and near that end it could run out of numbers for the put-codes it assigns.
+  ORCID's own are far smaller, so this is an orcid-mock choice.
+- **The sign-in page** opens with a banner that says it is a test service and not ORCID, and is sent with `Referrer-Policy: no-referrer` and `X-Content-Type-Options: nosniff`.
+  Its buttons and form are unchanged, so only a test that compares the whole page needs a change.
+- **The binaries and the image run on Bun 1.5.0**, and so does the package if your Bun is 1.5.0; under Bun 1.4, which it still supports, the package answers these as 1.1.0 did:
+  - a request with two `Host` headers is a bare `400` with no body on every route, where the admin API answered `403 {"error":"forbidden_host"}` and other routes, `GET /__admin/health` included, served it;
+  - an unknown request method, such as `FOO` or a lowercase `get`, is a `501`, where the connection closed with no answer;
+  - `HEAD /__admin/health` no longer carries a wrong `Content-Length: 0`, and an answer to a `HEAD` carries a `Date`;
+  - a request with `Connection: close` gets that header back.
+- **Smaller downloads:** a binary is 72 to 94 MB, where it was 89 to 116 MB, and the image is about 52 MB compressed, where it was 62 MB.
+  They no longer contain Bun's own command line, so `BUN_BE_BUN=1` does not turn a binary into `bun`.
+
+The helpers have no change of their own; as always, each starts the image of its own version by default.
 
 ### Upgrading to 1.1.0
 
