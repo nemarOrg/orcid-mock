@@ -41,8 +41,9 @@ updates:
     commit-message:
       prefix: chore
     ignore:
-      # wrangler 4.117 and later pin Miniflare 5, which is still an alpha with a different options
-      # API (see tests/worker.test.ts). Lift both when Miniflare 5 is stable and the test moves.
+      # wrangler 4.117 and later pin Miniflare 5, whose options API differs and whose dispatchFetch
+      # fails under Bun (see tests/helpers/workerd.ts). Lift both when it works under Bun and the
+      # tests move.
       - dependency-name: wrangler
         versions: [">=4.117.0"]
       - dependency-name: miniflare
