@@ -1,6 +1,6 @@
 # Architecture Decision Record (ADR) 0031: One maximum put-code, and refusing what could not be served as a defect fix
 
-**Status:** proposed; amends [ADR 0016](0016-fixture-size-limits.md)
+**Status:** accepted; amends [ADR 0016](0016-fixture-size-limits.md)
 **Date:** 2026-12-25
 **Owner:** Seyed Yahya Shirazi
 
