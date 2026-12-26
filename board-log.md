@@ -132,6 +132,7 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-25T16:21-08:00 | Bun 1.5.0 goes in before 1.2.0, as one PR | manager | owner wants no dependency PRs left open; CI runs all eight binaries and the image |
 | 2026-12-25T16:58-08:00 | Bun 1.5 goes into 1.2.0 | owner | owner, in session, after the size figures |
 | 2026-12-25T16:58-08:00 | Bun 1.5 with --trim is the way forward; nemar-cli moves to it as well | owner | owner, in session |
+| 2026-12-25T17:34-08:00 | The put-code maximum ships in 1.2.0 as a defect fix, with a proposed ADR that amends 0016; the owner accepts it with the tag | manager | 1.1.0 repeated put-codes and could hang near 2^53 |
 
 ## Log
 
@@ -483,3 +484,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-25T17:10-08:00 | C8 dispatched (scope widened to README, release notes drafted beside the board) |
 | 2026-12-25T17:11-08:00 | real staging deploy from main ff732b3: success (51875518159), token works with Wrangler 4.176.0; / and /policy 200, unknown tenant 404; probe 51875623629 |
 | 2026-12-25T17:27-08:00 | C8 PR #229 at 1cd3ebc, both dry runs green; r1 dispatched; patch note: tests/hosted-quotas.test.ts:584 can hit SQLITE_IOERR_VNODE on macOS under load |
+| 2026-12-25T17:34-08:00 | C8 r1 in: all accepted |
