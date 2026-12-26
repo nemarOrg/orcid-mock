@@ -474,6 +474,21 @@ describe("DurableObjectStore storage in workerd", () => {
     expect(await store.listUsers()).toEqual(snapshot.users);
   });
 
+  test("a client that fits its baseline row and not its own is refused by name too", async () => {
+    const object = new StoreObject(shared);
+    const store = object.store();
+    const snapshot = starterSnapshot();
+    await store.setBaseline(snapshot);
+    // Its own row holds the client_id twice, as a column and in the record, so an id over half the
+    // limit fits only the baseline's row. The limit is the harness's, 2,200,000 bytes.
+    const client_id = "x".repeat(1_200_000);
+    const long = { ...(snapshot.clients[0] as Snapshot["clients"][0]), client_id };
+    const refusal = store.setBaseline({ ...snapshot, clients: [long] });
+    await expect(refusal).rejects.toBeInstanceOf(RecordTooLargeError);
+    await expect(refusal).rejects.toMatchObject({ what: `client ${client_id}` });
+    expect(await store.listClients()).toEqual(snapshot.clients);
+  });
+
   test("a user over the row limit is refused by name and not stored", async () => {
     const object = new StoreObject(shared);
     const store = object.store();

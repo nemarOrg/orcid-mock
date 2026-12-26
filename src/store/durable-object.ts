@@ -700,13 +700,16 @@ export class DurableObjectStore implements Store {
       this.#all(`DELETE FROM ${table}`);
     }
     for (const { value } of this.#baselineRows(BASELINE_USER_PREFIX)) {
-      this.#all("INSERT INTO users (orcid, record) VALUES (?, ?)", readUser(value).orcid, value);
+      const { orcid } = readUser(value);
+      this.#write(`user ${orcid}`, value, "INSERT INTO users (orcid, record) VALUES (?, ?)", orcid);
     }
     for (const { value } of this.#baselineRows(BASELINE_CLIENT_PREFIX)) {
-      this.#all(
-        "INSERT INTO clients (client_id, record) VALUES (?, ?)",
-        readClient(value).client_id,
+      const { client_id } = readClient(value);
+      this.#write(
+        `client ${client_id}`,
         value,
+        "INSERT INTO clients (client_id, record) VALUES (?, ?)",
+        client_id,
       );
     }
     const counters = this.#getMetaText(BASELINE_COUNTERS_KEY);
