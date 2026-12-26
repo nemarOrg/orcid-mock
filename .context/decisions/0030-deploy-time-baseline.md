@@ -37,6 +37,7 @@ The method is the store's own and not part of the `Store` interface, and the dig
 
 **A refused value stops the Worker and is never shown.**
 A value that is empty, not text, too large, not JSON, or not a valid users file answers every request `500 {"error":"misconfigured"}` with a message that names `BASELINE_JSON`, as a refused `PUBLIC_BASE_URL` does, before the store is opened, so what is stored does not change.
+A user or client too large for one row of storage, which a local runtime allows and Cloudflare's own limit does not, is found only when it is written; it is answered the same way, and the transaction rolls back.
 Empty is refused, not unset: a secret that was meant to hold a baseline must not leave the starter users, whose client secret is public.
 The message says what kind of problem it is and, for a file the schema refuses, the paths of the first ten places, such as `clients[0].redirect_uris`.
 A path holds only the schema's field names and list positions; the loader's own messages and the JSON parser's can quote the file, so neither reaches an answer or a log line.
