@@ -207,6 +207,25 @@ describe("an invalid users file exits 2 and lists every issue path", () => {
     expect(typoResult.stderr).toContain("familyname");
   });
 
+  test("a put-code with no room above it for the next one", async () => {
+    const path = await tempFile(
+      "users.json",
+      JSON.stringify({
+        clients: [],
+        users: [
+          {
+            name: { given_names: "A", visibility: "public" },
+            keywords: [{ put_code: Number.MAX_SAFE_INTEGER, content: "k", visibility: "public" }],
+          },
+        ],
+      }),
+    );
+    const result = await spawnCli(["serve", "--users", path]);
+    expect(result.exitCode).toBe(2);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toContain("users[0].keywords[0].put_code: Too large: ");
+  });
+
   test("a file that is not JSON", async () => {
     const path = await tempFile("users.json", "{ not json");
     const result = await spawnCli(["serve", "--users", path]);

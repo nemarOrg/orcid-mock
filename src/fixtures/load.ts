@@ -135,6 +135,23 @@ function missingPutCodes(user: FixtureUser): number {
   return missing;
 }
 
+/**
+ * The issue for a file whose largest put-code leaves too few safe integers above it for the ones
+ * the loader assigns and the counter that follows them, at the item that holds it: past
+ * Number.MAX_SAFE_INTEGER two put-codes would be the same number.
+ */
+function putCodeRangeIssue(users: ReadonlyArray<FixtureUser>, largest: number): Issue {
+  const message = `Too large: the put-codes assigned above it must stay within ${Number.MAX_SAFE_INTEGER}`;
+  for (const [i, user] of users.entries()) {
+    for (const section of PUT_CODE_SECTIONS) {
+      const k = (user[section] ?? []).findIndex((entry) => entry.put_code === largest);
+      if (k !== -1) return { path: formatPath(["users", i, section, k, "put_code"]), message };
+    }
+  }
+  // Not reached: `largest` is a put-code of the file, since no file could need 2^53 new ones.
+  return { path: "users", message };
+}
+
 /** Stamps dates and fills put-codes; the iD is already decided. */
 function normalizeUser(
   user: FixtureUser,
@@ -317,8 +334,14 @@ export function parseUsersFile(input: unknown, nowMs: number): LoadResult {
   if (deprecation.length > 0) return { ok: false, issues: boundIssues(deprecation.map(toIssue)) };
 
   let highest = MIN_PUT_CODE - 1;
+  let missing = 0;
   for (const user of file.users) {
     for (const code of putCodes(user)) highest = Math.max(highest, code);
+    missing += missingPutCodes(user);
+  }
+  // The counter ends at `highest + 1 + missing`, compared without leaving the safe range.
+  if (highest > Number.MAX_SAFE_INTEGER - 1 - missing) {
+    return { ok: false, issues: [putCodeRangeIssue(file.users, highest)] };
   }
   let counter = highest + 1;
   const allocPutCode = () => counter++;

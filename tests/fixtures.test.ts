@@ -208,6 +208,26 @@ describe("rejections", () => {
     return result.ok ? [] : result.issues.map((issue) => issue.path);
   };
 
+  test("a put-code is refused when the ones assigned above it would leave the safe integers", () => {
+    const keywords = (...put_codes: Array<number | undefined>) =>
+      put_codes.map((put_code) => ({ put_code, content: "k", visibility: "public" }));
+    const file = (...items: ReturnType<typeof keywords>[]) => ({
+      clients: [],
+      users: items.map((item, i) => userNamed(`U${i}`, { keywords: item })),
+    });
+    const max = Number.MAX_SAFE_INTEGER;
+    // The counter that follows the last put-code needs a safe integer too.
+    expect(paths(file(keywords(max)))).toEqual(["users[0].keywords[0].put_code"]);
+    expect(load(file(keywords(max - 1))).next_put_code).toBe(max);
+    // One put-code to assign, in another user: one less to start from.
+    expect(paths(file(keywords(undefined), keywords(5, max - 1)))).toEqual([
+      "users[1].keywords[1].put_code",
+    ]);
+    const last = load(file(keywords(undefined), keywords(5, max - 2)));
+    expect(last.users[0]?.keywords?.[0]?.put_code).toBe(max - 1);
+    expect(last.next_put_code).toBe(max);
+  });
+
   test("a bad checksum and a duplicate iD name the offending user", () => {
     expect(
       paths({ clients: [], users: [userNamed("A", { orcid: "0000-0002-1825-0098" })] }),

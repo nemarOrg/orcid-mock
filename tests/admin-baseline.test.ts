@@ -236,6 +236,22 @@ describe("an invalid users file changes nothing", () => {
     expect((await server.admin("GET", "/health")).body).toEqual(UPLOADED_COUNTS);
   });
 
+  test("a put-code with no room above it for the next one is an invalid fixture", async () => {
+    const keywords = [
+      { put_code: Number.MAX_SAFE_INTEGER, content: "k", visibility: "public" as const },
+    ];
+    const answer = await upload({
+      clients: [],
+      users: [{ name: { given_names: "Last", visibility: "public" }, keywords }],
+    });
+    expect([answer.status, answer.body.error]).toEqual([400, "invalid_fixture"]);
+    expect(answer.body.issues?.map((issue) => issue.path)).toEqual([
+      "users[0].keywords[0].put_code",
+    ]);
+    expect((await server.admin("GET", "/health")).body).toEqual(UPLOADED_COUNTS);
+    expect((await server.admin("POST", "/reset")).body).toEqual(UPLOADED_COUNTS);
+  });
+
   test("a file that is not an object, or has an unknown key, is an invalid fixture", async () => {
     for (const body of [[], "users", { clients: [], users: [], extra: true }]) {
       const answer = await upload(body);
