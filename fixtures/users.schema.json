@@ -700,7 +700,7 @@
     "PutCode": {
       "type": "integer",
       "exclusiveMinimum": 0,
-      "maximum": 9007199254740991,
+      "maximum": 4503599627370496,
       "description": "Assigned at load from a counter when omitted; unique within its section"
     },
     "DisplayIndex": {

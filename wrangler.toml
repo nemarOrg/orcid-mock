@@ -15,6 +15,11 @@
 # binding (its `[[durable_objects.bindings]]` block further down) also answers 500 on every
 # request, and the message names `TENANT`. Every fixture user and client secret is one admin
 # call away, so keep the token secret and the fixture data fictional.
+# One more setting is optional, from 1.2.0:
+#   BASELINE_JSON     a users file, clients included, in place of the bundled starter users, loaded
+#                     again whenever it changes. It holds client secrets, so it is a secret too:
+#                     `bun x wrangler@4 secret put BASELINE_JSON < users.json`, at most 5 kilobytes
+#                     on Cloudflare. An invalid or empty one answers 500 as above and is not shown.
 # `workers_dev = false` keeps the Worker off the public *.workers.dev address until you route it
 # deliberately.
 #

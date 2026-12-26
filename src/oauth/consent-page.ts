@@ -29,12 +29,13 @@ const RESERVED_FIELDS = new Set(["orcid", "action"]);
 
 function hiddenFields(params: URLSearchParams, indent: string): string {
   const fields: string[] = [];
-  for (const [name, value] of params) {
-    if (RESERVED_FIELDS.has(name)) continue;
+  // Not `for...of`: TypeScript 5 types URLSearchParams as iterable only with an extra library.
+  params.forEach((value, name) => {
+    if (RESERVED_FIELDS.has(name)) return;
     fields.push(
       `${indent}<input type="hidden" name="${escapeHtml(name)}" value="${escapeHtml(value)}">`,
     );
-  }
+  });
   return fields.join("\n");
 }
 
