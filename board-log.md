@@ -481,3 +481,4 @@ The manager reads the newest rows through `status`, never the whole file.
 | 2026-12-25T16:57-08:00 | A5.11 r1 in: no guard bypass; 3 Suggestions accepted, plus the release.yml pipefail race; sent in one round |
 | 2026-12-25T17:09-08:00 | A5.11 done: #228 squash-merged as ff732b3869c706431e4b5d661943ff1bf000345b; trimmed binaries 72 to 94 MB (were 89 to 116); real staging deploy from main next |
 | 2026-12-25T17:10-08:00 | C8 dispatched (scope widened to README, release notes drafted beside the board) |
+| 2026-12-25T17:11-08:00 | real staging deploy from main ff732b3: success (51875518159), token works with Wrangler 4.176.0; / and /policy 200, unknown tenant 404; probe 51875623629 |
